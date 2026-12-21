@@ -3,7 +3,6 @@ import { UNCOMMITTED_HASH } from "../src/core/git/types";
 import { JENKINS_BANNER } from "../src/core/jenkins/banner";
 import { OPENSHIFT_BANNER } from "../src/core/openshift/banner";
 import type { ProviderView } from "../src/core/provider-model";
-import { SNYK_BANNER } from "../src/core/snyk/banner";
 import type { SnykScanResult } from "../src/core/snyk/types";
 import { hasProviderNotice, isTabNoticeStatus, tabNoticeFor } from "../src/tui/app/app-tab-notice";
 import type { ProviderStatus } from "../src/tui/context/state";
@@ -38,12 +37,13 @@ const notice = (
   status: ProviderStatus,
   tab: string,
   snykScan = null as typeof scan | null,
+  keptComplete = false,
 ) =>
   tabNoticeFor({
     view: view as ProviderView,
     source,
     status,
-    providerNotice: view === "snyk" ? snykTabNotice(snykScan, tab) : null,
+    providerNotice: view === "snyk" ? snykTabNotice(snykScan, tab, keptComplete) : null,
   });
 
 describe("tab notices", () => {
@@ -72,12 +72,18 @@ describe("tab notices", () => {
     });
   });
 
-  test("a partial Snyk rescan warns on every Snyk tab", () => {
-    const status: ProviderStatus = { kind: "warning", message: SNYK_BANNER.partialRescan };
-    expect(notice("snyk", "Snyk", status, "snyk-deps", scan)).toMatchObject({
-      title: "Partial scan",
-      detail: ["Kept last complete snapshot."],
+  test("a partial Snyk rescan that kept the complete scan says so on that commit's Vulnerabilities tab", () => {
+    const complete: SnykScanResult = { ...scan, dependencyProjects: [], partial: undefined, failedProjects: undefined };
+    expect(notice("snyk", "Snyk", idle, "snyk", complete, true)).toEqual({
+      key: `snyk:${scan.sha}:${scan.scannedAt}`,
+      fromStatus: false,
+      kind: "warning",
+      title: "Partial rescan",
+      detail: ["Kept the last complete scan for this commit."],
+      entries: [],
     });
+    expect(notice("snyk", "Snyk", idle, "snyk", complete)).toBeNull();
+    expect(notice("snyk", "Snyk", idle, "snyk-deps", complete, true)).toBeNull();
   });
 
   test("Snyk scans show their coverage gaps per tab, keyed by scan", () => {

@@ -608,4 +608,56 @@ describe("Rescan stale", () => {
     await settleSoon();
     expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[SHA, true]]);
   });
+
+  test("a tip whose cached scan can't be read is read again on the next look at the branches", async () => {
+    const h = opened({ now: scannedAt + 8 * DAY });
+    h.readCache.mockImplementationOnce((async () => {
+      throw new Error("database is locked");
+    }) as never);
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    h.service.autoScanTips("/repo", [...branches]);
+    await settleSoon();
+    expect(h.readCache).toHaveBeenCalledTimes(2);
+  });
+
+  test("a branch taken out of the scanned ones while its cached scan is read starts nothing", async () => {
+    const settings: Partial<SnykSettings> = { autoScanBranches: ["main"] };
+    const h = harness("snyk", fixedTokens(), { config: settings, now: () => scannedAt + 8 * DAY });
+    let read!: (scan: SnykScanResult) => void;
+    h.readCache.mockImplementation(
+      (() =>
+        new Promise<SnykScanResult>(resolve => {
+          read = resolve;
+        })) as never,
+    );
+    h.service.autoScanTips("/repo", branches);
+    settings.autoScanBranches = [];
+    h.service.autoScanTips("/repo", [...branches]);
+    read(result());
+    await settleSoon();
+    expect(h.scan).not.toHaveBeenCalled();
+    // Put back, its tip is read again.
+    settings.autoScanBranches = ["main"];
+    h.service.autoScanTips("/repo", [...branches]);
+    expect(h.readCache).toHaveBeenCalledTimes(2);
+  });
+
+  test("a stale rescan the token command gave no token for is asked again on Reload, once signed in", async () => {
+    const signedIn = { now: false };
+    const tokens = { ...fixedTokens(), get: async () => (signedIn.now ? "token" : null) };
+    const h = harness("snyk", tokens, { config: { autoScanBranches: ["main"] }, now: () => scannedAt + 8 * DAY });
+    h.readCache.mockImplementation((async () => result()) as never);
+    h.scan.mockImplementation((async (options: SnykScanOptions) => {
+      await options.token?.();
+      return { ...result(), scannedAt: new Date(scannedAt + 8 * DAY).toISOString() };
+    }) as never);
+    h.service.autoScanTips("/repo", branches);
+    await eventually(() => expect(h.app.status.kind).toBe("error"));
+    signedIn.now = true;
+    h.service.rescanStaleTips("/repo", branches);
+    expect(tokens.retries).toHaveLength(1);
+    await eventually(() => expect(h.service.getCommitData(SHA)?.scannedAt).not.toBe(result().scannedAt));
+    expect(h.scan).toHaveBeenCalledTimes(2);
+  });
 });

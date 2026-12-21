@@ -128,6 +128,42 @@ interface ScanQueueEntry {
   resolve: (result: SnykScanResult | null) => void;
 }
 
+/** What the service knows of one repository and token: replaced whole when everything starts over. */
+function newSession() {
+  return {
+    results: new Map<string, SnykScanResult>(),
+    /** The graph's commits whose scan only the cache holds: what their badge shows. A commit in `results` has none. */
+    summaries: new Map<string, SnykScanSummary>(),
+    /** The graph's commits whose cached scan was asked for. */
+    cacheProbeAttempted: new Set<string>(),
+    /** The configured tips read or scanned once each. */
+    autoScanAttempted: new Set<string>(),
+    /** The branches were read: tips seen from then on are a branch that moved, not codepulse opening. */
+    branchesRead: false,
+    /**
+     * The stale scan a rescan was asked for, per commit (its `scannedAt`): each once, so a rescan that failed waits for
+     * the next open, and the scan it brings is asked again only once it is stale in its turn.
+     */
+    staleRescansAsked: new Map<string, string>(),
+    /**
+     * The configured tips whose cached scan is being read, and whether a stale one is scanned again once read:
+     * codepulse opening, or a reload while it read.
+     */
+    tipReads: new Map<string, boolean>(),
+    /** The commits whose stale rescan came back partial: they keep their complete scan, and their tab says so. */
+    keptComplete: new Set<string>(),
+    /** The scans a suspension stopped, asked again when it ends (`resumeWork`). */
+    interrupted: [] as { sha: string; force: boolean; replace: boolean; repoPath: string }[],
+    /**
+     * A scan that failed in sight, with its commit: the scans queued after it don't take its error away when they end,
+     * a scan of that commit without an error does.
+     */
+    failedInSight: null as { sha: string; message: string } | null,
+    /** Its command-line tool was missing at the last scan: no commit without a scan can get one until it is installed. */
+    toolMissing: false,
+  };
+}
+
 export function createSnykService(ports: SnykServicePorts) {
   const { app } = ports;
   const isAvailable = (): boolean => {
@@ -143,28 +179,10 @@ export function createSnykService(ports: SnykServicePorts) {
     return token;
   };
 
-  let results = new Map<string, SnykScanResult>();
-  /** The graph's commits whose scan only the cache holds: what their badge shows. A commit in `results` has none. */
-  let summaries = new Map<string, SnykScanSummary>();
+  let session = newSession();
   /** Commits whose whole cached scan is being read for a tab. */
   const readingSHAs = new Set<string>();
   const scanningSHAs = new Set<string>();
-  const autoScanAttempted = new Set<string>();
-  /** The branches were read: tips seen from then on are a branch that moved, not codepulse opening. */
-  let branchesRead = false;
-  /**
-   * The stale scans a rescan was asked for (`sha scannedAt`): each once, so a rescan that failed waits for the next
-   * open, and the scan it brings is asked again only once it is stale in its turn.
-   */
-  const staleRescansAsked = new Set<string>();
-  /**
-   * The configured tips whose cached scan is being read, and whether a stale one is scanned again once read:
-   * codepulse opening, or a reload while it read.
-   */
-  const tipReads = new Map<string, boolean>();
-  /** The commits whose stale rescan came back partial: they keep their complete scan, and their tab says so. */
-  const keptComplete = new Set<string>();
-  const cacheProbeAttempted = new Set<string>();
   const queue: ScanQueueEntry[] = [];
   const queuedBySHA = new Map<string, ScanQueueEntry>();
   let activeEntry: ScanQueueEntry | null = null;
@@ -183,26 +201,19 @@ export function createSnykService(ports: SnykServicePorts) {
     ports.onBackgroundError(failed);
   };
   const clearBackgroundError = () => setFailedOutOfSight(null);
-  /** Its command-line tool was missing at the last scan: no commit without a scan can get one until it is installed. */
-  let toolMissing = false;
   const setToolMissing = (missing: boolean) => {
-    if (toolMissing === missing) return;
-    toolMissing = missing;
+    if (session.toolMissing === missing) return;
+    session.toolMissing = missing;
     ports.onResultsChange();
   };
-  /**
-   * A scan that failed in sight, with its commit: the scans queued after it don't take its error away when they end,
-   * a scan of that commit without an error does.
-   */
-  let failedInSight: { sha: string; message: string } | null = null;
   /** What the status is once the queue is done: the error of a scan that failed in sight, else idle. */
-  const settledStatus = () => (failedInSight ? providerError(failedInSight.message) : providerIdle());
+  const settledStatus = () => (session.failedInSight ? providerError(session.failedInSight.message) : providerIdle());
   const current = (expectedEpoch: number, repoPath: string) =>
     expectedEpoch === epoch && repoPath === app.repoPath() && !disposed && !app.suspended();
 
   function publishResults(): void {
     ports.onResultsChange();
-    app.setBadges(buildSnykGraphBadges([...summaries.values(), ...results.values()]));
+    app.setBadges(buildSnykGraphBadges([...session.summaries.values(), ...session.results.values()]));
   }
 
   function mergeResult(result: SnykScanResult, expectedEpoch: number, rescan = false): void {
@@ -213,10 +224,10 @@ export function createSnykService(ports: SnykServicePorts) {
   function keepResult(result: SnykScanResult, expectedEpoch: number, rescan = false): boolean {
     if (disposed || app.suspended() || expectedEpoch !== epoch) return false;
     const sha = result.sha.toLowerCase();
-    const existing = results.get(sha);
+    const existing = session.results.get(sha);
     if (!shouldReplaceSnykResult(existing, result, rescan)) return false;
-    results.set(sha, result);
-    summaries.delete(sha);
+    session.results.set(sha, result);
+    session.summaries.delete(sha);
     return true;
   }
 
@@ -227,14 +238,11 @@ export function createSnykService(ports: SnykServicePorts) {
     ports.onScanningChange();
   }
 
-  /** The scans a suspension stopped, asked again when it ends (`resumeWork`). */
-  let interrupted: { sha: string; force: boolean; replace: boolean; repoPath: string }[] = [];
-
   /** Suspension: the running scan stops, the queue empties; results stay. What was asked for runs once it ends. */
   function cancelWork(): void {
     const stopped = [...(activeEntry?.epoch === epoch ? [activeEntry] : []), ...queue.filter(e => e.epoch === epoch)];
-    interrupted = [
-      ...interrupted,
+    session.interrupted = [
+      ...session.interrupted,
       ...stopped.map(({ sha, force, replace, repoPath }) => ({ sha, force, replace, repoPath })),
     ];
     // Nothing scans now: the footer's spinner stops.
@@ -243,19 +251,19 @@ export function createSnykService(ports: SnykServicePorts) {
     activeController?.abort();
     activeController = null;
     clearQueuedScans();
-    cacheProbeAttempted.clear();
+    session.cacheProbeAttempted.clear();
     if (readingSHAs.size > 0) {
       readingSHAs.clear();
       ports.onScanningChange();
     }
-    for (const sha of autoScanAttempted) if (!results.has(sha)) autoScanAttempted.delete(sha);
+    for (const sha of session.autoScanAttempted) if (!session.results.has(sha)) session.autoScanAttempted.delete(sha);
   }
 
   /** The suspension ended: the scans it stopped are asked again, in their order, for the repository still open. */
   function resumeWork(): void {
     if (disposed || app.suspended()) return;
-    const again = interrupted;
-    interrupted = [];
+    const again = session.interrupted;
+    session.interrupted = [];
     for (const { sha, force, replace, repoPath } of again)
       if (repoPath === app.repoPath()) void enqueueScan(sha, force, replace);
   }
@@ -263,17 +271,8 @@ export function createSnykService(ports: SnykServicePorts) {
   /** Another repository, provider switch or token: everything starts over. */
   function resetForIdentityChange(): void {
     cancelWork();
-    interrupted = [];
-    autoScanAttempted.clear();
-    branchesRead = false;
-    staleRescansAsked.clear();
-    tipReads.clear();
-    keptComplete.clear();
+    session = newSession();
     clearBackgroundError();
-    failedInSight = null;
-    toolMissing = false;
-    results = new Map();
-    summaries = new Map();
     publishResults();
     const settings = ports.config();
     app.setStatus(
@@ -299,6 +298,8 @@ export function createSnykService(ports: SnykServicePorts) {
     const controller = new AbortController();
     activeController = controller;
     let scanResult: SnykScanResult | null = null;
+    // The token gave none: Snyk never ran, so no test of the quota was spent.
+    let noToken = false;
 
     if (entry.epoch === epoch) app.setStatus(providerLoading());
     try {
@@ -309,7 +310,10 @@ export function createSnykService(ports: SnykServicePorts) {
       let ran = false;
       const token = () => {
         ran = true;
-        return scanToken();
+        return scanToken().catch(error => {
+          noToken = true;
+          throw error;
+        });
       };
       if (ofWorkingTree) {
         // Read when it starts, not when it was queued: it snapshots the files as they are then.
@@ -347,8 +351,8 @@ export function createSnykService(ports: SnykServicePorts) {
         mergeResult(scanResult, entry.epoch, entry.replace || ofWorkingTree);
         if (ofWorkingTree) workingTreeBasis = basis;
         if (failedOutOfSight?.sha === entry.sha) clearBackgroundError();
-        if (failedInSight?.sha === entry.sha) failedInSight = null;
-        if (keptComplete.delete(entry.sha)) ports.onResultsChange();
+        if (session.failedInSight?.sha === entry.sha) session.failedInSight = null;
+        if (session.keptComplete.delete(entry.sha)) ports.onResultsChange();
         if (ran) setToolMissing(false);
         app.noteSuccess();
         // Coverage gaps (failed or skipped projects) show in the Dependencies tab, not the banner.
@@ -356,7 +360,7 @@ export function createSnykService(ports: SnykServicePorts) {
       } else if (current && entry.repoPath === app.repoPath()) {
         // Dropped: its dependencies changed while it scanned. The scan before it is of older files still, so it goes
         // too, and the tab says why nothing shows.
-        if (ofWorkingTree && results.delete(UNCOMMITTED_HASH)) publishResults();
+        if (ofWorkingTree && session.results.delete(UNCOMMITTED_HASH)) publishResults();
         app.setStatus(ofWorkingTree ? providerWarning(SNYK_BANNER.workingTreeChanged) : settledStatus());
       }
     } catch (error) {
@@ -375,14 +379,16 @@ export function createSnykService(ports: SnykServicePorts) {
         // A partial rescan ran the tool: it is there.
         else if (partial) setToolMissing(false);
         if (partial) {
-          keptComplete.add(entry.sha);
+          session.keptComplete.add(entry.sha);
           ports.onResultsChange();
           if (queue.length === 0) app.setStatus(settledStatus());
         } else {
           app.setStatus(providerError(message));
           if (app.view() !== "snyk") setFailedOutOfSight({ sha: entry.sha, message });
-          else failedInSight = { sha: entry.sha, message };
+          else session.failedInSight = { sha: entry.sha, message };
         }
+        // Signed in since, a Reload asks for its stale rescan again.
+        if (noToken) session.staleRescansAsked.delete(entry.sha);
       }
     } finally {
       entry.resolve(controller.signal.aborted || entry.epoch !== epoch ? null : scanResult);
@@ -435,6 +441,7 @@ export function createSnykService(ports: SnykServicePorts) {
   function readGraphScans(repoPath: string, visibleSHAs: readonly string[]): void {
     const settings = ports.config();
     if (!settings.enabled || !repoPath || visibleSHAs.length === 0) return;
+    const { results, summaries, cacheProbeAttempted } = session;
     const held = new Set([...results.keys(), ...summaries.keys()]);
     const toRead = selectSnykCacheProbes(visibleSHAs, held, cacheProbeAttempted);
     if (toRead.length === 0) return;
@@ -469,30 +476,43 @@ export function createSnykService(ports: SnykServicePorts) {
     branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
   ): void {
     const settings = ports.config();
+    const s = session;
     // Only the tips codepulse opens on have a stale scan scanned again: a branch that moves to one waits for a reload.
-    const opening = !branchesRead;
+    const opening = !s.branchesRead;
     if (!repoPath || !isAvailable()) return;
     // Without a token the branches don't count as read: the first read with one is Snyk opening.
-    if (branches.length > 0) branchesRead = true;
+    if (branches.length > 0) s.branchesRead = true;
     if (settings.autoScanBranches.length === 0) return;
     const expectedEpoch = epoch;
     for (const sha of collectSnykAutoScanTips(branches, settings.autoScanBranches)) {
-      if (autoScanAttempted.has(sha)) continue;
-      autoScanAttempted.add(sha);
-      tipReads.set(sha, opening || tipReads.get(sha) === true);
-      void ports.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans }).then(cached => {
-        if (!current(expectedEpoch, repoPath)) return;
-        const checkStale = tipReads.get(sha) === true;
-        tipReads.delete(sha);
-        if (cached) {
-          mergeResult(cached, expectedEpoch);
-          if (checkStale) rescanIfStale(sha, cached);
-          return;
-        }
-        // A scan that failed isn't asked again on the next branch change: each would cost a test of the quota, and
-        // bring back the banner. Scan commit asks again, as do another token, another repository and the cache screen.
-        void enqueueScan(sha, false);
-      });
+      if (s.autoScanAttempted.has(sha)) continue;
+      s.autoScanAttempted.add(sha);
+      s.tipReads.set(sha, opening || s.tipReads.get(sha) === true);
+      void ports.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans }).then(
+        cached => {
+          if (!current(expectedEpoch, repoPath)) return;
+          const checkStale = s.tipReads.get(sha) === true;
+          s.tipReads.delete(sha);
+          if (cached) mergeResult(cached, expectedEpoch);
+          // Taken out of the configured branches while it read: nothing runs for it, and it is read again if put back.
+          if (!collectSnykAutoScanTips(branches, ports.config().autoScanBranches).includes(sha)) {
+            s.autoScanAttempted.delete(sha);
+            return;
+          }
+          if (cached) {
+            if (checkStale) rescanIfStale(sha, cached);
+            return;
+          }
+          // A scan that failed isn't asked again on the next branch change: each would cost a test of the quota, and
+          // bring back the banner. Scan commit asks again, as do another token, another repository and the cache screen.
+          void enqueueScan(sha, false);
+        },
+        // Not read (the cache busy a moment): the next look at the branches asks again.
+        () => {
+          s.tipReads.delete(sha);
+          s.autoScanAttempted.delete(sha);
+        },
+      );
     }
   }
 
@@ -505,32 +525,35 @@ export function createSnykService(ports: SnykServicePorts) {
     const settings = ports.config();
     if (!settings.rescanStale) return;
     if (!isStaleSnykScan(scan.scannedAt, ports.now?.() ?? Date.now(), settings.staleAfterDays)) return;
-    const asked = `${sha} ${scan.scannedAt}`;
-    if (staleRescansAsked.has(asked)) return;
-    staleRescansAsked.add(asked);
+    if (session.staleRescansAsked.get(sha) === scan.scannedAt) return;
+    session.staleRescansAsked.set(sha, scan.scannedAt);
     void enqueueScan(sha, true, false);
   }
 
-  /** Reload: the configured tips whose scan went stale since codepulse opened are scanned again. */
+  /**
+   * Reload: a token command that gave none runs again (signed in since), and the configured tips whose scan went stale
+   * since codepulse opened are scanned again.
+   */
   function rescanStaleTips(
     repoPath: string,
     branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
   ): void {
     const settings = ports.config();
+    ports.token.retry(settings);
     if (!repoPath || repoPath !== app.repoPath() || !isAvailable() || app.suspended()) return;
     for (const sha of collectSnykAutoScanTips(branches, settings.autoScanBranches)) {
-      const scan = results.get(sha);
+      const scan = session.results.get(sha);
       if (scan) rescanIfStale(sha, scan);
       // Its cached scan is still being read: checked once it is in.
-      else if (tipReads.has(sha)) tipReads.set(sha, true);
+      else if (session.tipReads.has(sha)) session.tipReads.set(sha, true);
     }
   }
 
   return {
     /** A commit's scan, or null. Not reactive: the adapter makes it so. */
-    getCommitData: (sha: string) => results.get(sha.toLowerCase()) ?? null,
+    getCommitData: (sha: string) => session.results.get(sha.toLowerCase()) ?? null,
     /** Whether a commit's stale rescan came back partial and its complete scan was kept. Not reactive. */
-    keptComplete: (sha: string) => keptComplete.has(sha.toLowerCase()),
+    keptComplete: (sha: string) => session.keptComplete.has(sha.toLowerCase()),
     /** Whether a commit is being scanned or waits for it. Not reactive: the adapter makes it so. */
     isScanning: (sha: string) => scanningSHAs.has(sha.toLowerCase()),
     /** How many commits scan or wait. */
@@ -547,7 +570,8 @@ export function createSnykService(ports: SnykServicePorts) {
     readCachedScan: async (sha: string) => {
       const key = sha.toLowerCase();
       const repoPath = app.repoPath();
-      if (results.has(key) || readingSHAs.has(key) || key === UNCOMMITTED_HASH || !repoPath || app.suspended()) return;
+      if (session.results.has(key) || readingSHAs.has(key) || key === UNCOMMITTED_HASH || !repoPath || app.suspended())
+        return;
       const expectedEpoch = epoch;
       readingSHAs.add(key);
       ports.onScanningChange();
@@ -559,7 +583,7 @@ export function createSnykService(ports: SnykServicePorts) {
         if (expectedEpoch !== epoch || repoPath !== app.repoPath() || disposed) return;
         if (cached) mergeResult(cached, epoch);
         // Gone from the cache since its summary was read (evicted, damaged): the commit shows as not scanned.
-        else if (summaries.delete(key)) publishResults();
+        else if (session.summaries.delete(key)) publishResults();
       } finally {
         if (expectedEpoch === epoch && readingSHAs.delete(key)) ports.onScanningChange();
       }
@@ -567,7 +591,7 @@ export function createSnykService(ports: SnykServicePorts) {
     /** What a commit's badge shows: its scan, or what the cache keeps of it. Not reactive: the adapter makes it so. */
     getSummary: (sha: string): SnykScanSummary | null => {
       const key = sha.toLowerCase();
-      return results.get(key) ?? summaries.get(key) ?? null;
+      return session.results.get(key) ?? session.summaries.get(key) ?? null;
     },
     /** Whether a commit's whole cached scan is being read for a tab. Not reactive: the adapter makes it so. */
     isReading: (sha: string) => readingSHAs.has(sha.toLowerCase()),
@@ -577,20 +601,20 @@ export function createSnykService(ports: SnykServicePorts) {
      */
     checkWorkingTree: async () => {
       const repoPath = app.repoPath();
-      const scan = results.get(UNCOMMITTED_HASH);
+      const scan = session.results.get(UNCOMMITTED_HASH);
       if (!scan || !repoPath || disposed) return;
       const expectedEpoch = epoch;
       const basis = workingTreeBasis;
       const now = await ports.workingTreeFingerprint(repoPath).catch(() => null);
       if (expectedEpoch !== epoch || repoPath !== app.repoPath() || disposed) return;
       // Only the scan it checked: a rescan that showed while it read is of newer dependencies than it read.
-      if (results.get(UNCOMMITTED_HASH) !== scan || now === basis) return;
-      results.delete(UNCOMMITTED_HASH);
+      if (session.results.get(UNCOMMITTED_HASH) !== scan || now === basis) return;
+      session.results.delete(UNCOMMITTED_HASH);
       publishResults();
     },
     isAvailable,
     /** Its command-line tool was missing at the last scan (the failure kind `tool`). */
-    toolMissing: () => toolMissing,
+    toolMissing: () => session.toolMissing,
     cancelWork,
     resumeWork,
     resetForIdentityChange,
@@ -601,7 +625,7 @@ export function createSnykService(ports: SnykServicePorts) {
     /** The adapter's owner is gone: nothing runs on. */
     dispose: () => {
       disposed = true;
-      interrupted = [];
+      session.interrupted = [];
       epoch++;
       activeController?.abort();
       activeController = null;

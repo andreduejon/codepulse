@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
@@ -411,6 +411,65 @@ process.exit(1);
 
     expect(result).toMatchObject({ partial: true, failedProjects: 1, counts: { high: 1 } });
     expect(await new SnykCache({ root: cacheRoot }).read("/repo", SHA)).toEqual(result);
+  });
+
+  test("a complete scan another scan stores while this one writes its partial result is kept", async () => {
+    const cacheRoot = await root();
+    const cache = new SnykCache({ root: cacheRoot });
+    const complete: SnykScanResult = {
+      sha: SHA,
+      scannedAt: "2026-09-10T10:00:00.000Z",
+      counts: { critical: 0, high: 0, medium: 0, low: 0 },
+      findings: [],
+      includesDev: true,
+      dependencyProjects: [],
+    };
+    let scanned = false;
+    let stored = false;
+    /** The other scan stores its result once this one has scanned: after any look at the cache it took, before its write. */
+    const storeOther = async () => {
+      if (!scanned || stored) return;
+      stored = true;
+      await cache.write("/repo", complete);
+    };
+    const read = SnykCache.prototype.read;
+    const mergeMany = SnykCache.prototype.mergeMany;
+    const readSpy = spyOn(SnykCache.prototype, "read").mockImplementation(async function (this: SnykCache, ...args) {
+      const value = await read.apply(this, args);
+      await storeOther();
+      return value;
+    });
+    const mergeSpy = spyOn(SnykCache.prototype, "mergeMany").mockImplementation(async function (
+      this: SnykCache,
+      ...args: Parameters<typeof mergeMany>
+    ) {
+      await storeOther();
+      return mergeMany.apply(this, args as never);
+    } as never);
+    const runner: SnykCommandRunner = async command => {
+      if (command[1] === "rev-parse") return { stdout: SHA, exitCode: 0 };
+      if (command[0] === "snyk") {
+        scanned = true;
+        return {
+          stdout: JSON.stringify([{ error: "unsupported project" }, { projectName: "working", vulnerabilities: [] }]),
+          exitCode: 2,
+        };
+      }
+      return { stdout: "", exitCode: 0 };
+    };
+    try {
+      // An automatic scan, of September 9.
+      const scan = scanSnykCommit(
+        { repoPath: "/repo", sha: SHA, replace: false },
+        { cacheRoot, runCommand: runner, now: () => new Date("2026-09-09T10:00:00.000Z") },
+      );
+      await expect(scan).rejects.toThrow(SNYK_BANNER.partialRescan);
+    } finally {
+      readSpy.mockRestore();
+      mergeSpy.mockRestore();
+    }
+    expect(stored).toBe(true);
+    expect(await cache.read("/repo", SHA)).toEqual(complete);
   });
 
   test("converts Bun only in the worktree, scans sequentially with dev dependencies and caches graphs", async () => {

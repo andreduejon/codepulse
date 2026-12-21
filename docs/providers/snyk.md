@@ -138,10 +138,12 @@ scans it again.
 
 **Rescan stale** (Menu → Providers → Snyk, on by default, `rescanStale` in the
 settings file) scans a configured branch's tip again once its scan is stale:
-when codepulse opens, and when it reloads (`:reload`, Menu → Reload, `r` on the
-Dashboard). Each stale scan is asked for once, so a reload while the new scan is
-fresh, or after a rescan that failed, costs nothing. With `main` and `dev`
-configured and **Stale after** at `7d`, that is at most two Snyk tests a week. Auto refresh never rescans,
+when codepulse opens, and when it reloads (`:reload`, or `r` on the Dashboard).
+Each stale scan is rescanned at most once a session, so a reload while the new
+scan is fresh, or after a rescan that failed, scans nothing. Only a rescan that
+got no token (its command not signed in) is tried again: sign in, then `:reload`.
+Each scan runs `snyk test --all-projects`, a Snyk test per project it finds,
+which counts towards your Snyk test limit. Auto refresh never rescans,
 not even when a branch moves to a commit with a stale scan: that waits for the
 next reload. Older commits and other branches only show as stale. The old scan
 shows until the new one is in, and a complete one stays when the new one comes
