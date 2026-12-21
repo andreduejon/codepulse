@@ -234,7 +234,8 @@ const HELPER_KILL_GRACE_MS = 2_000;
 
 /**
  * The process groups of the Git commands running, and of those stopped whose helpers may still be there. Detached,
- * they get no hangup when the app's terminal closes: they stop when the app exits.
+ * they get no hangup when the app's terminal closes. Quitting stops the app's long reads through their signals (a
+ * fetch); this is for an exit that doesn't wait for them (`process.exit` after a fatal error).
  */
 const runningGroups = new Set<number>();
 process.once("exit", () => {

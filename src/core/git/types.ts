@@ -30,6 +30,8 @@ export interface Branch {
   ahead?: number;
   /** Commits behind upstream. Only set when upstream is configured. */
   behind?: number;
+  /** Shown again from the repository's last visit (repo-session.ts) until Git reads its branches again. */
+  restored?: true;
 }
 
 export interface TagInfo {

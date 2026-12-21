@@ -342,6 +342,28 @@ test(
 );
 
 test(
+  "says so when Git can't list the local branches (it timed out), instead of reporting them up to date",
+  async () => {
+    const { local, push, head } = await setup();
+    await push("main", "merged");
+    const before = await head("main");
+    const run = commands.runGit;
+    const spy = spyOn(commands, "runGit").mockImplementation(async (...args) =>
+      args[1][0] === "for-each-ref"
+        ? { stdout: "", stderr: "git for-each-ref timed out after 60 s", exitCode: 124 }
+        : run(...args),
+    );
+    try {
+      expect(await fastForwardBranches(local)).toEqual({ moved: [], skipped: [], unlisted: true });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await head("main")).toBe(before);
+  },
+  GIT_TIMEOUT,
+);
+
+test(
   "leaves the other branches alone when Git can't list the worktrees: one may have them checked out",
   async () => {
     const { local, push, head } = await setup();

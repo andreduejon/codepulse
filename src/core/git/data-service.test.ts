@@ -69,7 +69,9 @@ function harness(pageSize = 3, log: Commit[] = history) {
       return status;
     }),
     getLastFetchTime: async () => null,
-    fetchRemote: async () => (fetchFails ? { ok: false, error: "The remote could not be reached" } : { ok: true }),
+    fetchRemote: mock(async (_repo: string, _signal?: AbortSignal) =>
+      fetchFails ? { ok: false, error: "The remote could not be reached" } : { ok: true },
+    ),
     fastForwardBranches: async () => ({ moved: [], skipped: [] }),
   } as unknown as GitPort;
   const service = createGitDataService({
@@ -188,6 +190,36 @@ test("a fetch that fails says why and leaves the graph as it was", async () => {
   await h.service.handleFetch();
   expect(h.app.error).toBe("The remote could not be reached");
   expect(h.app.rows).toBe(rows);
+  expect(h.app.fetching).toBe(false);
+});
+
+test("the app quitting stops a fetch under way: dispose aborts its signal", async () => {
+  const h = harness();
+  const fetchRemote = h.git.fetchRemote as unknown as ReturnType<typeof mock>;
+  let signal: AbortSignal | undefined;
+  fetchRemote.mockImplementationOnce(
+    (_repo: string, given?: AbortSignal) =>
+      new Promise(done => {
+        signal = given;
+        given?.addEventListener("abort", () => done({ ok: false, error: "aborted" }));
+      }),
+  );
+  const fetching = h.service.handleFetch();
+  expect(signal?.aborted).toBe(false);
+  h.service.dispose();
+  expect(signal?.aborted).toBe(true);
+  await fetching;
+  // Stopped, not failed: nothing is shown.
+  expect(h.app.error).toBeNull();
+});
+
+test("another repository isn't shown as fetching while the last one's fetch runs on", async () => {
+  const h = harness();
+  const fetchRemote = h.git.fetchRemote as unknown as ReturnType<typeof mock>;
+  fetchRemote.mockImplementationOnce(() => new Promise(() => {}));
+  void h.service.handleFetch();
+  expect(h.app.fetching).toBe(true);
+  h.service.newRepository();
   expect(h.app.fetching).toBe(false);
 });
 

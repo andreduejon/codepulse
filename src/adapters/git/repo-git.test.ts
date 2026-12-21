@@ -195,10 +195,11 @@ test("a helper that ignores SIGTERM and holds none of Git's output still gets it
   }
 }, 20_000);
 
-test("Git running when the app quits goes with it, and what it started too: detached, it gets no hangup", async () => {
+test("Git running when the process exits (process.exit: a fatal error) goes with it, and what it started too", async () => {
   if (process.platform === "win32") return;
   const marker = uniqueMarker();
-  // The app: a Git whose helper runs, and a quit (any line on stdin) while it does.
+  // A Git whose helper runs, and process.exit (any line on stdin) while it does. Quitting the app doesn't exit so: its
+  // test is tests/git-quit-during-fetch.test.ts.
   const script = `import { runGit } from ${JSON.stringify(join(import.meta.dir, "repo-git.ts"))};
 void runGit(process.cwd(), ${JSON.stringify(["-c", `alias.slow=!sh -c 'sleep ${marker}; true'`, "slow"])});
 for await (const _ of Bun.stdin.stream()) process.exit(0);`;

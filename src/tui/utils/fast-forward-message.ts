@@ -24,6 +24,13 @@ function why(skip: FastForwardSkip): string {
  */
 export function fastForwardMessage(result: FastForwardResult, explicit: boolean): UIMessage | null {
   const { moved, skipped } = result;
+  if (result.unlisted)
+    return {
+      kind: "warning",
+      source: "Git",
+      title: "Could not list local branches",
+      message: "No branches were fast-forwarded.",
+    };
   if (skipped.length > 0) {
     const lines = skipped.map(why);
     if (explicit)

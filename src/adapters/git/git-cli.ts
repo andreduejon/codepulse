@@ -33,7 +33,7 @@ export function gitCli(): GitPort {
     getFileDiff: (...args) => repoDiff.getFileDiff(...args),
     getFileContent: (...args) => repoDiff.getFileContent(...args),
     getFileBlame: (...args) => repoDiff.getFileBlame(...args),
-    fetchRemote: repoPath => repo.fetchRemote(repoPath),
+    fetchRemote: (...args) => repo.fetchRemote(...args),
     fetchRemoteRefs: (...args) => repo.fetchRemoteRefs(...args),
     fastForwardBranches: repoPath => repo.fastForwardBranches(repoPath),
     getMainBranch: (...args) => repoDashboard.getMainBranch(...args),

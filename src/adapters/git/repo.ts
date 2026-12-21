@@ -340,8 +340,8 @@ export async function isGitRepo(path: string): Promise<boolean> {
  * Fetch from all remotes, pruning deleted remote branches.
  * This is the only git operation in codepulse that updates local remote refs.
  */
-export async function fetchRemote(repoPath: string): Promise<{ ok: boolean; error?: string }> {
-  const { stderr, exitCode } = await runGit(repoPath, ["fetch", "--all", "--prune"]);
+export async function fetchRemote(repoPath: string, signal?: AbortSignal): Promise<{ ok: boolean; error?: string }> {
+  const { stderr, exitCode } = await runGit(repoPath, ["fetch", "--all", "--prune"], signal);
 
   if (exitCode !== 0) {
     if (stderr.trim()) debugError("Git", stderr.trim());
@@ -408,12 +408,15 @@ async function checkedOutBranches(repoPath: string): Promise<Set<string> | null>
  */
 export async function fastForwardBranches(repoPath: string): Promise<FastForwardResult> {
   const result: FastForwardResult = { moved: [], skipped: [] };
-  const { stdout, exitCode } = await runGit(repoPath, [
+  const { stdout, stderr, exitCode } = await runGit(repoPath, [
     "for-each-ref",
     `--format=%(HEAD)${RS}%(refname)${RS}%(refname:short)${RS}%(objectname)${RS}%(upstream)${RS}%(upstream:trackshort)`,
     "refs/heads/",
   ]);
-  if (exitCode !== 0) return result;
+  if (exitCode !== 0) {
+    if (stderr.trim()) debugError("Git", stderr.trim());
+    return { ...result, unlisted: true };
+  }
   const branches = stdout
     .split("\n")
     .filter(Boolean)
