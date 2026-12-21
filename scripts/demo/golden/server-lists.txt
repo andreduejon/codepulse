@@ -27,12 +27,12 @@
     █─┼─┼─╮         fe7d                        │ Built from shop                         │            2d ago
     │ │ │ │                  OpenShift          │ demo/shop-nightly                       │
     │ │ │ █         9d1b     Enabled            │ shop                                  ✓ │            2d ago
-    │ │ │ │                  Last refresh       │ Named after shop                        │
+    │ │ │ │                  Last refresh       │ Named after demo                        │
     │ │ │ █         cce9     Server             │ demo/shop-web                           │            4d ago
     │ │ │ │                  Console            │ Other repositories                      │
     │ │ │ █─╮       ae57     Token from         │ shop-web                                │            6d ago
     │ │ │ │ │                Token variable     │ 2 more · type to find one               │
-    │ │ │ █ │       a89a     Cache count        │ Used by shop-web.                       │            6d ago
+    │ │ │ █ │       a89a     Cache count        │ Last built from github.com/demo/shop.   │            6d ago
                              Fetch size         └─────────────────────────────────────────┘
   │
   │   Dashboard   Git        ↑↓ more           enter choose · ↑/↓ navigate · esc close list

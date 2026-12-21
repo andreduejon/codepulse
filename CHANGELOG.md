@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.27.0] - 2026-12-21
 
 ### Added
 
@@ -18,21 +18,35 @@ All notable changes to this project will be documented in this file.
   token, never another. Sonar's keys written in the repository's files come
   before the server's projects. New namespace offers only the namespaces the
   token can see. The server is asked as the list first opens (↓), so a token
-  command runs only then, and its answer is kept until Reload. A muted line
-  atop the list says while it loads, why it couldn't answer, or that the
-  server has none.
+  command runs only then, and its answer is kept until Reload: Jenkins' once
+  per server and login, for every repository. Leaving the field stops the
+  request, and a Jenkins too slow to list its last builds is asked for its
+  jobs' names alone. A job built from another repository (`shop-web`) is never
+  named after this one (`shop`). A muted line atop the list says while it
+  loads, why it couldn't answer, or that the server has none, and stays atop
+  it as the list scrolls.
 - A text field's list shows a value already added with ✓ instead of leaving
   it out, 7 values besides its headers (bold, in the accent), and at most 100
-  of what matches (typing narrows them all). The Menu's provider fields offer
-  what the other repositories use, as the guided setup's do, its footer says
-  `↓ open list`, and under the list where the chosen value comes from.
+  of what matches (typing narrows them all), then how many more typing finds
+  (`3 more · type to find one`). It chooses the value the field holds, else
+  the first it has, following it as the server's values come until ↑/↓ or a
+  click chooses; typing chooses the first match, Enter putting it in the
+  field. The chosen value always shows: on a small screen the Menu's list
+  covers its title and tabs rather than shrinking. The Menu's provider fields
+  offer what the other repositories use, as the guided setup's do, its footer
+  says `↓ open list`, and under the list where the chosen value comes from
+  (`Last built from github.com/demo/shop.`).
 - The Dashboard draws a line under what came in since you last left it
   (another view, another repository, or quitting while it showed), in the
   theme's main colour: `── ↑ new since you last looked · 16:40 ──`, with the
   day when it wasn't today (`Fri 16:40` within a week, else the date). The
   count says how many and how many failed (`61 events · 3 new, 1 failed`, the
-  failed in the error colour), where the bar has room. The time is kept per
-  repository, so it outlasts a restart and `:reload`.
+  failed in the error colour), where the bar has room without cutting the open
+  repository's name. What counts as new is what came after the newest event
+  shown when you left, so a run that ended just before you left but was read
+  after counts too. The time is kept per repository, in a small file of its
+  own in the cache folder (`dashboard-seen/`), so it outlasts a restart and
+  `:reload`, and two open windows keep each other's.
 - Text dragged over with the mouse is copied as the mouse is let go: a
   commit's subject, its details, a provider's rows, a log. While dragged, the
   text keeps its colours on a background tinted toward the colour of
@@ -41,9 +55,11 @@ All notable changes to this project will be documented in this file.
   reached), then clears. A long text
   that scrolls holds still while it is dragged over, so what is copied is what
   was marked. A row's text can be dragged over from anywhere: a click on a
-  row, a badge or the graph acts as the mouse is let go, and a drag opens
-  nothing. A click or a double click leaves no highlight behind.
+  row, a badge, a branch, a tab, a key hint, a button or the graph acts as the
+  mouse is let go, and a drag opens and changes nothing. A click that slips one
+  cell is still a click. A click or a double click leaves no highlight behind.
   The terminal's own selection still works with Shift held (Option in iTerm2).
+  Help lists it.
 - Menu → Repository → Preferences → Tall blocks, off by default: a commit
   that starts several branches draws its block on each line where one of them
   joins it, a tall bar, as it did before 0.17.0. The whole bar is the commit's
@@ -51,8 +67,33 @@ All notable changes to this project will be documented in this file.
   any part of it turns ancestry mode on.
 - Menu → Providers → Snyk → Rescan stale, on by default: a configured
   branch's tip whose scan is older than Stale after is scanned again when
-  codepulse opens or reloads, once, so its badge says what is known today.
-  Auto refresh never rescans, and other commits only show as stale.
+  Snyk opens or on `:reload` (or the Dashboard's `r`), once a session, so its
+  badge says what is known today. Each scan is a Snyk test per project it
+  finds. Auto refresh and the graph's own settings never rescan, and other
+  commits only show as stale. A partial rescan keeps the last complete scan,
+  and that commit's Vulnerabilities tab says so.
+
+### Fixed
+
+- A fetch that needs a password, a passphrase or a new host's key fails with
+  an error. Before, Git or ssh could ask for it over the app (on Windows an
+  ssh passphrase still can).
+- Fast-forward leaves a branch alone when Git can't list the other worktrees:
+  "Could not check other worktrees. Branch left unchanged." Before, it could
+  move a branch checked out in another worktree under its files.
+- Git's background reads no longer take the index lock. Before, a commit or
+  rebase in another terminal could fail on it.
+- `:reload` applies Page size, Show all branches, Auto refresh and Auto fetch
+  as saved, and a Menu change writes only that setting. Before, Reload kept
+  the old values and the next change wrote them over the file.
+- A Snyk scan that ends after another stored a newer one leaves the newer.
+  Before, the older could replace it.
+- Blame and the Dashboard's commit details work in SHA-256 repositories.
+- An OpenShift watch that hears nothing for 150 s (a VPN down, a laptop that
+  slept) starts again. Before, the views could show old data as live.
+- Logs lose C1 terminal control characters too.
+- The Dashboard keeps the branches it read for the last 10 repositories.
+  Before, memory grew with each repository opened.
 
 ## [0.26.2] - 2026-12-15
 

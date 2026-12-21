@@ -1,0 +1,64 @@
+=== shot 1: theme (100x30) ===
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+  Graph             Commit   Description                            Author         Date
+  ────────────────────────────────────────────────────────────────────────────────────────────────
+    █                                                                                 ago
+    │              Colour theme                                         esc close
+    █                                                                                  ago
+    │              Predefined
+    █              Codepulse Original                                           ✓     ago
+    │              Catppuccin Mocha                                             █
+    │ █            Tokyo Night                                                        ago
+    │ │            Dracula
+    █─╯            Nord                                                               ago
+    │              One Dark Pro
+    █              Gruvbox Dark                                                        ago
+    │              Monokai Pro
+    █─╮            Ayu Mirage                                                         ago
+    │ │            Synthwave '84
+    │ █            Rosé Pine                                                          ago
+    │ │            Olive Garden
+
+  │
+  │   Dashboar
+  │
+  │   normal                                                                          6 commits
+  │
+  │   customer                                                                             main
+  │                                       enter select · ↑/↓ navigate · d details
+
+
+
+
+=== shot 2: setup (100x30) ===
+
+                   │
+                   │     Jenkins
+                   │     Shows Jenkins builds next to each commit, in the
+                   │     Jenkins view and commit details.
+                   │
+
+                   │
+                   │      ◂   Dashboard   GitHub   Jenkins   OpenShift     ▸
+                   │
+                   │     Enabled                                       [on]
+                   │     Username                                      demo ✓
+                   │     Token from                              [variable]
+                   │     Token variable                       JENKINS_TOKEN ✓
+                   │     New job                         Enter job address…
+                   │     · https://jenkins.demo.invalid/job/shop
+                   │     Cache count                                  [200]
+                   │     Fetch size                                    [20]
+                   │     Auto refresh                                  [2m]
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │
+                   │                                                  v0.27.0
+                   │
+
+                                     enter toggle · ←/→ switch step · ↑/↓ navigate
+                                                                esc close · q quit
+

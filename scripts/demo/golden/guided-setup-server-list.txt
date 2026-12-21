@@ -10,8 +10,8 @@
 
 
                    │
-                   │     https://jenkins.demo.invalid/job/shop-web
-                   │     Used by shop-web.
+                   │     jenkins.demo.invalid/job/demo/job/shop-nightly
+                   │     Last built from github.com/demo/shop.
                    │
                    │
 
@@ -27,13 +27,13 @@
                    │     Fetch size       │ Built from shop                 │
                    │     Auto refresh     │ demo/shop-nightly               │
                    │                      │ shop                            │
-                   │                      │ Named after shop                │
-                   │                      │ demo/shop-web                   │
                    │                      │ Other repositories              │
                    │                      │ shop-web                        │
-                   │                      │ 2 more · type to find one       │
+                   │                      │ 3 more · type to find one       │
                    │                      └─────────────────────────────────┘
-                   │                                                  v0.26.2
+                   │
+                   │
+                   │                                                  v0.27.0
                    │
 
                                       enter choose · ↑/↓ navigate · esc close list

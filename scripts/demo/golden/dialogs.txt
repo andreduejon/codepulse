@@ -211,19 +211,19 @@
     │ █ │                       484821c  feat(i18n): add Ger     q                           Quit
     │ │ │                                                        tab                         Next view
     │ █ │                       3ad11a2  feat(i18n): extract     shift tab                   Previous view
-    │ │ │
-    █─┼─┼─╮                     fe7db4d  Merge pull request      Graph
+    │ │ │                                                        drag over text              Copy it as the mouse is let go (Shift: the
+    █─┼─┼─╮                     fe7db4d  Merge pull request                                  terminal's own selection)
+    │ │ │ │
+    │ │ │ █                     9d1b361  fix(search): ignore     Graph
     │ │ │ │                                                      a                           Enter ancestry mode
-    │ │ │ █                     9d1b361  fix(search): ignore     enter                       Open details
+    │ │ │ █                     cce93f9  feat(search): searc     enter                       Open details
     │ │ │ │                                                      g                           First commit
-    │ │ │ █                     cce93f9  feat(search): searc     G                           Last commit
-    │ │ │ │                                                      p                           Enter path mode
-    │ │ │ █─╮                   ae57e03  Merge branch 'main'     shift ←/→                   Switch repository
+    │ │ │ █─╮                   ae57e03  Merge branch 'main'     G                           Last commit
+    │ │ │ │ │                                                    p                           Enter path mode
+    │ │ │ █ │                   a89a18f  feat(search): highl     shift ←/→                   Switch repository
     │ │ │ │ │                                                    shift ↑/↓                   Jump 10 commits
-    │ │ │ █ │                   a89a18f  feat(search): highl     ↑/↓  or  j/k                Navigate commits
-    │ │ │ │ │                                                    →  or  l                    Focus details (wide layout)
     │ │ │ █ │                   52defc5  feat(search): rank
-                                                                 ↓  more · codepulse v0.26.2                ←/→ switch tab · ↑/↓ scroll
+                                                                 ↓  more · codepulse v0.27.0                ←/→ switch tab · ↑/↓ scroll
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
