@@ -12,6 +12,8 @@ export interface Suggestion {
   about?: string;
   /** A word muted at the right of its line in the list: `changed` (a copy's prompt not its default). */
   note?: string;
+  /** In the list it adds to already (a job listed): shown muted with ✓ at its right, never chosen. */
+  added?: boolean;
 }
 
 /** The header of what this repository's group uses. */
@@ -168,6 +170,21 @@ export function remoteRepoName(remoteUrl: string): string {
 export function appNameSuggestions(repoPath: string, remoteUrl: string): Suggestion[] {
   const remote = remoteRepoName(remoteUrl);
   return remote && remote !== lastPart(repoPath) ? [{ value: remote, about: "The name in the remote's address." }] : [];
+}
+
+/**
+ * What a field's list offers of these, by what it takes: a field adding to a list (New job) shows those it would refuse
+ * as added (listed already), any other leaves them out.
+ */
+export function offeredBy(
+  all: readonly Suggestion[],
+  accepts: ((value: string) => boolean) | undefined,
+  adds: boolean,
+): Suggestion[] {
+  if (!accepts) return [...all];
+  return adds
+    ? all.map(suggestion => (accepts(suggestion.value) ? suggestion : { ...suggestion, added: true }))
+    : all.filter(suggestion => accepts(suggestion.value));
 }
 
 /**

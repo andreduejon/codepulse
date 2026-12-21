@@ -16,6 +16,15 @@ export const DROPDOWN_BADGE_WIDTH = 3;
  * empty line above it.
  */
 const LIST_ROWS = 7;
+/** The most values the open list holds: typing narrows all of them, the first this many of what holds it show. */
+export const LIST_LIMIT = 100;
+/** The ✓ at the right of a value already added, as its note. */
+const ADDED_MARK = "✓";
+
+/** What a value shows at the right of its line: its note, or ✓ when it is added already. */
+const noteOf = (item: Suggestion) => (item.added ? ADDED_MARK : item.note);
+/** The room its note takes, a gap of two before it. */
+const noteWidth = (item: Suggestion) => (noteOf(item)?.length ?? -2) + 2;
 
 /** A line of the open list: a group's header, or a value at its place among the values. */
 type ListLine = { header: string } | { item: Suggestion; at: number };
@@ -81,15 +90,17 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   /** Values to pick from at all: the ▾'s room is kept for them, so typing never moves the field. */
   const hasList = () => (props.suggestions.length > 0 || !!props.status) && !props.readOnly;
   /** What the field held: all of it. Typed since: what holds it. */
-  const items = createMemo(() => matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()));
+  const matching = createMemo(() => matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()));
+  const items = createMemo(() => matching().slice(0, LIST_LIMIT));
+  /** More than the list holds: its last line says how many, and that typing narrows them. */
+  const cut = () => (matching().length > LIST_LIMIT ? `${LIST_LIMIT} of ${matching().length} · type to narrow` : null);
   /** Something to pick now: the ▾ shows, as the footer's `↓ open list` does, only then. */
   const listable = () => items().length > 0 || !!props.status;
-  /** Opening, the value it holds where the list has it, else the first: Enter takes it at once. */
-  const firstChoice = () =>
-    Math.max(
-      0,
-      items().findIndex(item => item.value === value()),
-    );
+  /** Opening, the value it holds where the list has it, else the first that can be chosen: Enter takes it at once. */
+  const firstChoice = () => {
+    const held = items().findIndex(item => item.value === value() && !item.added);
+    return held >= 0 ? held : items().findIndex(item => !item.added);
+  };
   const [open, setOpen] = createSignal(untrack(() => props.listFirst === true && props.suggestions.length > 0));
   /** Open with values to show: typing that narrows it to none closes what shows, not what was asked for. */
   const shown = () => open() && listable();
@@ -97,14 +108,30 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
 
-  /** The chosen one, kept inside the list as it narrows. -1: none (typed since it opened), Enter takes what was typed. */
-  const index = () => Math.min(chosen(), items().length - 1);
+  /**
+   * The chosen one, kept inside the list as it narrows. -1: none (typed since it opened, or narrowed onto one already
+   * added), Enter takes what was typed.
+   */
+  const index = () => {
+    const at = Math.min(chosen(), items().length - 1);
+    return items()[at]?.added ? -1 : at;
+  };
+  /** The next value that can be chosen from `at`, a step at a time, round: -1 when every one is added already. */
+  const step = (at: number, by: 1 | -1) => {
+    const count = items().length;
+    for (let moved = 1; moved <= count; moved++) {
+      const next = (((at + by * moved) % count) + count) % count;
+      if (!items()[next]?.added) return next;
+    }
+    return -1;
+  };
   /** The list's lines: each group's muted header (`In your group demo`, `Other repositories`) before its first value. */
   const lines = createMemo(() => [
     ...items().flatMap((item, at): ListLine[] => [
       ...(item.group !== undefined && item.group !== items()[at - 1]?.group ? [{ header: item.group ?? "" }] : []),
       { item, at },
     ]),
+    ...(cut() ? [{ header: cut() ?? "" }] : []),
     ...(props.status ? [{ header: props.status }] : []),
   ]);
   /** The chosen one's line: none chosen, the first. */
@@ -114,15 +141,17 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       lines().findIndex(line => "item" in line && line.at === index()),
     );
   /**
-   * The lines the list has room for, below the field or above it within its card (a small screen): at most `LIST_ROWS`,
-   * at least three (two values and `↓ more`: one value alone reads as no list).
+   * The lines the list has room for, below the field or above it within its card (a small screen): at most `LIST_ROWS`
+   * values, its headers and last lines (`100 of 640`, a server's) besides, at least three lines (two values and
+   * `↓ more`: one value alone reads as no list).
    */
   const listLines = () => {
+    const most = LIST_ROWS + lines().length - items().length;
     const at = anchor();
-    if (!at) return LIST_ROWS;
+    if (!at) return most;
     const below = (props.listBottom?.() ?? Number.POSITIVE_INFINITY) - (at.y + 1) - 2;
     const above = at.y - (props.listTop?.() ?? 0) - 2;
-    return Math.max(3, Math.min(LIST_ROWS, Math.max(below, above)));
+    return Math.max(3, Math.min(most, Math.max(below, above)));
   };
   /**
    * Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one.
@@ -163,7 +192,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     const longest = Math.max(
       MORE_WIDTH,
       props.status?.length ?? 0,
-      ...props.suggestions.map(s => Math.max(s.value.length + (s.note ? s.note.length + 2 : 0), s.group?.length ?? 0)),
+      ...props.suggestions.map(s => Math.max(s.value.length + noteWidth(s), s.group?.length ?? 0)),
     );
     return Math.max(fieldInner(), Math.min(longest, props.listRoom ?? fieldInner()));
   });
@@ -226,10 +255,9 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
         if (down) setOpenList(true);
         return;
       }
-      const count = items().length;
-      if (count === 0) return;
+      if (items().length === 0) return;
       const at = index();
-      setChosen(down ? (at + 1) % count : at <= 0 ? count - 1 : at - 1);
+      setChosen(down ? step(at, 1) : step(Math.max(0, at), -1));
       follow();
     } else if (event.name === "return" || event.name === "tab") {
       // Enter on a value in the open list puts it in the field. Tab leaves the field: what is typed, or the value
@@ -356,7 +384,9 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                     <box
                       height={1}
                       backgroundColor={
-                        position() === index() || hovered() === position() ? t().backgroundElement : undefined
+                        position() === index() || (hovered() === position() && !item.added)
+                          ? t().backgroundElement
+                          : undefined
                       }
                       onMouseOver={() => setHovered(position())}
                       onMouseOut={() => setHovered(null)}
@@ -364,17 +394,18 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                         if (event.button !== MouseButton.LEFT) return;
                         event.preventDefault();
                         event.stopPropagation();
-                        choose(item.value);
+                        // One added already is shown, not taken.
+                        if (!item.added) choose(item.value);
                       }}
                     >
-                      {/* Cut only when longer than its room: an address keeps its end. */}
+                      {/* Cut only when longer than its room: an address keeps its end, its note or ✓ always shows. */}
                       <box width={inner()} flexDirection="row" justifyContent="space-between">
-                        <text wrapMode="none" fg={t().foreground}>
-                          {cutValue(item.value, inner() - (item.note ? item.note.length + 2 : 0))}
+                        <text wrapMode="none" fg={item.added ? t().foregroundMuted : t().foreground}>
+                          {cutValue(item.value, inner() - noteWidth(item))}
                         </text>
-                        {item.note ? (
-                          <text wrapMode="none" fg={t().foregroundMuted}>
-                            {item.note}
+                        {noteOf(item) ? (
+                          <text wrapMode="none" fg={item.added ? t().success : t().foregroundMuted}>
+                            {noteOf(item)}
                           </text>
                         ) : null}
                       </box>

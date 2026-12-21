@@ -1,7 +1,7 @@
 import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import packageJson from "../../../../package.json";
-import { type Suggestion, withLooked } from "../../../core/settings/suggestions";
+import { offeredBy, type Suggestion, withLooked } from "../../../core/settings/suggestions";
 import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../../constants";
 import { useClipboard } from "../../hooks/use-clipboard";
 import { useLookup } from "../../hooks/use-lookup";
@@ -133,15 +133,14 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   /** What the edited field's server offers (Jenkins' jobs), and the list's line while it is asked. */
   const looked = useLookup(() => editedText()?.lookup?.());
   /**
-   * What the field being edited offers its list (not what it would refuse: a job already listed), worked out as it
-   * opens and read by the list and the footer alike, not again at each key typed: the server's first.
+   * What the field being edited offers its list (a job already listed shown with ✓, what else it would refuse left
+   * out), worked out as it opens and read by the list and the footer alike, not again at each key typed: the server's
+   * first.
    */
   const offered = createMemo<readonly Suggestion[]>(() => {
     const row = editedText();
     if (!row) return [];
-    const all = withLooked(looked.suggestions(), row.suggestions());
-    const accepts = row.accepts;
-    return accepts ? all.filter(s => accepts(s.value)) : all;
+    return offeredBy(withLooked(looked.suggestions(), row.suggestions()), row.accepts, row.adds === true);
   });
 
   /** The steps the changes are under, each counted once: a line of its own above its changes. */

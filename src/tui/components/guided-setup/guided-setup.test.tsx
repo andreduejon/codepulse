@@ -872,8 +872,8 @@ test("a list's new entry it already has (with a trailing slash too) is refused, 
   });
 });
 
-test("New job with every suggestion already listed has no list, and its footer offers none", async () => {
-  const job = "https://ci.example.com/job/shop";
+test("New job's list shows a job listed already muted with ✓ at its right, a long address cut before it, never chosen", async () => {
+  const job = `https://ci.example.com/job/${"team/".repeat(12)}shop`;
   await withSetup(
     await open({
       providers: [jenkins({ enabled: true, jobs: [{ url: job }] }, { suggestions: { "New job": [{ value: job }] } })],
@@ -883,9 +883,21 @@ test("New job with every suggestion already listed has no list, and its footer o
       await d.arrow("down", 4);
       await d.wait("The address of a Jenkins job");
       d.enter();
-      const frame = await d.wait("enter confirm");
-      expect(frame).not.toContain("open list");
-      expect(lineOf(frame, "New job")).not.toContain("▾");
+      // Nothing to choose, but the list opens to show it is listed already.
+      await d.wait("↓ open list");
+      await d.arrow("down");
+      const frame = await d.wait("team/shop");
+      const line = lineOf(frame, "team/shop");
+      expect(line).toMatch(/team\/shop\s+✓ │/);
+      const spans = d.setup.captureSpans().lines.flatMap(l => l.spans);
+      expect(String(spans.find(span => span.text.includes("team/shop"))?.fg)).not.toBe(
+        String(spans.find(span => span.text.includes("Enabled"))?.fg),
+      );
+      // ↓ finds nothing to choose: Enter takes what the field holds, nothing, and leaves it.
+      await d.arrow("down");
+      d.enter();
+      await d.wait("enter edit");
+      expect(d.frame()).not.toContain("Job #2");
     },
   );
 });
@@ -1190,7 +1202,8 @@ test("New job offers other repositories' jobs under muted group headers, this on
       expect(at("│ shop ")).toBeLessThan(at("job/shop-web"));
       expect(at("job/shop-web")).toBeLessThan(at("│ Others"));
       expect(at("│ Others")).toBeLessThan(at("job/billing"));
-      expect(lines.some(line => /│ \S*job\/shop-api/.test(line))).toBe(false);
+      // The one listed already shows, with ✓.
+      expect(lines.find(line => /│ \S*job\/shop-api/.test(line))).toMatch(/job\/shop-api\s+✓ │/);
       const findFg = (text: string) =>
         d.setup
           .captureSpans()
@@ -1220,7 +1233,7 @@ test("a long list never ends on a header without its values, and its last line s
           {
             suggestions: {
               "New job": [
-                ...["web", "api", "admin", "search"].map(n => job(n, "shop")),
+                ...["web", "api", "admin", "search", "cart", "auth"].map(n => job(n, "shop")),
                 ...["billing", "ledger", "payout"].map(n => job(n, "Others")),
               ],
             },
@@ -1248,7 +1261,7 @@ test("a long list never ends on a header without its values, and its last line s
       expect(frame).toContain("job/ledger");
       for (let i = 0; i < 4; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "up");
       expect(await d.wait("│ ↓  more")).toContain("job/web");
-      await d.arrow("down", 4);
+      await d.arrow("down", 6);
       frame = await d.wait("│ ↑↓ more");
       const lines = frame.split("\n");
       expect(lines.findIndex(line => line.includes("│ Others"))).toBe(
@@ -1387,8 +1400,8 @@ test("New job's list says it loads from Jenkins, then has the server's jobs firs
     const lines = frame.split("\n");
     const at = (text: string) => lines.findIndex(line => line.includes(text));
     expect(frame).not.toContain("Loading from");
-    // The one listed already is left out, as the others' are.
-    expect(lines.some(line => /│ \S*job\/shop /.test(line))).toBe(false);
+    // The one listed already shows, with ✓.
+    expect(lines.find(line => /│ \S*job\/shop /.test(line))).toMatch(/job\/shop\s+✓ │/);
     expect(at("│ Builds this repository")).toBeLessThan(at("job/shop-nightly"));
     expect(at("job/shop-nightly")).toBeLessThan(at("│ Other repositories"));
     expect(at("│ Other repositories")).toBeLessThan(at("job/billing"));
@@ -1427,4 +1440,32 @@ test("a field's server that couldn't answer says why at the end of its list, and
     await d.wait("↓ open list");
     expect(load).toHaveBeenCalledTimes(2);
   });
+});
+
+test("a list holds the first 100 of what matches, its last line saying how many more there are: typing narrows all of them", async () => {
+  const jobs = Array.from({ length: 140 }, (_, at) => ({ value: `https://ci.example.com/job/app-${at}` }));
+  await withSetup(
+    await open({ providers: [jenkins({ enabled: true }, { suggestions: { "New job": jobs } })] }),
+    async d => {
+      await d.tabTo(3, "next to each commit");
+      await d.arrow("down", 4);
+      await d.wait("The address of a Jenkins job");
+      d.enter();
+      await d.wait("↓ open list");
+      await d.arrow("down");
+      await d.wait("job/app-0 ");
+      // ↑ from the first goes round to the last the list holds, and the wheel shows what ends it.
+      await d.arrow("up");
+      let frame = await d.wait("job/app-99 ");
+      expect(frame).not.toContain("job/app-100");
+      const lines = frame.split("\n");
+      const at = lines.findIndex(line => line.includes("job/app-99 "));
+      await d.setup.mockMouse.scroll(lines[at]?.indexOf("app-99") ?? 0, at, "down");
+      frame = await d.wait("│ 100 of 140 · type to narrow");
+      // Typed, what holds it among all 140: app-13 and app-130 to app-139.
+      await d.type("app-13");
+      frame = await d.wait("job/app-130");
+      expect(frame).not.toContain("type to narrow");
+    },
+  );
 });

@@ -1,7 +1,7 @@
 import type { KeyBinding, MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
 import { createMemo, createSignal, type JSX, untrack } from "solid-js";
 import { fittingInsert, promptLength } from "../../../core/copy-prompts";
-import { withLooked } from "../../../core/settings/suggestions";
+import { offeredBy, withLooked } from "../../../core/settings/suggestions";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
 import { useLookup } from "../../hooks/use-lookup";
@@ -523,18 +523,20 @@ type EditableItem = Extract<SettingItem, { kind: "editable" }>;
 
 /**
  * A field being edited with the guided setup's list (a provider's New job): what its server offers first (asked as it
- * opens), then what the other repositories use, without what the field would refuse (a job already listed). A field
- * with nothing to offer is the plain input.
+ * opens), then what the other repositories use, a job already listed shown with ✓. A field with nothing to offer is
+ * the plain input.
  */
 function ListedInput(props: Readonly<{ v: MenuRowsView; item: EditableItem; input: () => JSX.Element }>) {
   const looked = useLookup(() => props.item.lookup?.());
   // Read once as it opens: the other repositories' settings come from the file.
   const shared = untrack(() => props.item.suggestions?.() ?? []);
-  const offered = createMemo(() => {
-    const all = withLooked(looked.suggestions(), shared);
-    const accepts = props.item.isDraftValid;
-    return accepts ? all.filter(suggestion => accepts(suggestion.value)) : all;
-  });
+  const offered = createMemo(() =>
+    offeredBy(
+      withLooked(looked.suggestions(), shared),
+      props.item.isDraftValid,
+      props.item.staySelectedOnSave === true,
+    ),
+  );
   const listed = untrack(() => shared.length > 0 || props.item.lookup?.() !== undefined);
   if (!listed) return props.input();
   return (

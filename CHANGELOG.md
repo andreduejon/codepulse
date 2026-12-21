@@ -15,7 +15,9 @@ All notable changes to this project will be documented in this file.
   server once a session, says while it loads, and why when it can't. The
   Menu's provider fields also offer what the other repositories use, as the
   guided setup's do. New namespace offers only the namespaces the token can
-  see, no longer the other repositories'.
+  see, no longer the other repositories'. A value already added shows in the
+  list with ✓ instead of missing from it, a list shows 7 values besides its
+  headers, and it holds at most 100 of what matches (typing narrows them all).
 - The Dashboard draws a line under what came in since you last left it
   (another view, another app, or quitting while it showed):
   `── since you last looked · 08:35 ──`. The count says how many and how many
