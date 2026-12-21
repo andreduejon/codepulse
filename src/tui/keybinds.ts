@@ -89,7 +89,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
       ["→  or  l", "Focus the event's details (wide layout)"],
       ["o", "Open the run or build in the browser"],
       ["p", "Next mode: most recent, problems first, problems only"],
-      ["r", "Reload every provider (Snyk rescans stale branch tips)"],
+      ["r", "Read the events again, refresh every enabled provider, and recheck stale Snyk branch tips"],
       ["s", "Show the event in its provider's view (compact details)"],
       ["↑/↓  or  j/k", "Navigate events"],
     ]),
@@ -192,7 +192,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     [":quit", "Quit application"],
     [
       ":reload",
-      "Read the settings and the repository again, and reload every provider (Snyk rescans stale branch tips)",
+      "Read the settings and Git history again, refresh the open provider (every enabled one on the Dashboard), and recheck stale Snyk branch tips",
     ],
     [":repo", "Open menu on Repository tab"],
     [":search", "Switch to search mode"],

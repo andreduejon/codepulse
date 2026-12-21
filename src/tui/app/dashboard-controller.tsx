@@ -90,7 +90,14 @@ export function useDashboardController(opts: {
     shownSources: dashboardSources,
     sourceName: source => state.providers.set.displayName(source),
     settings: opts.settings.dashboard,
-    onSettingsChange: opts.settings.saveDashboard,
+    onSettingsChange: next => {
+      if (opts.settings.saveDashboard(next)) return;
+      opts.setGitNotice({
+        kind: "warning",
+        source: "Dashboard",
+        message: "Mode changed for this session. Settings could not be saved.",
+      });
+    },
     // The graph read again (a refresh, a fetch, a new commit): its main branch may have moved.
     changes: () => state.graphRows(),
     load: opts.loadEvents,

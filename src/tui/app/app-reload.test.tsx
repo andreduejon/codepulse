@@ -118,6 +118,30 @@ test("the Dashboard's r has every provider reload", async () => {
   });
 });
 
+test(":reload whose Git answer comes after another repository opened leaves that repository's providers alone", async () => {
+  const shop = resolve("/repo/shop");
+  const web = resolve("/repo/web");
+  let answer = () => {};
+  const loadData = mock(() => new Promise<void>(done => (answer = done)));
+  const knownRepos = [
+    { path: shop, group: "g" },
+    { path: web, group: "g" },
+  ];
+  await withSetup(
+    await launch({ repo: shop, width: 120, displayConfig: { group: "g" }, knownRepos, loadData }),
+    async a => {
+      await command(a, "reload");
+      await waitFor(() => loadData.mock.calls.length === 1);
+      await a.key("ARROW_RIGHT", { shift: true });
+      await waitFor(() => resolve(a.state.repoPath()) === web);
+      a.reloads.length = 0;
+      answer();
+      await settle();
+      expect(a.reloads).toEqual([]);
+    },
+  );
+});
+
 test("changing Page size or Show all branches reads the graph again, and no provider reloads", async () => {
   await withSetup(await launch(), async a => {
     const list = serverList();

@@ -14,8 +14,11 @@ export interface RepoSettings {
   set: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>, next: Settings) => void;
   dashboard: Accessor<ReturnType<typeof dashboardSettings>>;
   setDashboard: Setter<ReturnType<typeof dashboardSettings>>;
-  /** Changes the Dashboard's settings and saves them for the open repository: its mode, from the footer or `p`. */
-  saveDashboard: (next: ReturnType<typeof dashboardSettings>) => void;
+  /**
+   * Changes the Dashboard's settings and saves them for the open repository: its mode, from the footer or `p`. False
+   * when the file couldn't be written: the change holds for this session only.
+   */
+  saveDashboard: (next: ReturnType<typeof dashboardSettings>) => boolean;
   /** The view this repository opens in, as Menu → Providers → Start in shows it. */
   startView: Accessor<ProviderView>;
   setStartView: Setter<ProviderView>;

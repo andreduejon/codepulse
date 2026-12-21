@@ -258,12 +258,16 @@ export function AppContent(props: Readonly<AppContentProps>) {
    * stale tips, which spends its quota) and fetches again, also when the graph couldn't be read.
    */
   const handleReloadAll = async () => {
+    const path = activeRepoPath();
     try {
       settings.reload();
       await reloadGraph();
     } finally {
-      providers.reloaded();
-      await providers.refreshActive();
+      // Another repository opened, or the app closed, while Git read: its providers are not this reload's.
+      if (!disposed && activeRepoPath() === path) {
+        providers.reloaded();
+        await providers.refreshActive();
+      }
     }
   };
   const fetchAndRefresh = async (mode?: "pull") => {

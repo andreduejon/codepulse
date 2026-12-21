@@ -999,13 +999,10 @@ describe("writeConfig", () => {
     const configPath = join(dir, "config.json");
     writeFileSync(configPath, "not valid json!!!");
     const repoPath = "/tmp/my-repo";
-    const errorSpy = spyOn(console, "error").mockImplementation(() => {});
-    try {
-      expect(writeConfig({ theme: "dracula" }, repoPath, configPath)).toBe(false);
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-    } finally {
-      errorSpy.mockRestore();
-    }
+    clearDebugEvents();
+    expect(writeConfig({ theme: "dracula" }, repoPath, configPath)).toBe(false);
+    // Said in Debug, not over the screen.
+    expect(getDebugEvents()).toMatchObject([{ source: "Settings", status: "error" }]);
     expect(readFileSync(configPath, "utf-8")).toBe("not valid json!!!");
   });
 

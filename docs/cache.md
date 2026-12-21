@@ -19,7 +19,9 @@ changes file is cut back to 4 MB once its changes are in the database.
 Beside the database, the `dashboard-seen` folder keeps when each repository's
 Dashboard was last left, for its "since you last looked" line: one small JSON
 file per repository (`<sha256 of its real path>.json`), readable by you only,
-replaced whole on each write so two running instances never lose each other's.
+replaced whole under a lock file beside it, keeping the newest event and the
+latest leave time of what is there and what is written, so a window left with
+older events never moves another's line back.
 Deleting the folder only removes the lines until the Dashboards are left again.
 Cache eviction leaves it alone.
 

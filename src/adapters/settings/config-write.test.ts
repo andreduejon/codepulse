@@ -1,9 +1,21 @@
-import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { afterAll, expect, spyOn, test } from "bun:test";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
+import { defaultConfig } from "../../core/settings/config";
 import { removeFolder } from "../../testing/remove-folder";
-import { removeRepoConfig, writeConfig } from "./config-write";
+import * as config from "./config";
+import { backfillRepoConfig, removeRepoConfig, writeConfig } from "./config-write";
 
 const root = mkdtempSync(join(tmpdir(), "codepulse-config-write-"));
 afterAll(() => removeFolder(root));
@@ -52,4 +64,58 @@ test("a lock left by a writer that crashed doesn't keep the settings from being 
   utimesSync(`${configPath}.lock`, minuteAgo, minuteAgo);
   expect(removeRepoConfig(repo, configPath)).toBe(true);
   expect(reposIn(configPath)).toEqual([]);
+});
+
+// A file link on Windows needs Developer Mode or an administrator.
+test.skipIf(process.platform === "win32")(
+  "a settings file that is a link stays a link: the file it points to is written",
+  () => {
+    const real = join(root, "dotfiles", "config.json");
+    const link = join(root, "linked.json");
+    mkdirSync(join(root, "dotfiles"));
+    writeFileSync(real, "{}");
+    symlinkSync(real, link);
+    const repo = join(root, "linked-repo");
+    expect(writeConfig({ pageSize: 200 }, repo, link)).toBe(true);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(reposIn(real)).toEqual([repo]);
+    expect(removeRepoConfig(repo, link)).toBe(true);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(reposIn(real)).toEqual([]);
+  },
+);
+
+test("a backfill that finds nothing missing once it holds the lock leaves the file as it is", () => {
+  const configPath = join(root, "backfilled.json");
+  const content = '{"repos":{}}';
+  writeFileSync(configPath, content);
+  // Missing as first read; another window wrote it before the lock was taken.
+  const load = spyOn(config, "loadConfig")
+    .mockImplementationOnce(() => ({ config: {}, warnings: [] }))
+    .mockImplementation(() => ({ config: defaultConfig(), warnings: [] }));
+  try {
+    backfillRepoConfig(join(root, "backfilled-repo"), configPath);
+    expect(load).toHaveBeenCalledTimes(2);
+  } finally {
+    load.mockRestore();
+  }
+  expect(readFileSync(configPath, "utf-8")).toBe(content);
+});
+
+test("a write that fails goes to Debug, not over the screen, and says false", () => {
+  const configPath = join(root, "broken.json");
+  writeFileSync(configPath, "{ not json");
+  const printed = spyOn(console, "error");
+  clearDebugEvents();
+  try {
+    expect(writeConfig({ pageSize: 200 }, join(root, "broken-repo"), configPath)).toBe(false);
+    expect(printed).not.toHaveBeenCalled();
+    expect(getDebugEvents().map(event => event.message)).toEqual([
+      expect.stringContaining(`failed to write config to ${configPath}`),
+    ]);
+  } finally {
+    printed.mockRestore();
+    clearDebugEvents();
+  }
+  expect(readFileSync(configPath, "utf-8")).toBe("{ not json");
 });

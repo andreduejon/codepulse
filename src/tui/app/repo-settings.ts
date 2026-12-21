@@ -151,7 +151,7 @@ export function useRepoSettings(opts: {
       // Only what changed (the mode): another window's Days or Enabled, written since this one read them, stay.
       const changes = settingsChanges(untrack(dashboard), next);
       setDashboard(next);
-      opts.port.write({ dashboard: changes }, untrack(opts.repoPath));
+      return opts.port.write({ dashboard: changes }, untrack(opts.repoPath));
     },
     startView,
     setStartView,

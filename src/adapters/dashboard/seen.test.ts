@@ -48,6 +48,38 @@ test("a repository opened through a link is the same repository", async () => {
   }
 });
 
+test("a window left with older events never sets the newest seen back: the newest and the latest left are kept", async () => {
+  const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
+  try {
+    writeSeen(root, "/repo/shop", { newest: 30, left: 100 });
+    writeSeen(root, "/repo/shop", { newest: 20, left: 110 });
+    expect(readSeen(root, "/repo/shop")).toEqual({ newest: 30, left: 110 });
+  } finally {
+    await removeFolder(root);
+  }
+});
+
+test("two windows on the same repository leaving at once keep the newest of both", async () => {
+  const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
+  try {
+    // One window's times are odd, the other's even: the file ends with the newest of all, whichever wrote last.
+    const writer = (start: number) =>
+      Bun.spawn(
+        [
+          process.execPath,
+          "-e",
+          `const { writeSeen } = await import(${JSON.stringify(join(import.meta.dir, "seen.ts"))});
+           for (let i = ${start}; i < 400; i += 2) writeSeen(${JSON.stringify(root)}, "/repo/shop", { newest: i, left: i });`,
+        ],
+        { stdout: "ignore", stderr: "inherit" },
+      ).exited;
+    expect(await Promise.all([writer(0), writer(1)])).toEqual([0, 0]);
+    expect(readSeen(root, "/repo/shop")).toEqual({ newest: 399, left: 399 });
+  } finally {
+    await removeFolder(root);
+  }
+});
+
 test("two windows leaving their Dashboards at once lose none of each other's times", async () => {
   const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
   try {

@@ -235,7 +235,8 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
               ),
             }
           : {}),
-        ...(values.dashboard ? { dashboard: values.dashboard } : {}),
+        // Only what changed: another window's Days or Mode, written since this one read them, stay.
+        ...(values.dashboard ? { dashboard: settingsChanges(settings.dashboard(), values.dashboard) } : {}),
       } as CodepulseConfig,
       path,
     );

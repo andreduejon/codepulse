@@ -1,15 +1,6 @@
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { debugError } from "../../core/banner";
 import {
   applyPromptChange,
   type CopyPromptChange,
@@ -23,6 +14,7 @@ import {
   withoutRepoSettings,
   withRepoSettings,
 } from "../../core/settings/config";
+import { withFileLock } from "../file-lock";
 import { defaultConfigPath, loadConfig } from "./config";
 
 /**
@@ -97,65 +89,24 @@ function updateConfigFile(
       mkdirSync(dir, { recursive: true, mode: 0o700 });
     }
 
-    withFileLock(globalPath, () => {
+    const file = realFile(globalPath);
+    withFileLock(file, () => {
       let existing: Record<string, unknown> = {};
-      if (existsSync(globalPath)) {
-        const parsed = JSON.parse(readFileSync(globalPath, "utf-8"));
+      if (existsSync(file)) {
+        const parsed = JSON.parse(readFileSync(file, "utf-8"));
         if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
           throw new Error("existing file is not a JSON object");
         }
         existing = parsed;
       }
-      writeJsonAtomic(globalPath, change(existing));
+      const next = change(existing);
+      // Nothing to change (another window backfilled meanwhile): the file stays as it is.
+      if (next !== existing) writeJsonAtomic(file, next);
     });
     return true;
   } catch (err) {
-    console.error(`Error: failed to write config to ${globalPath}: ${err instanceof Error ? err.message : err}`);
+    debugError("Settings", `failed to write config to ${globalPath}: ${err instanceof Error ? err.message : err}`);
     return false;
-  }
-}
-
-/** A lock older than this was left by a writer that crashed: a write holds it for milliseconds. */
-const STALE_LOCK_MS = 5_000;
-const LOCK_RETRY_MS = 10;
-const lockWait = new Int32Array(new SharedArrayBuffer(4));
-
-/**
- * Runs `update` while this process alone holds the file's lock (a file beside it, created only if it doesn't exist):
- * two windows changing the settings at once each keep the other's change. A crashed writer's lock is taken over once
- * stale; a lock still not free after twice that throws.
- */
-function withFileLock(path: string, update: () => void): void {
-  const lock = `${path}.lock`;
-  const deadline = Date.now() + 2 * STALE_LOCK_MS;
-  for (;;) {
-    try {
-      closeSync(openSync(lock, "wx", 0o600));
-      break;
-    } catch (err) {
-      // EPERM: Windows, while another writer's lock is being removed.
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code !== "EEXIST" && code !== "EPERM") throw err;
-      if (Date.now() > deadline) throw new Error(`${lock} is held by another codepulse`);
-      // shortcut: two writers finding the same stale lock may both take it; needs a crashed writer and two others in
-      // the same moment. Upgrade to an OS file lock if it ever happens.
-      if (lockAge(lock) > STALE_LOCK_MS) rmSync(lock, { force: true });
-      else Atomics.wait(lockWait, 0, 0, LOCK_RETRY_MS);
-    }
-  }
-  try {
-    update();
-  } finally {
-    rmSync(lock, { force: true });
-  }
-}
-
-/** How long ago the lock was taken; 0 once it is gone. */
-function lockAge(lock: string): number {
-  try {
-    return Date.now() - statSync(lock).mtimeMs;
-  } catch {
-    return 0;
   }
 }
 
@@ -181,17 +132,23 @@ export function removeRepoConfig(repoPath: string, configPath?: string): boolean
   try {
     if (!existsSync(globalPath)) return true;
 
-    withFileLock(globalPath, () => {
-      const raw = readFileSync(globalPath, "utf-8");
+    const file = realFile(globalPath);
+    withFileLock(file, () => {
+      const raw = readFileSync(file, "utf-8");
       const parsed = JSON.parse(raw);
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
 
       const merged = withoutRepoSettings(parsed as Record<string, unknown>, resolve(repoPath));
-      if (merged !== parsed) writeJsonAtomic(globalPath, merged);
+      if (merged !== parsed) writeJsonAtomic(file, merged);
     });
     return true;
   } catch (err) {
-    console.error(`Error: failed to update config at ${globalPath}: ${err instanceof Error ? err.message : err}`);
+    debugError("Settings", `failed to update config at ${globalPath}: ${err instanceof Error ? err.message : err}`);
     return false;
   }
+}
+
+/** The file a link points to: written there, the link stays a link (dotfiles kept in a repository of their own). */
+function realFile(path: string): string {
+  return existsSync(path) ? realpathSync(path) : path;
 }

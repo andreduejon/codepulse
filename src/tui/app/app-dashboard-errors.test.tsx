@@ -5,6 +5,7 @@ import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import type { CodepulseConfig } from "../../core/settings/config";
 import { mountApp } from "../../testing/app-harness";
 import { withSetup } from "../../testing/ui-harness";
+import { waitForFrame } from "../../testing/wait";
 import { providerError, providerIdle } from "../context/state";
 
 const repo = resolve("/repo/dashboard-errors");
@@ -88,6 +89,18 @@ test("p lists the next mode on the Dashboard and saves it for the repository; m 
     await a.key("m");
     expect(a.frame()).toMatch(/Menu\s+esc close/);
   });
+});
+
+test("a mode that couldn't be saved still switches, and the Dashboard says it holds for this session only", async () => {
+  await withSetup(
+    await mountApp({ repo, config: { startView: "dashboard" }, height: 50, writeResult: false }),
+    async a => {
+      await a.key("p");
+      const frame = await waitForFrame(a.setup, "Mode changed for this session");
+      expect(frame).toContain("Settings could not be saved.");
+      expect(a.frame()).toContain("problems first");
+    },
+  );
 });
 
 test("the config's warnings show in Debug", async () => {
