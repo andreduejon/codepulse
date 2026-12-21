@@ -197,6 +197,11 @@ export function providerRows(provider: SetupProvider, draft: StepDraft): SetupRo
               explanation: provider.setup.explanations[key] ?? "",
               skipDisabledToggle: true,
               suggestions: () => provider.suggestions(key, draft.group().trim()),
+              lookup: () =>
+                provider.lookup?.(key, draft.draftOf(provider), {
+                  group: draft.group().trim(),
+                  appName: draft.appName().trim(),
+                }),
               emptyNeeded: empty,
             }),
           ),

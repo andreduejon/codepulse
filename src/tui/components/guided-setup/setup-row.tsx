@@ -28,6 +28,8 @@ export interface SetupRowContext {
   refused: () => boolean;
   /** What the edited field's list offers. */
   offered: () => readonly Suggestion[];
+  /** The list's muted last line: what its server is doing, or why it gave nothing. */
+  status: () => string | null;
   /** The first screen row the field's list may not reach below. */
   listBottom: () => number | undefined;
   /** A click on a row: the selected one changes, as Enter does, another is selected. */
@@ -227,6 +229,7 @@ export function SetupRowView(
                 // Wider than the field only as a value needs, at most to the label's column: a job's address.
                 listRoom={ROW_WIDTH - (ctx.marked() ? MARK_WIDTH : 0) - 2}
                 suggestions={ctx.offered()}
+                status={ctx.status()}
                 listFirst={field().listFirst}
                 // Over the ✓ or ✗ column too, and above the field when it would run past the step.
                 listOverhang={ctx.marked() ? MARK_WIDTH : 0}

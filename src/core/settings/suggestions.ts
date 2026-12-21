@@ -19,6 +19,50 @@ export const ownGroupHeader = (group: string) => `In your group ${group}`;
 /** The header of what repositories outside this one's group use. */
 export const OTHERS_GROUP = "Other repositories";
 
+/** The header of a server's values in a field's list (Sonar's projects, OpenShift's namespaces). */
+export const ON_THE_SERVER = "On the server";
+
+/** The repository a field's list is for, as the setup has it now: what a server's values are matched against. */
+export interface LookupRepo {
+  path: string;
+  remoteUrl: string;
+  group: string;
+  /** Its app name, or its folder's. */
+  name: string;
+}
+
+/** What a server answered: its values, and why it couldn't give all (or any) of them. */
+export interface LookupResult {
+  suggestions: Suggestion[];
+  failed?: string;
+}
+
+/**
+ * Values a field's list reads from a server as it opens (Jenkins' jobs), once a session: `key` is the same while the
+ * answer would be (the server, who asks, the repository it is matched to).
+ */
+export interface SuggestionLookup {
+  key: string;
+  /** Whom it asks, for the list's line while it waits: `Jenkins`. */
+  source: string;
+  load: () => Promise<LookupResult>;
+}
+
+/**
+ * A server's values first, each under its header, then what other repositories use that the server didn't name, those
+ * without a header under `Other repositories` so they don't read as the server's.
+ */
+export function withLooked(looked: readonly Suggestion[], shared: readonly Suggestion[]): Suggestion[] {
+  if (looked.length === 0) return [...shared];
+  const named = new Set(looked.map(suggestion => suggestion.value));
+  return [
+    ...looked,
+    ...shared
+      .filter(suggestion => !named.has(suggestion.value))
+      .map(suggestion => ({ ...suggestion, group: suggestion.group ?? OTHERS_GROUP })),
+  ];
+}
+
 /** A path's last part, either separator: the core has no `path`. */
 const lastPart = (path: string): string =>
   path
@@ -26,8 +70,9 @@ const lastPart = (path: string): string =>
     .split(/[\\/]/)
     .pop() ?? "";
 
-/** A known repository's name, as the project list shows it: its app name, or its folder's. */
-const repoName = (repo: KnownRepoInfo): string => repo.appName?.trim() || lastPart(repo.path);
+/** A repository's name, as the project list shows it: its app name, or its folder's. */
+export const repositoryName = (path: string, appName?: string): string => appName?.trim() || lastPart(path);
+const repoName = (repo: KnownRepoInfo): string => repositoryName(repo.path, repo.appName);
 
 /** At most this many names in what a value says of itself: the rest are counted. */
 const NAMES_SHOWN = 5;

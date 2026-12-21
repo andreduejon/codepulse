@@ -505,6 +505,37 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     ],
   },
   {
+    name: "server-lists",
+    covers:
+      "Menu → Providers: New job's list as it opens reads Jenkins' jobs, those last built from this repository first, " +
+      "then its group's, then the rest, the one listed left out; New namespace's, the projects OpenShift lets the token see",
+    args: [
+      "--size",
+      "120x45",
+      "--play",
+      [
+        'type::providers enter down*22 wait:"New job" click:"New job" down wait:"Builds this repository" shot:jobs',
+        'esc esc down*13 wait:"New namespace" click:"New namespace" down wait:"platform-monitoring" shot:namespaces',
+      ].join("\n"),
+    ],
+  },
+  {
+    name: "guided-setup-server-list",
+    covers:
+      "the guided setup's New job on a repository without jobs: Jenkins' jobs from the server the other repositories " +
+      "use, this repository's first, the help saying where the chosen one was last built from",
+    args: [
+      "--setup",
+      "--size",
+      "100x40",
+      "--play",
+      [
+        'wait:"codepulse shows the builds" tab tab tab tab tab wait:"Shows Jenkins" enter wait:"Username"',
+        'down enter type:demo enter down down down enter down wait:"Builds this repository" shot:jobs',
+      ].join("\n"),
+    ],
+  },
+  {
     name: "guided-setup-basic",
     covers: "the guided setup at 80x20: no logo, its steps lower so the card and its key hints fit",
     args: [

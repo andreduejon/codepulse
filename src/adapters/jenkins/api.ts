@@ -1,6 +1,7 @@
 import { isAbortError } from "../../core/abort";
 import { bannerOrFallback, debugError } from "../../core/banner";
 import { JENKINS_BANNER } from "../../core/jenkins/banner";
+import type { ListedJenkinsJob } from "../../core/jenkins/job-list";
 import {
   JENKINS_MULTIBRANCH_JOB_LIMIT,
   type JenkinsArtifact,
@@ -136,6 +137,61 @@ const safeDecode = (value: string) => {
     return value;
   }
 };
+
+interface JenkinsListedJobApi {
+  _class?: string;
+  name?: string;
+  url?: string;
+  lastBuild?: { actions?: { remoteUrls?: unknown }[] } | null;
+  jobs?: JenkinsListedJobApi[];
+}
+
+/** A job's fields in the setup's list, and its children's this many levels down (folders, a multibranch's branches). */
+const listTree = (depth: number): string =>
+  `_class,name,url,lastBuild[actions[remoteUrls]]${depth > 0 ? `,jobs[${listTree(depth - 1)}]` : ""}`;
+/** Folders three deep, and a multibranch job's branches under the last. */
+const LIST_DEPTH = 4;
+
+const remotesOf = (job: JenkinsListedJobApi): string[] =>
+  (job.lastBuild?.actions ?? []).flatMap(action =>
+    Array.isArray(action?.remoteUrls) ? action.remoteUrls.filter((url): url is string => typeof url === "string") : [],
+  );
+
+/**
+ * Every job on the server, for the setup's list, in one request: its folders opened (not listed), a multibranch job
+ * listed once with the remotes its branches last read. Each address on the server's own origin.
+ */
+export async function listJenkinsJobs(
+  server: string,
+  username: string | undefined,
+  token: string,
+  signal?: AbortSignal,
+): Promise<ListedJenkinsJob[]> {
+  const base = normalizeJenkinsJobUrl(server);
+  const body = await fetchJson<{ jobs?: JenkinsListedJobApi[] }>(
+    `${base}/${treeApiSuffix(`jobs[${listTree(LIST_DEPTH - 1)}]`)}`,
+    username,
+    token,
+    signal,
+  );
+  const listed: ListedJenkinsJob[] = [];
+  const walk = (jobs: readonly JenkinsListedJobApi[], parents: readonly string[]) => {
+    for (const job of jobs) {
+      if (!job.name || !job.url) continue;
+      const path = [...parents, safeDecode(job.name)];
+      const multibranch = /MultiBranchProject/.test(job._class ?? "");
+      if (job.jobs && !multibranch) walk(job.jobs, path);
+      else
+        listed.push({
+          url: normalizeJenkinsJobUrl(onOrigin(job.url, base)),
+          path: path.join("/"),
+          remotes: [...new Set([...remotesOf(job), ...(job.jobs ?? []).flatMap(remotesOf)])],
+        });
+    }
+  };
+  walk(body.jobs ?? [], []);
+  return listed;
+}
 
 export async function resolveJenkinsJobs(
   jobs: JenkinsJobConfig[],

@@ -8,6 +8,7 @@ import type { ProviderCacheRegistry } from "../cache/sha-sqlite-cache";
 import { terminalTokens } from "../system/token";
 import * as api from "./api";
 import { SonarCache } from "./cache";
+import { readSonarKeyFiles } from "./files";
 
 export function sonarAdapters(cacheRoot?: string, registry?: ProviderCacheRegistry): SonarAdapters {
   return {
@@ -19,7 +20,9 @@ export function sonarAdapters(cacheRoot?: string, registry?: ProviderCacheRegist
       queue: (...args) => api.fetchSonarQueue(...args),
       issues: (...args) => api.fetchSonarIssues(...args),
       projectName: (...args) => api.fetchSonarProjectName(...args),
+      searchProjects: (...args) => api.searchSonarProjects(...args),
     },
+    keyFiles: readSonarKeyFiles,
     cache: maxEntries => new SonarCache({ root: cacheRoot, maxEntries, registry }),
     token: terminalTokens,
   };

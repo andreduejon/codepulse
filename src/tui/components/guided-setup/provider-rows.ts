@@ -3,7 +3,12 @@
  * them, another repository's settings copied over, and Copy from's list. Nothing here draws or holds state.
  */
 import type { SettingsSection } from "../../../core/settings/provider-section";
-import { namesInWords, ownGroupHeader, type Suggestion } from "../../../core/settings/suggestions";
+import {
+  namesInWords,
+  ownGroupHeader,
+  type Suggestion,
+  type SuggestionLookup,
+} from "../../../core/settings/suggestions";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import { listLabels } from "../../settings/list-labels";
 import { type CopySource, NO_GROUP, onOff, type SetupProvider, type SetupRow, type SetupSection } from "./model";
@@ -173,6 +178,7 @@ export function settingItemToRow(
     toggleTitle?: string;
     skipDisabledToggle?: boolean;
     suggestions?: () => Suggestion[];
+    lookup?: () => SuggestionLookup | undefined;
     emptyNeeded?: boolean;
     /** The row adds to a list: what one entry is (`job`). */
     noun?: string;
@@ -189,6 +195,7 @@ export function settingItemToRow(
           value: item.get,
           set: item.set,
           suggestions: opts.suggestions ?? (() => []),
+          ...(opts.lookup ? { lookup: opts.lookup } : {}),
           explanation,
           accepts: item.isDraftValid,
           // The row adding to a list the provider needs shows ✗ while that list is empty, as the badge does.

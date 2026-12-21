@@ -16,6 +16,11 @@ Configure the provider per repository from `:providers`:
   `JENKINS_TOKEN`. Or set **Token from** to `command` and enter one that prints
   the token, such as a password manager's. See [Tokens](README.md#tokens).
 - Add HTTPS job or multibranch pipeline URLs without embedded credentials.
+  **New job**'s list reads every job from Jenkins in one request (folders
+  three deep), on the server of this repository's jobs or, without one yet, of
+  the other repositories': first those whose last build read this repository's
+  remote (`Builds this repository`, however the address is written), then those
+  whose path holds the repository's group or name (`For e-ant`), then the rest.
 - Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried, and how
   many recent builds to inspect per job.

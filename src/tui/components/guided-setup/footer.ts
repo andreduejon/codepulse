@@ -16,6 +16,8 @@ export interface FooterState {
   /** The edited field's list is open, and what it offers. */
   listOpen: boolean;
   offered: readonly Suggestion[];
+  /** The list's line from its server (`Loading from Jenkins…`): the list opens to show it. */
+  status?: string | null;
   typed: string;
   /** A list's field added an entry since it opened, or holds one it takes: Esc is done, not cancelling. */
   done: boolean;
@@ -44,7 +46,7 @@ export function setupFooter(
     const listed =
       !state.listOpen &&
       row?.kind === "text" &&
-      matchingSuggestions(state.offered, state.typed === row.value() ? "" : state.typed).length > 0;
+      (!!state.status || matchingSuggestions(state.offered, state.typed === row.value() ? "" : state.typed).length > 0);
     // As the list is: open, ↑/↓ choose in it and Esc closes it; closed, ↓ opens it and Esc leaves the field.
     return {
       action: [],

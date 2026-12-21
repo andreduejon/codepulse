@@ -10,6 +10,7 @@ import {
   fetchSonarMeasures,
   fetchSonarProjectName,
   fetchSonarQueue,
+  searchSonarProjects,
 } from "./api";
 
 const SERVER = "https://sonar.example.com/";
@@ -419,4 +420,17 @@ test("a redirect on the server itself is followed with the token; an HTML answer
   globalThis.fetch = (async (_input: string | URL | Request) =>
     new Response("<html>Sign in</html>", { status: 403, headers: { "content-type": "text/html" } })) as typeof fetch;
   await expect(fetchSonarBranches(SERVER, "t", PROJECT)).rejects.toBeInstanceOf(ProviderAuthError);
+});
+
+test("the projects whose name or key holds the text, for the setup's list", async () => {
+  const requests = sonar({
+    "components/search": {
+      components: [{ key: "42_shop:web", name: "shop-web" }, { key: "42_shop:api" }, { name: "keyless" }],
+    },
+  });
+  expect(await searchSonarProjects(SERVER, "token", "shop")).toEqual([
+    { key: "42_shop:web", name: "shop-web" },
+    { key: "42_shop:api", name: "42_shop:api" },
+  ]);
+  expect(Object.fromEntries(requests[0]?.url.searchParams ?? [])).toEqual({ qualifiers: "TRK", q: "shop", ps: "100" });
 });

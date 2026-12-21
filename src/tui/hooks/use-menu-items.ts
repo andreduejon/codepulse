@@ -6,12 +6,14 @@ import type { ProviderDetailView, ProviderView } from "../../core/provider-model
 import type { CodepulseConfig, ConfigInfo, ProviderSection } from "../../core/settings/config";
 import { DEFAULT_TOOLTIP_DELAY_MS } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
+import { repositoryName } from "../../core/settings/suggestions";
 import type { TokenSettings } from "../../core/token";
 import { useGit, useProviderSet, useSettings, useSystem } from "../context/ports";
 import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
+import { lookupOf, sharedSuggestions } from "../settings/provider-suggestions";
 import {
   livePreferenceStore,
   type PreferenceChoices,
@@ -295,6 +297,12 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const trackWidths = createMemo(() => branchTrackWidths(branchItemList()));
 
   // ── Provider tab items ────────────────────────────────────────────
+  /** The other repositories and their settings, read from the file as a row's list opens: what they use is offered. */
+  const others = () => {
+    const list = savedSettings.knownRepos().filter(repo => repo.path !== state.repoPath());
+    return { list, configs: savedSettings.loadMany(list.map(repo => repo.path)) };
+  };
+  const repoGroup = () => repoDisplayConfig().group?.trim() ?? "";
   const providerItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
     const dashboard = buildDashboardItems(opts.dashboardConfig?.() ?? DEFAULT_DASHBOARD_SETTINGS, next => {
@@ -318,8 +326,28 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
           tokens,
           state,
         });
-        // Its rows explained as its guided setup step explains them: the same text under the mouse.
-        return explainedItems(own, module.setup, def.displayName);
+        // Its rows explained as its guided setup step explains them: the same text under the mouse. A text row gets the
+        // list the setup's has: what the other repositories use, and what its server offers.
+        return explainedItems(own, module.setup, def.displayName).map(item =>
+          item.kind === "editable" && !item.multiline && !item.fullWidth
+            ? {
+                ...item,
+                suggestions: () => sharedSuggestions(module, item.label, others(), state.repoPath(), repoGroup()),
+                lookup: () =>
+                  lookupOf(module, providers, item.label, {
+                    settings: repoSettings.of(def)(),
+                    repo: {
+                      path: state.repoPath(),
+                      remoteUrl: state.remoteUrl(),
+                      group: repoGroup(),
+                      name: repositoryName(state.repoPath(), repoDisplayConfig().appName),
+                    },
+                    known: label =>
+                      sharedSuggestions(module, label, others(), state.repoPath(), "").map(found => found.value),
+                  }),
+              }
+            : item,
+        );
       }),
     ];
   });

@@ -4,11 +4,13 @@ import { type JenkinsSettings, jenkinsProvider } from "../../../core/jenkins/def
 import { JENKINS_ID } from "../../../core/jenkins/id";
 import type { Requirement, ToolCheck } from "../../../core/requirements";
 import type { SettingsSection } from "../../../core/settings/provider-section";
+import type { LookupResult } from "../../../core/settings/suggestions";
 import { testRender } from "../../../testing/render";
 import { rgba, withSetup } from "../../../testing/ui-harness";
 import { eventually, pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
 import { defaultPorts, PortsContext, resolvePorts } from "../../context/ports";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { forgetLookups } from "../../hooks/use-lookup";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../../providers/module";
 import type { RepositoryPreferences } from "../../settings/repository-preferences";
@@ -1344,5 +1346,85 @@ test("a provider with no rows of its own has its step, with Enabled alone", asyn
     expect(frame).toMatch(/Dashboard\s+Bare\s+Preferences/);
     expect(frame).not.toContain("Token from");
     expect(frame).not.toContain("↑/↓ navigate");
+  });
+});
+
+test("New job's list says it loads from Jenkins, then has the server's jobs first, the other repositories' after; open again, it asks no one", async () => {
+  forgetLookups();
+  const listed = "https://ci.example.com/job/shop";
+  let answer: (result: LookupResult) => void = () => {};
+  const load = mock(() => new Promise<LookupResult>(resolve => (answer = resolve)));
+  const asked = mock((_label: string, _settings: SettingsSection, _repo: { group: string; appName: string }) => {});
+  const provider: SetupProvider = {
+    ...jenkins(
+      { enabled: true, jobs: [{ url: listed }] },
+      { suggestions: { "New job": [{ value: "https://ci.example.com/job/billing" }] } },
+    ),
+    lookup: (label, settings, repo) => {
+      asked(label, settings, repo);
+      return label === "New job" ? { key: "jenkins", source: "Jenkins", load } : undefined;
+    },
+  };
+  await withSetup(await open({ saved: { group: "shop", appName: "storefront" }, providers: [provider] }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down", 4);
+    await d.wait("The address of a Jenkins job");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("Loading from Jenkins…");
+    expect(asked).toHaveBeenCalledWith("New job", expect.objectContaining({ jobs: [{ url: listed }] }), {
+      group: "shop",
+      appName: "storefront",
+    });
+    answer({
+      suggestions: [
+        { value: listed, group: "Builds this repository" },
+        { value: "https://ci.example.com/job/shop-nightly", group: "Builds this repository" },
+      ],
+    });
+    const frame = await d.wait("job/shop-nightly");
+    const lines = frame.split("\n");
+    const at = (text: string) => lines.findIndex(line => line.includes(text));
+    expect(frame).not.toContain("Loading from");
+    // The one listed already is left out, as the others' are.
+    expect(lines.some(line => /│ \S*job\/shop /.test(line))).toBe(false);
+    expect(at("│ Builds this repository")).toBeLessThan(at("job/shop-nightly"));
+    expect(at("job/shop-nightly")).toBeLessThan(at("│ Other repositories"));
+    expect(at("│ Other repositories")).toBeLessThan(at("job/billing"));
+    d.esc();
+    await d.wait("esc cancel");
+    d.esc();
+    await d.wait("esc close");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("job/shop-nightly");
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("a field's server that couldn't answer says why at the end of its list, and is asked again as it opens again", async () => {
+  forgetLookups();
+  const load = mock(async (): Promise<LookupResult> => ({ suggestions: [], failed: "Jenkins refused the token." }));
+  const provider: SetupProvider = {
+    ...jenkins({ enabled: true }),
+    lookup: label => (label === "New job" ? { key: "jenkins", source: "Jenkins", load } : undefined),
+  };
+  await withSetup(await open({ providers: [provider] }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down", 4);
+    await d.wait("The address of a Jenkins job");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    expect(await d.wait("│ Jenkins refused the token.")).toContain("esc close list");
+    d.esc();
+    await d.wait("esc cancel");
+    d.esc();
+    await d.wait("esc close");
+    d.enter();
+    await d.wait("↓ open list");
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

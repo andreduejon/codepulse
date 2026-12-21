@@ -6,7 +6,7 @@ import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { Requirement } from "../../../core/requirements";
 import type { KnownRepoInfo } from "../../../core/settings/config";
 import type { SettingsSection } from "../../../core/settings/provider-section";
-import type { Suggestion } from "../../../core/settings/suggestions";
+import type { Suggestion, SuggestionLookup } from "../../../core/settings/suggestions";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import type { ProviderSetup } from "../../providers/module";
 import type { PreferenceChoice, PreferenceChoices, RepositoryPreferences } from "../../settings/repository-preferences";
@@ -38,6 +38,12 @@ export interface SetupProvider {
   setup: ProviderSetup<SettingsSection>;
   /** What other repositories have for a row, by its label in `setup`: those of `group` (this one's) first. */
   suggestions: (label: string, group: string) => Suggestion[];
+  /** What a row's list reads from the server on these settings, for the repository as the setup names it now. */
+  lookup?: (
+    label: string,
+    settings: SettingsSection,
+    repo: { group: string; appName: string },
+  ) => SuggestionLookup | undefined;
   /** What it needs on this machine on these settings (its tools, its token command's program): none while it is off. */
   requirements?: (settings: SettingsSection) => Requirement[];
 }
@@ -124,6 +130,8 @@ export type SetupRow =
       value: () => string;
       set: (value: string) => void;
       suggestions: () => Suggestion[];
+      /** What its list reads from a server as it opens, after `suggestions`' header. */
+      lookup?: () => SuggestionLookup | undefined;
       explanation: string;
       maxLength?: number;
       /** What Enter takes: anything else keeps the field open. */

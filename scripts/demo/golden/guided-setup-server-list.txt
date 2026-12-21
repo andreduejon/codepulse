@@ -1,0 +1,42 @@
+=== shot 1: jobs (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     jenkins.demo.invalid/job/demo/job/shop-nightly
+                   │     demo/shop-nightly, last built from
+                   │     https://github.com/demo/shop.git.
+                   │
+
+                   │
+                   │      ◂   Dashboard   GitHub   Jenkins ✗   OpenShift   ▸
+                   │
+                   │     Enabled                                       [on]
+                   │     Username                                      demo ✓
+                   │     Token from                              [variable]
+                   │     Token variable                       JENKINS_TOKEN ✓
+                   │     New job           Enter job address…            ▴
+                   │     ┌──────────────────────────────────────────────────┐
+                   │     │ Builds this repository                           │
+                   │     │ jenkins.demo.invalid/job/demo/job/shop-nightly   │
+                   │     │ https://jenkins.demo.invalid/job/shop            │
+                   │     │ For shop                                         │
+                   │     │ jenkins.demo.invalid/job/demo/job/shop-web       │
+                   │     │                                                  │
+                   │     │ ↓  more                                          │
+                   │     └──────────────────────────────────────────────────┘
+                   │
+                   │                                                  v0.26.2
+                   │
+
+                                      enter choose · ↑/↓ navigate · esc close list
+
+
+

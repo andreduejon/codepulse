@@ -9,6 +9,7 @@ import {
   ownGroupHeader,
   remoteRepoName,
   sharedValueSuggestions,
+  withLooked,
 } from "./suggestions";
 
 describe("groupSuggestions", () => {
@@ -149,5 +150,18 @@ describe("matchingSuggestions", () => {
       "web-shop",
       "shop",
     ]);
+  });
+});
+
+describe("withLooked", () => {
+  test("the server's first, then what other repositories use that it didn't name, under a header of their own", () => {
+    const looked = [{ value: "a", group: "On the server" }];
+    expect(withLooked(looked, [{ value: "a" }, { value: "b", about: "Used by shop." }])).toEqual([
+      { value: "a", group: "On the server" },
+      { value: "b", group: OTHERS_GROUP, about: "Used by shop." },
+    ]);
+  });
+  test("nothing from the server: the others' as they were, without a header", () => {
+    expect(withLooked([], [{ value: "b" }])).toEqual([{ value: "b" }]);
   });
 });

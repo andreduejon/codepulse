@@ -6,6 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Jenkins' New job, Sonar's New project and OpenShift's New namespace list what
+  the server has, in the guided setup and the Menu, so a value is picked
+  instead of copied. Jenkins' jobs that last built this repository come first,
+  then those named after its group or name; Sonar's keys written in the
+  repository's files come before the server's projects. The list reads the
+  server once a session, says while it loads, and why when it can't. The
+  Menu's provider fields also offer what the other repositories use, as the
+  guided setup's do.
 - The Dashboard draws a line under what came in since you last left it
   (another view, another app, or quitting while it showed):
   `── since you last looked · 08:35 ──`. The count says how many and how many

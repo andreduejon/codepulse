@@ -17,6 +17,7 @@ import {
   fetchOpenShiftInventory,
   fetchOpenShiftResources,
   fetchOpenShiftWarnings,
+  listOpenShiftProjects,
   MAX_LIST_ITEMS,
   MAX_LIST_PAGES,
 } from "./api";
@@ -1584,5 +1585,36 @@ describe("buildOpenShiftNamespaceMarkers", () => {
     expect(workloadObject("Deployment", { replicas: 2 })?.scaledToZero).toBeUndefined();
     // No replicas field means 1.
     expect(workloadObject("Deployment", {})?.scaledToZero).toBeUndefined();
+  });
+});
+
+describe("listOpenShiftProjects", () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+  const answering = (status: number, body: unknown) => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe("https://api.example.com:6443/apis/project.openshift.io/v1/projects");
+      return Response.json(body, { status });
+    }) as typeof fetch;
+  };
+
+  test("the projects the token sees, by name", async () => {
+    answering(200, {
+      metadata: {},
+      items: [{ metadata: { name: "shop-test" } }, { metadata: { name: "shop-dev" } }, {}],
+    });
+    expect(await listOpenShiftProjects("https://api.example.com:6443", "token")).toEqual(["shop-dev", "shop-test"]);
+  });
+  test("a refused token says so; any other failure, that the fetch failed", async () => {
+    answering(401, {});
+    await expect(listOpenShiftProjects("https://api.example.com:6443", "token")).rejects.toThrow(
+      OPENSHIFT_BANNER.tokenExpired,
+    );
+    answering(403, {});
+    await expect(listOpenShiftProjects("https://api.example.com:6443", "token")).rejects.toThrow(
+      OPENSHIFT_BANNER.inventoryFailed,
+    );
   });
 });

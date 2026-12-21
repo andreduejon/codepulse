@@ -15,9 +15,17 @@ the repository (its group and app name), the theme, the Dashboard, each provider
 and the preferences, then a Summary of what changes. **Copy from** on its first
 step takes another repository's settings (its theme, preferences and each
 provider's sign-in and server, never its jobs, namespaces or projects). Every
-step can be skipped. Nothing is written, run or fetched before Enter on the
-Summary saves. Esc keeps the defaults instead, so the setup doesn't open again.
-Menu → Repository → Guided setup, or `:setup`, opens it again later.
+step can be skipped. Nothing is written before Enter on the Summary saves, and
+nothing is fetched but a field's list from its server (below). Esc keeps the
+defaults instead, so the setup doesn't open again. Menu → Repository → Guided
+setup, or `:setup`, opens it again later.
+
+A text field's ▾ list (↓ opens it) offers what the other repositories use,
+those of this repository's group first. Jenkins' **New job**, Sonar's **New
+project** and OpenShift's **New namespace** also offer what the server has,
+read once a session as the field opens, with a muted `Loading from Jenkins…`
+line meanwhile, or why the server couldn't answer. The Menu's provider fields
+have the same list.
 
 A provider's token comes from an environment variable or, where personal tokens
 aren't allowed, from a command that prints it (`gh auth token`, `oc whoami

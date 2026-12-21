@@ -1,8 +1,10 @@
 import type { KeyBinding, MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
-import { createSignal, type JSX, untrack } from "solid-js";
+import { createMemo, createSignal, type JSX, untrack } from "solid-js";
 import { fittingInsert, promptLength } from "../../../core/copy-prompts";
+import { withLooked } from "../../../core/settings/suggestions";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
+import { useLookup } from "../../hooks/use-lookup";
 import { useKeyWatch } from "../../keyboard/dispatcher";
 import { cellWidth, clipLeft, clipRight } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
@@ -69,6 +71,8 @@ export interface MenuRowsView {
   setEditDraft: (value: string) => void;
   /** A list's value taken (Enter or a click in it): the row's `set`, and the list closes. */
   submitSelect: (value: string) => void;
+  /** A field with a list taken (Enter, Tab): what it holds is saved, as Enter in a field without one. */
+  submitEdit: (value: string) => void;
   /** Esc in a list, or a field's edit dropped: nothing changes. */
   cancelEdit: () => void;
   /** Scrolls the Menu, once laid out, so these screen rows show (a field of several lines: its cursor's). */
@@ -515,7 +519,44 @@ export const MENU_WIDTH = 72;
 /** The text width inside a row: the Menu's width, less its frame's 1 and the row's 4 on each side. */
 const LINES_WIDTH = MENU_WIDTH - 2 - 8;
 
-const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "editable" }>, idx: () => number) => {
+type EditableItem = Extract<SettingItem, { kind: "editable" }>;
+
+/**
+ * A field being edited with the guided setup's list (a provider's New job): what its server offers first (asked as it
+ * opens), then what the other repositories use, without what the field would refuse (a job already listed). A field
+ * with nothing to offer is the plain input.
+ */
+function ListedInput(props: Readonly<{ v: MenuRowsView; item: EditableItem; input: () => JSX.Element }>) {
+  const looked = useLookup(() => props.item.lookup?.());
+  // Read once as it opens: the other repositories' settings come from the file.
+  const shared = untrack(() => props.item.suggestions?.() ?? []);
+  const offered = createMemo(() => {
+    const all = withLooked(looked.suggestions(), shared);
+    const accepts = props.item.isDraftValid;
+    return accepts ? all.filter(suggestion => accepts(suggestion.value)) : all;
+  });
+  const listed = untrack(() => shared.length > 0 || props.item.lookup?.() !== undefined);
+  if (!listed) return props.input();
+  return (
+    <DropdownField
+      initial={untrack(props.v.editDraft)}
+      placeholder={props.item.placeholder ?? ""}
+      maxLength={props.item.maxLength}
+      width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
+      suggestions={offered()}
+      status={looked.status()}
+      // Wider than the field only as a value needs (a job's address), at most the row's text.
+      listRoom={LINES_WIDTH - 4}
+      listBottom={props.v.listBottom}
+      listTop={props.v.listTop}
+      onInput={props.v.setEditDraft}
+      onSubmit={props.v.submitEdit}
+      onCancel={props.v.cancelEdit}
+    />
+  );
+}
+
+const renderEditable = (v: MenuRowsView, item: EditableItem, idx: () => number) => {
   if (item.multiline) return renderLines(v, item, idx);
   const isSel = () => v.selectedIndex() === idx();
   const isEditing = () => v.editingIdx() === idx();
@@ -555,9 +596,15 @@ const renderEditable = (v: MenuRowsView, item: Extract<SettingItem, { kind: "edi
     >
       <FitText fg={isSel() ? v.t().accent : v.t().foreground}>{width => cutTo(item.label, width)}</FitText>
       {isEditing() ? (
-        <input
-          width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
-          {...editInputProps(v, item.placeholder, v.t().backgroundElementActive, v.t().backgroundElementActive)}
+        <ListedInput
+          v={v}
+          item={item}
+          input={() => (
+            <input
+              width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
+              {...editInputProps(v, item.placeholder, v.t().backgroundElementActive, v.t().backgroundElementActive)}
+            />
+          )}
         />
       ) : (
         <box width={VALUE_COL_WIDTH} flexShrink={0} flexDirection="row" justifyContent="flex-end">

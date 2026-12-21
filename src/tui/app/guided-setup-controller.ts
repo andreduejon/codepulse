@@ -7,15 +7,16 @@ import { type Accessor, createEffect, createMemo, createSignal, untrack } from "
 import type { AppPorts } from "../../core/app-ports";
 import { dashboardSettings } from "../../core/dashboard-settings";
 import type { ProviderView } from "../../core/provider-model";
-import { type CodepulseConfig, type ProviderSection, providerSettings } from "../../core/settings/config";
+import type { CodepulseConfig, ProviderSection } from "../../core/settings/config";
 import { type SettingsSection, settingsChanges } from "../../core/settings/provider-section";
-import { copySources, sharedValueSuggestions } from "../../core/settings/suggestions";
+import { copySources, repositoryName } from "../../core/settings/suggestions";
 import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup/model";
 import type { AppActions, AppState } from "../context/state";
 import { type createThemeState, themeNames } from "../context/theme";
 import type { AnyProviderModule, ProviderSetup } from "../providers/module";
 import type { TokenChecks } from "../providers/shared/menu-rows";
+import { lookupOf, sharedSuggestions } from "../settings/provider-suggestions";
 import {
   applyPreferences,
   changesNeedReload,
@@ -109,8 +110,8 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
     startViews: state.providers.set.views().map(view => ({ id: view, name: state.providers.set.displayName(view) })),
   });
   /**
-   * The tokens as the setup reads them: whether a variable is set, nothing about a command. It runs after Save, not
-   * before: nothing the setup shows asks a server or runs a program.
+   * The tokens as the setup's rows read them: whether a variable is set, nothing about a command. A row runs it only as
+   * its list reads from the server (New job's): nothing else in the setup asks a server or runs a program.
    */
   const tokens: TokenChecks = { isSet: ports.system.tokens.isSet, failure: () => null, ran: () => false };
   /**
@@ -187,6 +188,8 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
           sections: [],
           explanations: {},
         };
+        const suggestions = (label: string, group: string) =>
+          sharedSuggestions(module, label, { list, configs }, path, group);
         return {
           id: definition.id,
           name: definition.displayName,
@@ -195,17 +198,13 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
             module.menuItems({ settings: draft, update, lastRefresh: () => "never", tokens, state }),
           setup,
           requirements: draft => requirements(module, draft),
-          suggestions: (label, group) => {
-            const suggest = setup.suggest?.[label];
-            return suggest
-              ? sharedValueSuggestions(
-                  list,
-                  path,
-                  repo => suggest(providerSettings(configs.get(repo.path) ?? {}, definition) ?? {}),
-                  group,
-                )
-              : [];
-          },
+          suggestions,
+          lookup: (label, draft, repo) =>
+            lookupOf(module, ports.providers, label, {
+              settings: draft,
+              repo: { path, remoteUrl: state.remoteUrl(), group: repo.group, name: repositoryName(path, repo.appName) },
+              known: other => suggestions(other, "").map(suggestion => suggestion.value),
+            }),
         };
       });
     });

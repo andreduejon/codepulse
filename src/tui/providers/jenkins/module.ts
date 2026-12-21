@@ -3,6 +3,7 @@
 import { jenkinsProvider } from "../../../core/jenkins/definition";
 import { jenkinsEvents } from "../../../core/jenkins/events";
 import { JENKINS_ID } from "../../../core/jenkins/id";
+import { jenkinsJobLookup } from "../../../core/jenkins/job-list";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
 import { runMark } from "../../components/detail-legend";
 import { providerModule } from "../module";
@@ -49,6 +50,9 @@ export const jenkinsModule = providerModule({
   },
   colors: theme => ({ bg: theme.jenkinsBg, fg: theme.jenkinsFg }),
   setup: JENKINS_SETUP,
+  lookups: ({ adapters, settings, repo, known }) => ({
+    "New job": jenkinsJobLookup(adapters, settings, repo, known("New job")),
+  }),
   menuItems: menu => buildJenkinsProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [jenkinsProvider.id]: jenkinsDetail },
   help: JENKINS_HELP,

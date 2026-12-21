@@ -611,3 +611,16 @@ export async function fetchOpenShiftInventory(
     successfulRequests: listed.successfulRequests,
   };
 }
+
+/** The projects (namespaces) the token can see, by name, for the setup's list. */
+export async function listOpenShiftProjects(serverUrl: string, token: string, signal?: AbortSignal): Promise<string[]> {
+  try {
+    const { items } = await fetchList(serverUrl, token, "/apis/project.openshift.io/v1/projects", signal);
+    return items.flatMap(item => str(obj(obj(item)?.metadata)?.name) ?? []).sort((a, b) => a.localeCompare(b));
+  } catch (err) {
+    if (isAbortError(err, signal)) throw err;
+    throw err instanceof OpenShiftListError && err.failure === "auth"
+      ? new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired)
+      : new Error(OPENSHIFT_BANNER.inventoryFailed);
+  }
+}

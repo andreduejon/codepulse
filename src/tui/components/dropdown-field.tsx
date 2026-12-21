@@ -30,6 +30,8 @@ export interface DropdownFieldProps {
   width: number;
   /** Values to pick from: none, and the field is an input alone. */
   suggestions: readonly Suggestion[];
+  /** A muted line ending the list: what a server is doing (`Loading from Jenkins…`), or why it gave nothing. */
+  status?: string | null;
   /** Enter: what was typed, or the suggestion picked. */
   onSubmit: (value: string) => void;
   /** Esc with the list closed: nothing changes. */
@@ -77,11 +79,11 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
   const [value, setValue] = createSignal(untrack(() => props.initial));
   /** Values to pick from at all: the ▾'s room is kept for them, so typing never moves the field. */
-  const hasList = () => props.suggestions.length > 0 && !props.readOnly;
+  const hasList = () => (props.suggestions.length > 0 || !!props.status) && !props.readOnly;
   /** What the field held: all of it. Typed since: what holds it. */
   const items = createMemo(() => matchingSuggestions(props.suggestions, value() === props.initial ? "" : value()));
   /** Something to pick now: the ▾ shows, as the footer's `↓ open list` does, only then. */
-  const listable = () => items().length > 0;
+  const listable = () => items().length > 0 || !!props.status;
   /** Opening, the value it holds where the list has it, else the first: Enter takes it at once. */
   const firstChoice = () =>
     Math.max(
@@ -90,7 +92,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     );
   const [open, setOpen] = createSignal(untrack(() => props.listFirst === true && props.suggestions.length > 0));
   /** Open with values to show: typing that narrows it to none closes what shows, not what was asked for. */
-  const shown = () => open() && items().length > 0;
+  const shown = () => open() && listable();
   const [chosen, setChosen] = createSignal(untrack(() => (props.listFirst === true ? firstChoice() : -1)));
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
@@ -98,12 +100,13 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   /** The chosen one, kept inside the list as it narrows. -1: none (typed since it opened), Enter takes what was typed. */
   const index = () => Math.min(chosen(), items().length - 1);
   /** The list's lines: each group's muted header (`In your group demo`, `Other repositories`) before its first value. */
-  const lines = createMemo(() =>
-    items().flatMap((item, at): ListLine[] => [
+  const lines = createMemo(() => [
+    ...items().flatMap((item, at): ListLine[] => [
       ...(item.group !== undefined && item.group !== items()[at - 1]?.group ? [{ header: item.group ?? "" }] : []),
       { item, at },
     ]),
-  );
+    ...(props.status ? [{ header: props.status }] : []),
+  ]);
   /** The chosen one's line: none chosen, the first. */
   const chosenLine = () =>
     Math.max(
@@ -159,6 +162,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const inner = createMemo(() => {
     const longest = Math.max(
       MORE_WIDTH,
+      props.status?.length ?? 0,
       ...props.suggestions.map(s => Math.max(s.value.length + (s.note ? s.note.length + 2 : 0), s.group?.length ?? 0)),
     );
     return Math.max(fieldInner(), Math.min(longest, props.listRoom ?? fieldInner()));

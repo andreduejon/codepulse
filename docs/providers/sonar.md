@@ -21,7 +21,10 @@ Configure the provider per repository from `:providers`:
   page (`2598_shop:web`). A repository can have several (a frontend and a
   backend analysed apart). A project in the list is removed with its row's
   forget key, like a Jenkins job. The tabs and the Dashboard show the project's
-  name as Sonar has it.
+  name as Sonar has it. Its list offers the keys written in the repository
+  (`sonar-project.properties`, `pom.xml`, `build.gradle`, `build.gradle.kts`,
+  the `Jenkinsfile`; one set from a variable is left out), then the projects on
+  the server whose name or key holds the repository's name.
 - Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): how many
   commits keep their analyses on disk.
 - Fetch size (`10`, `20`, `50`): how many analyses are read per branch.

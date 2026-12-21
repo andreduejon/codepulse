@@ -11,6 +11,7 @@ import type { GraphBadge } from "../../core/provider-model";
 import type { ProviderDefinition, ProviderSet } from "../../core/provider-set";
 import type { Requirement } from "../../core/requirements";
 import { type SettingsSection, tokenVariableOf } from "../../core/settings/provider-section";
+import type { LookupRepo, SuggestionLookup } from "../../core/settings/suggestions";
 import type { EventMark, LegendItem } from "../components/detail-legend";
 import type { HoverTipContent } from "../components/hover-tip";
 import type { AppActions, AppState } from "../context/state";
@@ -74,6 +75,15 @@ export interface ProviderSetup<Settings extends SettingsSection> {
    * A list's new entry (New job) is offered their entries to pick one at a time: Copy from never takes them.
    */
   suggest?: Readonly<Record<string, (other: Partial<Settings>) => string | readonly string[] | undefined>>;
+}
+
+/** What a provider's lookups get: its settings as the field's form has them now, its adapters, the repository. */
+export interface LookupContext<Adapters, Settings extends SettingsSection> {
+  settings: Settings;
+  adapters: Adapters;
+  repo: LookupRepo;
+  /** What the other repositories have for a row, by its label: Jenkins' server while this one has no job. */
+  known: (label: string) => readonly string[];
 }
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
@@ -242,6 +252,11 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   detailEntries: Readonly<Record<string, DetailEntry<DetailSource>>>;
   /** Its step in the guided setup. */
   setup?: ProviderSetup<Settings>;
+  /**
+   * What its rows' lists read from its server as they open, by label (New job), in the guided setup and the Menu alike:
+   * none for a row until it can ask (no server or token yet).
+   */
+  lookups?: (context: LookupContext<Adapters, Settings>) => Readonly<Record<string, SuggestionLookup | undefined>>;
   /** Its section of Help → Providers and of `codepulse --help`: its Menu rows explained, its name first. */
   help?: readonly HelpRow[];
   /** The marks its events show on the Dashboard, explained in the side panel. */

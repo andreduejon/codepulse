@@ -418,6 +418,10 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     editDraft,
     setEditDraft,
     submitSelect,
+    submitEdit: value => {
+      setEditDraft(value);
+      saveEdit();
+    },
     cancelEdit,
     showRows,
     listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),

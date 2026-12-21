@@ -1,0 +1,82 @@
+import { tokenLookup } from "../settings/lookup";
+import type { LookupRepo, Suggestion, SuggestionLookup } from "../settings/suggestions";
+import type { JenkinsSettings } from "./definition";
+import type { JenkinsAdapters } from "./service";
+
+/** A job as Jenkins lists it for the setup: its address, its path of names, and the Git remotes its last build read. */
+export interface ListedJenkinsJob {
+  url: string;
+  /** Its folders and its name: `team/shop/main`. */
+  path: string;
+  remotes: readonly string[];
+}
+
+export const BUILDS_THIS_REPOSITORY = "Builds this repository";
+export const OTHER_JOBS = "Other jobs";
+
+/** Jenkins' address in a job's (`https://ci.example.com/jenkins/job/a/job/b`): what comes before its first `/job/`. */
+export function jenkinsServerOf(jobUrl: string): string | null {
+  const url = jobUrl.trim();
+  const at = url.indexOf("/job/");
+  return at > 0 ? url.slice(0, at) : null;
+}
+
+/**
+ * A Git remote's address without how it is reached: `git@github.com:org/shop.git`, `ssh://git@github.com:22/org/shop`
+ * and `https://user@github.com/org/shop/` are all `github.com/org/shop`.
+ */
+export function remoteKey(url: string): string {
+  return url
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z+]+:\/\//, "")
+    .replace(/^[^@/]+@/, "")
+    .replace(/^([^/:]+):(?!\d+\/)/, "$1/")
+    .replace(/:\d+\//, "/")
+    .replace(/\/+$/, "")
+    .replace(/\.git$/, "");
+}
+
+/**
+ * The jobs as a field's list offers them: those whose last build read this repository's remote under `Builds this
+ * repository`, then those whose path has the repository's group or name in it under `For <group>` (the name's first),
+ * then the rest. Each group by path.
+ */
+export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: LookupRepo): Suggestion[] {
+  const own = repo.remoteUrl.trim() ? remoteKey(repo.remoteUrl) : null;
+  const name = repo.name.trim().toLowerCase();
+  const group = repo.group.trim().toLowerCase();
+  const holds = (job: ListedJenkinsJob, word: string) => !!word && job.path.toLowerCase().includes(word);
+  const builds = (job: ListedJenkinsJob) => !!own && job.remotes.some(remote => remoteKey(remote) === own);
+  const rank = (job: ListedJenkinsJob) => (builds(job) ? 0 : holds(job, name) ? 1 : holds(job, group) ? 2 : 3);
+  const named = `For ${repo.group.trim() || repo.name.trim()}`;
+  return [...jobs]
+    .sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
+    .map(job => ({
+      value: job.url,
+      group: rank(job) === 0 ? BUILDS_THIS_REPOSITORY : rank(job) === 3 ? OTHER_JOBS : named,
+      about: job.remotes[0] ? `${job.path}, last built from ${job.remotes[0]}.` : `${job.path}.`,
+    }));
+}
+
+/**
+ * New job's list from Jenkins: the server of this repository's jobs, else of those the other repositories have
+ * (`known`). None without a server, a username or a token.
+ */
+export function jenkinsJobLookup(
+  adapters: Pick<JenkinsAdapters, "api" | "token">,
+  settings: JenkinsSettings,
+  repo: LookupRepo,
+  known: readonly string[],
+): SuggestionLookup | undefined {
+  const server = [...settings.jobs.map(job => job.url), ...known].map(jenkinsServerOf).find(Boolean);
+  const username = settings.username?.trim();
+  if (!server || !username) return undefined;
+  return tokenLookup({
+    source: "Jenkins",
+    tokens: adapters.token,
+    settings,
+    key: [server, username, repo.remoteUrl, repo.group, repo.name],
+    ask: async token => jenkinsJobSuggestions(await adapters.api.listJobs(server, username, token), repo),
+  });
+}

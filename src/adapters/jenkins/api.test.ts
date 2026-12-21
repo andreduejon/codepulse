@@ -18,6 +18,7 @@ import {
   fetchJenkinsRunsForBuilds,
   jenkinsApiUrl,
   jenkinsHtmlLogText,
+  listJenkinsJobs,
   mapStatus,
   normalizeJenkinsJobUrl,
   resolveJenkinsJobs,
@@ -1654,4 +1655,60 @@ test("a stage waiting for someone's input, or for an agent, is queued, not finis
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+describe("listJenkinsJobs", () => {
+  test("one request: folders opened, a multibranch job listed once with its branches' remotes, each on the server's origin", async () => {
+    const originalFetch = globalThis.fetch;
+    const asked: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      asked.push(String(input));
+      return Response.json({
+        jobs: [
+          {
+            _class: "com.cloudbees.hudson.plugins.folder.Folder",
+            name: "e-ant",
+            url: "http://internal:8080/ci/job/e-ant/",
+            jobs: [
+              {
+                _class: "org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject",
+                name: "backend",
+                url: "http://internal:8080/ci/job/e-ant/job/backend/",
+                jobs: [
+                  {
+                    name: "main",
+                    url: "x",
+                    lastBuild: { actions: [{}, { remoteUrls: ["https://github.com/lht/e-ant-backend.git"] }] },
+                  },
+                  { name: "dev", url: "y", lastBuild: null },
+                ],
+              },
+              { _class: "com.cloudbees.hudson.plugins.folder.Folder", name: "empty", url: "z", jobs: [] },
+            ],
+          },
+          {
+            _class: "hudson.model.FreeStyleProject",
+            name: "nightly%20build",
+            url: "https://ci.example.com/ci/job/nightly%20build/",
+          },
+        ],
+      });
+    }) as typeof fetch;
+    try {
+      expect(await listJenkinsJobs("https://ci.example.com/ci/", "user", "token")).toEqual([
+        {
+          url: "https://ci.example.com/ci/job/e-ant/job/backend",
+          path: "e-ant/backend",
+          remotes: ["https://github.com/lht/e-ant-backend.git"],
+        },
+        { url: "https://ci.example.com/ci/job/nightly%20build", path: "nightly build", remotes: [] },
+      ]);
+      expect(asked).toHaveLength(1);
+      expect(decodeURIComponent(asked[0] ?? "")).toStartWith(
+        "https://ci.example.com/ci/api/json?tree=jobs[_class,name,url,",
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

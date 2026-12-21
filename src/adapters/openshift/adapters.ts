@@ -21,6 +21,7 @@ export function openShiftAdapters(cacheRoot?: string, registry?: ProviderCacheRe
       fetchOpenShiftObject: (...args) => api.fetchOpenShiftObject(...args),
       fetchOpenShiftEvents: (...args) => api.fetchOpenShiftEvents(...args),
       fetchOpenShiftWarnings: (...args) => api.fetchOpenShiftWarnings(...args),
+      listProjects: (...args) => api.listOpenShiftProjects(...args),
     },
     cache: maxEntries => new OpenShiftCache({ root: cacheRoot, maxEntries, registry }),
     token: terminalTokens,

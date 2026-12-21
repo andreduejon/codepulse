@@ -68,7 +68,8 @@ Configure the provider per repository from `:providers`:
   lists seeds. Live Deployments, DeploymentConfigs and Pods stay fresh through watch, not this timer.
 - Set the commit SHA label/annotation key. Default: `dev/commit-sha`. Labels first, then
   annotations, on Builds, Deployments, and ImageStreamTags.
-- Add one or more namespaces.
+- Add one or more namespaces. **New namespace**'s list offers the projects the
+  token can see on the server.
 
 Stamp `dev/commit-sha` (or your annotation key) as a **label** on Builds and
 Deployments when the API allows it. ImageStreamTags accept annotations only.
