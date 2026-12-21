@@ -253,9 +253,11 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const repoGroup = () => repoDisplayConfig().group?.trim() ?? "";
   const providerItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
-    const dashboard = buildDashboardItems(opts.dashboardConfig?.() ?? DEFAULT_DASHBOARD_SETTINGS, next => {
+    const current = opts.dashboardConfig?.() ?? DEFAULT_DASHBOARD_SETTINGS;
+    const dashboard = buildDashboardItems(current, next => {
       opts.onDashboardConfigChange?.(next);
-      persist({ dashboard: next });
+      // Only what changed: another window's Days or Mode, written since this one read them, stay.
+      persist({ dashboard: settingsChanges(current, next) });
     });
     if (!repoSettings) return dashboard;
     // Each provider's own section, in the providers' order.

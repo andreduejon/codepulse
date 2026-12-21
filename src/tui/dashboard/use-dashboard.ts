@@ -63,6 +63,8 @@ export interface DashboardState {
   setFilter: (filter: string) => void;
   /** The events shown: all but the hidden providers', the filtered out and, in `problems only`, all but the problems. */
   eventCount: Accessor<number>;
+  /** Those events. */
+  shownEvents: Accessor<readonly DashboardEvent[]>;
   /** Every event read, shown or not. */
   totalCount: Accessor<number>;
   /** The events counted in `totalCount`: the columns fit any of them, so a filter or a hidden provider moves none. */
@@ -86,6 +88,8 @@ export interface DashboardState {
   since: Accessor<{ count: number; failed: number }>;
   /** Reading the app's events for the first time: nothing to show yet. Re-reads don't count. */
   loading: Accessor<boolean>;
+  /** The app's events were read: what shows is theirs (also while they are read again). */
+  read: Accessor<boolean>;
   reload: () => Promise<void>;
 }
 
@@ -303,6 +307,7 @@ export function useDashboard(
     filter,
     setFilter: (next: string) => setFilter(next.trim()),
     eventCount: () => shown().length,
+    shownEvents: shown,
     since: newSince,
     totalCount: () => all().length,
     allEvents: all,
@@ -321,6 +326,7 @@ export function useDashboard(
     // Only the first read of an app shows as reading: a re-read (a provider wrote, r, the graph changed, back from
     // another app) keeps the events on screen, so it needs no label and doesn't make the footer blink.
     loading: () => loading() && !loaded().has(opts.app().path),
+    read: () => loaded().has(opts.app().path),
     reload,
   };
 }

@@ -5,16 +5,23 @@ import type { CodepulseConfig } from "../../core/settings/config";
 import { type MountAppOptions, mountApp } from "../../testing/app-harness";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
-import { eventually, waitFor } from "../../testing/wait";
+import { eventually, settle, waitFor } from "../../testing/wait";
 import { defaultPorts } from "../context/ports";
 import { defaultProviderModules } from "../context/provider-modules";
-import * as appCommands from "./app-commands";
 
 const commits = [makeCommit({ hash: "a".repeat(40), subject: "head commit" })];
+const NO_TOKEN = "CODEPULSE_TEST_NO_TOKEN";
+/** GitHub and Jenkins on, the Dashboard shown: both are its providers. */
+const TWO_ON_DASHBOARD: CodepulseConfig = {
+  startView: "dashboard",
+  providers: { github: { enabled: true, tokenEnvVar: NO_TOKEN }, jenkins: { enabled: true, tokenEnvVar: NO_TOKEN } },
+};
+const allProviders = () => defaultProviderModules().map(module => module.definition.id);
 
-/** Each provider's onReload, by its id, as the app calls them. */
+/** Each provider's onReload and refresh, by its id, as the app calls them: a refresh here asks no server. */
 function watchReloads() {
   const reloads: string[] = [];
+  const refreshes: string[] = [];
   const spies = () =>
     defaultProviderModules().map(module => {
       const start = module.start;
@@ -26,10 +33,11 @@ function watchReloads() {
             reloads.push(module.definition.id);
             started.onReload?.();
           },
+          refresh: async () => void refreshes.push(module.definition.id),
         };
       });
     });
-  return { reloads, spies };
+  return { reloads, refreshes, spies };
 }
 
 /** A server list asked through the app's lookup cache: it asks the server again only once the cache was cleared. */
@@ -50,7 +58,7 @@ async function launch(opts: MountAppOptions = {}) {
     ...opts,
     extraSpies: () => [...watched.spies(), ...(opts.extraSpies?.() ?? [])],
   });
-  return Object.assign(app, { reloads: watched.reloads, loadData });
+  return Object.assign(app, { reloads: watched.reloads, refreshes: watched.refreshes, loadData });
 }
 type App = Awaited<ReturnType<typeof launch>>;
 
@@ -70,31 +78,35 @@ test(":reload has every provider do what it does on a reload, and a server list 
     await list.ask();
     await list.ask();
     expect(list.asked).toHaveBeenCalledTimes(1);
-    const providers = defaultProviderModules().map(module => module.definition.id);
     await command(a, "reload");
-    await eventually(() => expect(a.reloads).toEqual(providers));
+    await eventually(() => expect(a.reloads).toEqual(allProviders()));
     expect(a.loadData).toHaveBeenCalledTimes(1);
     await list.ask();
     expect(list.asked).toHaveBeenCalledTimes(2);
   });
 });
 
-test("the providers reload also when reading the graph again fails, and the failure still goes on", async () => {
+test(":reload on the Dashboard: every provider reloads, and the ones it shows fetch again", async () => {
+  await withSetup(await launch({ config: TWO_ON_DASHBOARD }), async a => {
+    expect(a.state.activeProviderView()).toBe("dashboard");
+    a.refreshes.length = 0;
+    await command(a, "reload");
+    await eventually(() => expect(a.refreshes.toSorted()).toEqual(["github-actions", "jenkins"]));
+    expect(a.reloads).toEqual(allProviders());
+    expect(a.loadData).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("the providers reload and fetch again also when reading the graph fails, and Git's banner says so", async () => {
   const loadData = mock(async () => {
     throw new Error("git broke");
   });
-  const failures: unknown[] = [];
-  const run = appCommands.runAppCommand;
-  // `:reload` doesn't wait for its reload: here the failure ends up in the test, not unhandled (the app's Debug).
-  const commands = () => [
-    spyOn(appCommands, "runAppCommand").mockImplementation((cmd, ctx) =>
-      run(cmd, { ...ctx, reloadAll: () => ctx.reloadAll().catch(error => void failures.push(error)) }),
-    ),
-  ];
-  await withSetup(await launch({ loadData, extraSpies: commands }), async a => {
+  await withSetup(await launch({ loadData, config: TWO_ON_DASHBOARD }), async a => {
+    a.refreshes.length = 0;
     await command(a, "reload");
-    await eventually(() => expect(failures).toEqual([new Error("git broke")]));
-    expect(a.reloads).toEqual(defaultProviderModules().map(module => module.definition.id));
+    await eventually(() => expect(a.refreshes.toSorted()).toEqual(["github-actions", "jenkins"]));
+    expect(a.reloads).toEqual(allProviders());
+    expect(a.state.error()).toBe("Git log failed.");
   });
 });
 
@@ -118,6 +130,19 @@ test("changing Page size or Show all branches reads the graph again, and no prov
     expect(a.reloads).toEqual([]);
     await list.ask();
     expect(list.asked).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("changing Page size on the Dashboard reads only the graph: no provider reloads or fetches again", async () => {
+  await withSetup(await launch({ config: TWO_ON_DASHBOARD }), async a => {
+    expect(a.state.activeProviderView()).toBe("dashboard");
+    a.refreshes.length = 0;
+    await openPreference(a, "Page size");
+    await a.click("Page size");
+    await waitFor(() => a.loadData.mock.calls.length === 1);
+    await settle();
+    expect(a.refreshes).toEqual([]);
+    expect(a.reloads).toEqual([]);
   });
 });
 

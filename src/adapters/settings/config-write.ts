@@ -1,4 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import {
   applyPromptChange,
@@ -30,9 +40,12 @@ export function backfillRepoConfig(
   configPath?: string,
   providers: readonly ProviderDefinition[] = [],
 ): void {
-  const { config: existing } = loadConfig(repoPath, configPath, providers);
-  const missing = missingDefaults(existing, providers);
-  if (missing) writeConfig(missing, repoPath, configPath);
+  if (!missingDefaults(loadConfig(repoPath, configPath, providers).config, providers)) return;
+  // What is missing is worked out again under the lock: a key another window saved meanwhile is not set back.
+  updateConfigFile(configPath, existing => {
+    const missing = missingDefaults(loadConfig(repoPath, configPath, providers).config, providers);
+    return missing ? withRepoSettings(existing, resolve(repoPath), missing) : existing;
+  });
 }
 
 /**
@@ -78,28 +91,71 @@ function updateConfigFile(
   const globalPath = configPath ?? defaultConfigPath();
 
   try {
-    let existing: Record<string, unknown> = {};
-    if (existsSync(globalPath)) {
-      const parsed = JSON.parse(readFileSync(globalPath, "utf-8"));
-      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-        throw new Error("existing file is not a JSON object");
-      }
-      existing = parsed;
-    }
-
-    const merged = change(existing);
-
     // Create parent directories if needed: the user's own, as the cache's are (it names servers and token commands).
     const dir = dirname(globalPath);
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
     }
 
-    writeJsonAtomic(globalPath, merged);
+    withFileLock(globalPath, () => {
+      let existing: Record<string, unknown> = {};
+      if (existsSync(globalPath)) {
+        const parsed = JSON.parse(readFileSync(globalPath, "utf-8"));
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          throw new Error("existing file is not a JSON object");
+        }
+        existing = parsed;
+      }
+      writeJsonAtomic(globalPath, change(existing));
+    });
     return true;
   } catch (err) {
     console.error(`Error: failed to write config to ${globalPath}: ${err instanceof Error ? err.message : err}`);
     return false;
+  }
+}
+
+/** A lock older than this was left by a writer that crashed: a write holds it for milliseconds. */
+const STALE_LOCK_MS = 5_000;
+const LOCK_RETRY_MS = 10;
+const lockWait = new Int32Array(new SharedArrayBuffer(4));
+
+/**
+ * Runs `update` while this process alone holds the file's lock (a file beside it, created only if it doesn't exist):
+ * two windows changing the settings at once each keep the other's change. A crashed writer's lock is taken over once
+ * stale; a lock still not free after twice that throws.
+ */
+function withFileLock(path: string, update: () => void): void {
+  const lock = `${path}.lock`;
+  const deadline = Date.now() + 2 * STALE_LOCK_MS;
+  for (;;) {
+    try {
+      closeSync(openSync(lock, "wx", 0o600));
+      break;
+    } catch (err) {
+      // EPERM: Windows, while another writer's lock is being removed.
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code !== "EEXIST" && code !== "EPERM") throw err;
+      if (Date.now() > deadline) throw new Error(`${lock} is held by another codepulse`);
+      // shortcut: two writers finding the same stale lock may both take it; needs a crashed writer and two others in
+      // the same moment. Upgrade to an OS file lock if it ever happens.
+      if (lockAge(lock) > STALE_LOCK_MS) rmSync(lock, { force: true });
+      else Atomics.wait(lockWait, 0, 0, LOCK_RETRY_MS);
+    }
+  }
+  try {
+    update();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+
+/** How long ago the lock was taken; 0 once it is gone. */
+function lockAge(lock: string): number {
+  try {
+    return Date.now() - statSync(lock).mtimeMs;
+  } catch {
+    return 0;
   }
 }
 
@@ -125,13 +181,14 @@ export function removeRepoConfig(repoPath: string, configPath?: string): boolean
   try {
     if (!existsSync(globalPath)) return true;
 
-    const raw = readFileSync(globalPath, "utf-8");
-    const parsed = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return true;
+    withFileLock(globalPath, () => {
+      const raw = readFileSync(globalPath, "utf-8");
+      const parsed = JSON.parse(raw);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
 
-    const merged = withoutRepoSettings(parsed as Record<string, unknown>, resolve(repoPath));
-    if (merged === parsed) return true;
-    writeJsonAtomic(globalPath, merged);
+      const merged = withoutRepoSettings(parsed as Record<string, unknown>, resolve(repoPath));
+      if (merged !== parsed) writeJsonAtomic(globalPath, merged);
+    });
     return true;
   } catch (err) {
     console.error(`Error: failed to update config at ${globalPath}: ${err instanceof Error ? err.message : err}`);

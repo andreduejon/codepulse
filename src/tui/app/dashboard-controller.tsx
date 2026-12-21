@@ -100,18 +100,24 @@ export function useDashboardController(opts: {
   /**
    * Read as the Dashboard shows (or shows another app), and saved as it is left: another view, another app, or quitting
    * while it shows. So the line stays put while it shows, also through `:reload`: it follows the path, not the app's
-   * object, which a reload makes anew. The newest event shown is kept as it changes, not read on leaving: by then the
-   * events may be another app's.
+   * object, which a reload makes anew. The events shown (past the filter, the mode and the provider badges) are kept as
+   * they change, not read on leaving: by then they may be another app's. Left before the app's events were read, the
+   * time saved stays: nothing was seen.
    */
   createEffect(() => {
     if (!dashboardShown()) return;
     const path = opts.repoPath();
-    setSeen(untrack(() => opts.readSeen(path)));
-    let shown: readonly DashboardEvent[] = [];
+    const previous = untrack(() => opts.readSeen(path));
+    setSeen(previous);
+    let shown: readonly DashboardEvent[] | null = null;
     createEffect(() => {
-      shown = dashboard.allEvents();
+      const events = dashboard.shownEvents();
+      if (dashboard.read()) shown = events;
     });
-    onCleanup(() => opts.writeSeen(path, seenOnLeaving(shown, Date.now())));
+    onCleanup(() => {
+      const next = shown && seenOnLeaving(shown, Date.now(), previous);
+      if (next) opts.writeSeen(path, next);
+    });
   });
 
   // An event's provider reads what its tab will show, also for a commit the graph doesn't hold (Snyk: the cached scan).

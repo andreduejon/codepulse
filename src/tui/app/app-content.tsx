@@ -1,5 +1,6 @@
 import { useRenderer } from "@opentui/solid";
 import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { BANNER, bannerOrFallback } from "../../core/banner";
 import { clickNodeAncestry } from "../../core/highlights";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import type { SystemPort } from "../../core/system";
@@ -244,23 +245,26 @@ export function AppContent(props: Readonly<AppContentProps>) {
     closeSearch: commandBar.closeSearch,
   });
 
-  /** The graph read again, and the open view's provider: what a changed Page size or Show all branches needs. */
-  const reloadGraph = async () => {
-    await graph.loadData(undefined, undefined, false, true);
-    await providers.refreshActive();
-  };
+  /**
+   * The graph read again, and only the graph: what a changed Page size or Show all branches needs. A failure shows as
+   * Git's banner, as a failed load does.
+   */
+  const reloadGraph = () =>
+    graph.loadData(undefined, undefined, false, true).catch(error => {
+      actions.setError(bannerOrFallback(error, BANNER.git.logFailed, "Git"));
+    });
   /**
    * `:reload`: the settings and the graph read again, and each provider does what it does on a reload (Snyk rescans
-   * stale tips, which spends its quota), also when the graph couldn't be read.
+   * stale tips, which spends its quota) and fetches again, also when the graph couldn't be read.
    */
   const handleReloadAll = async () => {
     try {
       settings.reload();
-      await graph.loadData(undefined, undefined, false, true);
+      await reloadGraph();
     } finally {
       providers.reloaded();
+      await providers.refreshActive();
     }
-    await providers.refreshActive();
   };
   const fetchAndRefresh = async (mode?: "pull") => {
     const path = activeRepoPath();

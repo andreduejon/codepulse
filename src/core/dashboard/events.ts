@@ -153,11 +153,18 @@ export interface DashboardSeen {
   left: number;
 }
 
-/** What the Dashboard saves as it is left at `left`, having shown `events`. */
-export function seenOnLeaving(events: readonly DashboardEvent[], left: number): DashboardSeen {
-  let newest = Number.NEGATIVE_INFINITY;
+/**
+ * What the Dashboard saves as it is left at `left`, having shown `events` (what its filter, mode and provider badges
+ * left): the newest of them, never older than the newest saved before. Null without either: nothing was seen.
+ */
+export function seenOnLeaving(
+  events: readonly DashboardEvent[],
+  left: number,
+  previous?: DashboardSeen | null,
+): DashboardSeen | null {
+  let newest = previous?.newest ?? Number.NEGATIVE_INFINITY;
   for (const event of events) newest = Math.max(newest, event.time);
-  return { newest: Number.isFinite(newest) ? newest : left, left };
+  return Number.isFinite(newest) ? { newest, left } : null;
 }
 
 export interface DashboardRowOptions {

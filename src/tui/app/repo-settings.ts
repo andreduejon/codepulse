@@ -17,7 +17,7 @@ import {
   startViewFor,
 } from "../../core/settings/config";
 import type { SettingsPort } from "../../core/settings/port";
-import type { SettingsOwner, SettingsSection } from "../../core/settings/provider-section";
+import { type SettingsOwner, type SettingsSection, settingsChanges } from "../../core/settings/provider-section";
 import type { AppActions, AppState } from "../context/state";
 import type { createThemeState } from "../context/theme";
 import { applyPreferences, livePreferenceStore, preferencesIn } from "../settings/repository-preferences";
@@ -148,8 +148,10 @@ export function useRepoSettings(opts: {
     dashboard,
     setDashboard,
     saveDashboard: next => {
+      // Only what changed (the mode): another window's Days or Enabled, written since this one read them, stay.
+      const changes = settingsChanges(untrack(dashboard), next);
       setDashboard(next);
-      opts.port.write({ dashboard: next }, untrack(opts.repoPath));
+      opts.port.write({ dashboard: changes }, untrack(opts.repoPath));
     },
     startView,
     setStartView,

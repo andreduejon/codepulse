@@ -637,8 +637,11 @@ describe("dashboardRows", () => {
       "seen 09:50",
       "shown",
     ]);
-    // Nothing shown: the leaving's time.
-    expect(seenOnLeaving([], 5)).toEqual({ newest: 5, left: 5 });
+    // Nothing shown: the newest saved before stays, and without one nothing is saved.
+    expect(seenOnLeaving([], 5, seen)).toEqual({ newest: shown.time, left: 5 });
+    expect(seenOnLeaving([], 5)).toBeNull();
+    // Shown only older than the newest saved before (a filter, problems only): it doesn't go back.
+    expect(seenOnLeaving([{ ...shown, time: shown.time - 60_000 }], 5, seen)).toEqual({ newest: shown.time, left: 5 });
   });
 
   test("newest first, a date row where a day starts, and nothing else between the events of a day", () => {

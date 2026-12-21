@@ -74,25 +74,17 @@ test("turning the dashboard off in the menu while it is shown goes back to Git",
     await a.key("ESCAPE");
     expect(a.frame()).not.toContain("Dashboard");
     expect(a.frame()).toMatch(/Graph\s+Commit\s+Description/);
-    expect(configWrite.writeConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dashboard: expect.objectContaining({ enabled: false }) }),
-      repo,
-    );
+    // Only Enabled: another window's Time window or mode, written since, stay.
+    expect(configWrite.writeConfig).toHaveBeenLastCalledWith({ dashboard: { enabled: false } }, repo);
   });
 });
 
 test("p lists the next mode on the Dashboard and saves it for the repository; m still opens the menu", async () => {
   await withSetup(await launch({ startView: "dashboard" }), async a => {
     await a.key("p");
-    expect(configWrite.writeConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dashboard: expect.objectContaining({ mode: "problems first" }) }),
-      repo,
-    );
+    expect(configWrite.writeConfig).toHaveBeenLastCalledWith({ dashboard: { mode: "problems first" } }, repo);
     await a.key("p");
-    expect(configWrite.writeConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dashboard: expect.objectContaining({ mode: "problems only" }) }),
-      repo,
-    );
+    expect(configWrite.writeConfig).toHaveBeenLastCalledWith({ dashboard: { mode: "problems only" } }, repo);
     await a.key("m");
     expect(a.frame()).toMatch(/Menu\s+esc close/);
   });
