@@ -9,6 +9,7 @@ import { cellWidth, clipLeft, clipRight } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
 import Badge from "../badge";
 import { DropdownField } from "../dropdown-field";
+import type { ListState } from "../dropdown-list";
 import { cutTo, FitText } from "../fit-text";
 
 /** Column widths for the menu item value and hotkey display columns. */
@@ -58,7 +59,13 @@ export interface MenuRowsView {
     item: SettingItem,
     /** The row's place, which moves as rows above it come or go. */
     idx: () => number,
-  ) => { onMouseOver: () => void; onMouseOut: () => void; onMouseDown: (event: MouseEvent) => void };
+  ) => {
+    onMouseOver: () => void;
+    onMouseOut: () => void;
+    onMouseDown: (event: MouseEvent) => void;
+    onMouseDrag: () => void;
+    onMouseUp: (event: MouseEvent) => void;
+  };
   itemRef: (item: SettingItem) => (el: Renderable) => void;
   copiedLabel: () => string | null;
   /** The visible slice of a copyable value; selected values banner-scroll. */
@@ -80,8 +87,8 @@ export interface MenuRowsView {
   listBottom?: () => number | undefined;
   /** The first screen row an open list may reach above its row (the Menu's rows, under its tabs). */
   listTop?: () => number | undefined;
-  /** The edited field's list, as its footer tells of it: none, closed or open. */
-  setFieldList?: (list: "closed" | "open" | null) => void;
+  /** The edited field's list, as its footer tells of it: none, closed, or open with a value chosen or none. */
+  setFieldList?: (list: ListState | null) => void;
   /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
   hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
@@ -339,8 +346,8 @@ const renderSelect = (v: MenuRowsView, item: Extract<SettingItem, { kind: "selec
           listBottom={v.listBottom}
           listTop={v.listTop}
           // Only values from the list: the list closed (Esc, or typing that matches none) leaves the field as it was.
-          onListChange={open => {
-            if (!open) v.cancelEdit();
+          onListChange={list => {
+            if (list === "closed" || list === "none") v.cancelEdit();
           }}
           onSubmit={v.submitSelect}
           onCancel={v.cancelEdit}
@@ -528,7 +535,7 @@ type EditableItem = Extract<SettingItem, { kind: "editable" }>;
  * one comes from. A field with nothing to offer is the plain input.
  */
 function ListedInput(props: Readonly<{ v: MenuRowsView; item: EditableItem; input: () => JSX.Element }>) {
-  const [listOpen, setListOpen] = createSignal(false);
+  const [list, setList] = createSignal<ListState>("none");
   // Read once as it opens: the other repositories' settings come from the file.
   const shared = untrack(() => props.item.suggestions?.() ?? []);
   const field = useFieldList({
@@ -536,12 +543,11 @@ function ListedInput(props: Readonly<{ v: MenuRowsView; item: EditableItem; inpu
     shared: () => shared,
     accepts: () => props.item.isDraftValid,
     adds: () => props.item.staySelectedOnSave === true,
-    listOpen,
+    listOpen: () => list() === "chosen" || list() === "open",
   });
   const listed = untrack(() => shared.length > 0 || props.item.lookup?.() !== undefined);
   if (!listed) return props.input();
   // The footer says what ↓, Enter and Esc do with the list.
-  props.v.setFieldList?.("closed");
   onCleanup(() => props.v.setFieldList?.(null));
   return (
     <DropdownField
@@ -556,9 +562,9 @@ function ListedInput(props: Readonly<{ v: MenuRowsView; item: EditableItem; inpu
       listBottom={props.v.listBottom}
       listTop={props.v.listTop}
       showAbout
-      onListChange={open => {
-        setListOpen(open);
-        props.v.setFieldList?.(open ? "open" : "closed");
+      onListChange={next => {
+        setList(next);
+        props.v.setFieldList?.(next);
       }}
       onInput={props.v.setEditDraft}
       onSubmit={props.v.submitEdit}

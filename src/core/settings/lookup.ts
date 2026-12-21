@@ -29,8 +29,15 @@ export function tokenLookup(options: {
     empty: options.empty,
     load: async () => {
       try {
+        // Opening the list asks again, as Reload does: a command that gave none runs again (signed in since).
+        tokens.retry(settings);
         const token = await tokens.get(settings);
-        if (!token) return { suggestions: [], failed: `No token from ${tokenSourceName(settings)}.` };
+        const failure = tokens.failure(settings);
+        if (!token)
+          return {
+            suggestions: [],
+            failed: `No token from ${tokenSourceName(settings)}${failure ? `: ${failure}` : ""}.`,
+          };
         return { suggestions: await refusingToken(tokens, settings, options.ask(token)) };
       } catch (error) {
         return { suggestions: [], failed: firstSentence(error) };
@@ -56,7 +63,8 @@ export function createLookupCache(): LookupCache {
         .load()
         .catch((error: unknown): LookupResult => ({ suggestions: [], failed: firstSentence(error) }))
         .then(result => {
-          if (result.failed) answered.delete(lookup.key);
+          // Only its own: an answer asked since a clear is kept.
+          if (result.failed && answered.get(lookup.key) === answer) answered.delete(lookup.key);
           return result;
         });
       answered.set(lookup.key, answer);

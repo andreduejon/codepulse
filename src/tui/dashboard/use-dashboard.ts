@@ -290,6 +290,8 @@ export function useDashboard(
   const pin = () => {
     if (selectedKey() === null) select(cursor());
   };
+  /** Counted once for what shows and when it was last left: the command bar reads it at each draw. */
+  const newSince = createMemo(() => eventsSince(shown(), opts.seenAt?.()));
 
   return {
     app: opts.app,
@@ -301,7 +303,7 @@ export function useDashboard(
     filter,
     setFilter: (next: string) => setFilter(next.trim()),
     eventCount: () => shown().length,
-    since: () => eventsSince(shown(), opts.seenAt?.()),
+    since: newSince,
     totalCount: () => all().length,
     allEvents: all,
     hidden,

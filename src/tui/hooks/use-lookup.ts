@@ -27,9 +27,10 @@ export function useFieldList(opts: {
     onCleanup(() => {
       shown = false;
     });
-    // Each time the list opens: an answer kept is at hand at once, a failure is asked again.
+    // Each time the list opens: an answer kept is at hand at once, a failure is asked again, its line saying so.
     createEffect(() => {
       if (!opts.listOpen()) return;
+      if (untrack(looked).length === 0) setStatus(`Loading from ${asked.source}…`);
       void untrack(asked.load).then(result => {
         if (!shown) return;
         setLooked(result.suggestions);

@@ -320,9 +320,14 @@ export function eventsSince(
   events: readonly DashboardEvent[],
   seenAt: number | null | undefined,
 ): { count: number; failed: number } {
-  if (seenAt == null) return { count: 0, failed: 0 };
-  const newer = events.filter(event => event.time > seenAt);
-  return { count: newer.length, failed: newer.filter(event => event.status === "fail").length };
+  const counted = { count: 0, failed: 0 };
+  if (seenAt == null) return counted;
+  for (const event of events)
+    if (event.time > seenAt) {
+      counted.count++;
+      if (event.status === "fail") counted.failed++;
+    }
+  return counted;
 }
 
 /** Each row's identity: an event by its id, a date or the line by its time. */

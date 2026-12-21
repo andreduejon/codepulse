@@ -149,7 +149,7 @@ interface JenkinsListedJobApi {
 /** A job's fields in the setup's list, and its children's this many levels down (folders, a multibranch's branches). */
 const listTree = (depth: number): string =>
   `_class,name,url,lastBuild[actions[remoteUrls]]${depth > 0 ? `,jobs[${listTree(depth - 1)}]` : ""}`;
-/** Folders four deep, and a multibranch job's branches under the last. */
+/** The levels read under the server's own jobs: folders four deep, a multibranch job in the last, its branches. */
 const LIST_DEPTH = 5;
 
 const remotesOf = (job: JenkinsListedJobApi): string[] =>
@@ -170,7 +170,7 @@ export async function listJenkinsJobs(
 ): Promise<ListedJenkinsJob[]> {
   const base = normalizeJenkinsJobUrl(server);
   const body = await fetchJson<{ jobs?: JenkinsListedJobApi[] }>(
-    `${base}/${treeApiSuffix(`jobs[${listTree(LIST_DEPTH - 1)}]`)}`,
+    `${base}/${treeApiSuffix(`jobs[${listTree(LIST_DEPTH)}]`)}`,
     username,
     token,
     signal,

@@ -16,6 +16,7 @@ import {
   scrollElementIntoView,
   useScrollSchedule,
 } from "../../utils/scroll";
+import type { ListState } from "../dropdown-list";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { LOGO_WIDTH } from "../logo-art";
 import LogoBanner from "../logo-banner";
@@ -76,8 +77,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [step, setStep] = createSignal<string>(FIXED_STEPS.welcome.id);
   const [cursor, setCursor] = createSignal(0);
   const [editing, setEditing] = createSignal(false);
-  /** The edited field's list is open: ↑/↓ choose in it and Esc closes it, the footer says. */
-  const [listOpen, setListOpen] = createSignal(false);
+  /** The edited field's list: open, ↑/↓ choose in it and Esc closes it, the footer says. */
+  const [list, setList] = createSignal<ListState>("none");
+  const listOpen = () => list() === "chosen" || list() === "open";
   /** The value chosen in an open list: the banner says what it is instead of the field. */
   const [chosen, setChosen] = createSignal<Suggestion | null>(null);
   /** What the field being edited holds now: taken when it is left for another row or step, as the Menu's. */
@@ -348,10 +350,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           row,
           selectable: selectable(),
           editing: editing(),
-          listOpen: listOpen(),
-          offered: offered(),
-          status: looked.status(),
-          typed: typed(),
+          list: list(),
           done: added() || (row?.kind === "text" && canAdd(row)),
           scrolls: moreAbove() || moreBelow(),
         },
@@ -420,7 +419,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       setTyped(value);
       setRefused(false);
     },
-    setListOpen,
+    setList,
     setChosen,
     rowRefs,
   };

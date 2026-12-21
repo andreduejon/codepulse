@@ -58,6 +58,14 @@ export function remoteKey(url: string): string {
     .replace(/\.git$/, "");
 }
 
+/** A remote as a line short of room shows it: `github.com/org/shop`, without how it is reached or who signs in. */
+const shownRemote = (url: string) =>
+  url
+    .trim()
+    .replace(SCHEME, "")
+    .replace(/^[^@/]+@/, "")
+    .replace(/\.git$/, "");
+
 /** A name as a job's path is compared with it: lower case, `/`, `-`, `_` and spaces alike (`e/ant` is `e-ant`). */
 const comparable = (text: string) =>
   text
@@ -95,7 +103,7 @@ export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: L
       group: headers[rank(job)],
       ...(matches && rank(job) === 3 ? { typedOnly: true } : {}),
       // The setup's help shows its address above this.
-      ...(builtFrom(job) ? { about: `Last built from ${builtFrom(job)}.` } : {}),
+      ...(builtFrom(job) ? { about: `Last built from ${shownRemote(builtFrom(job) ?? "")}.` } : {}),
     }));
 }
 
@@ -129,14 +137,18 @@ export function jenkinsJobLookup(
       .filter(sameLogin)
       .map(other => serverIn(other.jobs))
       .find(Boolean);
-  const lookup = tokenLookup({
+  const empty = "Jenkins lists no jobs.";
+  // Nowhere to ask: the list says so, no token is read.
+  if (!server)
+    return adapters.token.isSet(settings)
+      ? { key: "Jenkins", source: "Jenkins", empty, load: async () => ({ suggestions: [], failed: NO_JENKINS_SERVER }) }
+      : undefined;
+  return tokenLookup({
     source: "Jenkins",
-    empty: "Jenkins lists no jobs.",
+    empty,
     tokens: adapters.token,
     settings,
-    key: [server ?? "", username, repo.remoteUrl, repo.group, repo.name],
-    ask: async token => jenkinsJobSuggestions(await adapters.api.listJobs(server ?? "", username, token), repo),
+    key: [server, username, repo.remoteUrl, repo.group, repo.name],
+    ask: async token => jenkinsJobSuggestions(await adapters.api.listJobs(server, username, token), repo),
   });
-  // Nowhere to ask: the list says so, no token is read.
-  return lookup && !server ? { ...lookup, load: async () => ({ suggestions: [], failed: NO_JENKINS_SERVER }) } : lookup;
 }

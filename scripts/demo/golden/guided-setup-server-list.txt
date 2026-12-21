@@ -10,8 +10,8 @@
 
 
                    │
-                   │     jenkins.demo.invalid/job/demo/job/shop-nightly
-                   │     Last built from https://github.com/demo/shop.git.
+                   │     https://jenkins.demo.invalid/job/shop-web
+                   │     Used by shop-web.
                    │
                    │
 
@@ -31,8 +31,8 @@
                    │                      │ demo/shop-web                   │
                    │                      │ Other repositories              │
                    │                      │ shop-web                        │
+                   │                      │ 2 more · type to find one       │
                    │                      └─────────────────────────────────┘
-                   │
                    │                                                  v0.26.2
                    │
 

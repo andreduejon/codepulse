@@ -44,13 +44,41 @@ describe("sonarKeysIn", () => {
     ]);
     expect(keys.map(key => key.value)).toEqual(["shop", "shop-cli"]);
   });
+  test("a block or trailing comment is left out, a glob or an address is not taken for one", () => {
+    const keys = sonarKeysIn([
+      {
+        name: "sonar-project.properties",
+        text: "sonar.exclusions=**/*.spec.ts\nsonar.projectKey=shop\nsonar.coverage.exclusions=src/**/gen/**\n",
+      },
+      {
+        name: "build.gradle",
+        text: [
+          '/* property("sonar.projectKey", "old") */',
+          'property("sonar.projectKey", "active") // property("sonar.projectKey", "stopped")',
+          "/*",
+          "scan(projectKey: 'disabled')",
+          "*/",
+          'property("sonar.exclusions", "**/*.java")',
+          'property("sonar.host.url", "https://sonar.example.com")',
+        ].join("\n"),
+      },
+      { name: "Jenkinsfile", text: "bat 'mvn -Dsonar.projectKey=%KEY%'" },
+    ]);
+    expect(keys.map(key => key.value)).toEqual(["shop", "active"]);
+  });
 });
 
 describe("sonarProjectLookup", () => {
   const settings = (url: string) =>
     ({ enabled: true, url, tokenEnvVar: "SONAR_TOKEN", projects: [] }) as unknown as SonarSettings;
   const repo = { path: "/code/shop", remoteUrl: "", group: "", name: "shop" };
-  const tokens = { isSet: () => true, get: async () => "t", refused: () => {} } as unknown as TokenPort;
+  const tokens = {
+    isSet: () => true,
+    get: async () => "t",
+    failure: () => null,
+    retry: () => {},
+    refused: () => {},
+  } as unknown as TokenPort;
   const keyFiles = () => [{ name: "sonar-project.properties", text: "sonar.projectKey=shop" }];
 
   test("the files' keys, then the server's projects holding the repository's name, a key in both once", async () => {

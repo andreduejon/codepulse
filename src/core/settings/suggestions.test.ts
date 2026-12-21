@@ -139,6 +139,9 @@ describe("matchingSuggestions", () => {
     const other = { value: "billing", typedOnly: true };
     expect(matchingSuggestions([...all, other], "")).toEqual(all);
     expect(matchingSuggestions([...all, other], "bill")).toEqual([other]);
+    // Nothing to choose but it: the one match is listed already.
+    const listed = { value: "shop", added: true };
+    expect(matchingSuggestions([listed, other], "")).toEqual([listed, other]);
   });
 
   test("those holding what was typed, ignoring case, those starting with it first", () => {

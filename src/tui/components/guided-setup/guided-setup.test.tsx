@@ -639,7 +639,11 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
       const top = listed.split("\n").find(line => line.includes("┐")) ?? "";
       expect(top.indexOf("┌")).toBe(field.indexOf("Enter username") - 1);
       expect(top.lastIndexOf("┐")).toBe(field.indexOf("▴") + 3);
+      // Typed into the open list, its match is chosen: Enter puts it in the field, Enter again takes it.
       await d.type("ci-bot");
+      await d.wait("enter choose");
+      d.enter();
+      await d.wait("↓ open list");
       d.enter();
       expect(lineOf(await d.wait("esc close"), "Username")).toMatch(/ci-bot ✓/);
       await d.arrow("down", 3);
@@ -1233,8 +1237,8 @@ test("a long list never ends on a header without its values, and its last line s
           {
             suggestions: {
               "New job": [
-                ...["web", "api", "admin", "search", "cart", "auth"].map(n => job(n, "shop")),
-                ...["billing", "ledger", "payout"].map(n => job(n, "Others")),
+                ...["web", "api", "admin", "search", "cart", "auth", "docs"].map(n => job(n, "shop")),
+                ...["billing", "ledger", "payout", "refund", "tax"].map(n => job(n, "Others")),
               ],
             },
           },
@@ -1255,19 +1259,19 @@ test("a long list never ends on a header without its values, and its last line s
       const listLine = shown.findIndex(line => line.includes("│ ↓  more"));
       expect(shown[listLine - 1]).toMatch(/│\s+│/);
       const listColumn = shown[listLine]?.indexOf("more") ?? 0;
-      for (let i = 0; i < 4; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "down");
+      for (let i = 0; i < 6; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "down");
       frame = await d.wait("│ ↑  more");
       expect(frame).toContain("│ Others");
       expect(frame).toContain("job/ledger");
-      for (let i = 0; i < 4; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "up");
+      for (let i = 0; i < 6; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "up");
       expect(await d.wait("│ ↓  more")).toContain("job/web");
-      await d.arrow("down", 6);
+      await d.arrow("down", 7);
       frame = await d.wait("│ ↑↓ more");
       const lines = frame.split("\n");
       expect(lines.findIndex(line => line.includes("│ Others"))).toBe(
         lines.findIndex(line => line.includes("job/billing")) - 1,
       );
-      await d.arrow("down", 2);
+      await d.arrow("down", 4);
       expect(await d.wait("│ ↑  more")).toContain("job/payout");
     },
   );

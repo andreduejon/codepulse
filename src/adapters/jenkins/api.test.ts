@@ -1712,6 +1712,8 @@ describe("listJenkinsJobs", () => {
         { url: "https://ci.example.com/ci/job/nightly%20build", path: "nightly build", remotes: [] },
       ]);
       expect(asked).toHaveLength(1);
+      // Four folders, a multibranch job and its branches: six levels of jobs.
+      expect(decodeURIComponent(asked[0] ?? "").split("jobs[").length - 1).toBe(6);
       expect(decodeURIComponent(asked[0] ?? "")).toStartWith(
         "https://ci.example.com/ci/api/json?tree=jobs[_class,name,url,",
       );

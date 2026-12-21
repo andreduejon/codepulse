@@ -199,7 +199,9 @@ export function offeredBy(
  */
 export function matchingSuggestions(all: readonly Suggestion[], typed: string): Suggestion[] {
   const needle = typed.trim().toLowerCase();
-  if (!needle) return all.filter(suggestion => !suggestion.typedOnly);
+  // Shown only to typing while the others give something to choose: none (one job, listed already), all of them.
+  const shown = all.filter(suggestion => !suggestion.typedOnly);
+  if (!needle) return shown.some(suggestion => !suggestion.added) ? shown : [...all];
   const texts = (suggestion: Suggestion) => [suggestion.value, suggestion.label ?? ""].map(text => text.toLowerCase());
   const holding = all.filter(suggestion => texts(suggestion).some(text => text.includes(needle)));
   const starts = (suggestion: Suggestion) => texts(suggestion).some(text => text.startsWith(needle));

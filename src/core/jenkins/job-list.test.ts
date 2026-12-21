@@ -86,7 +86,7 @@ describe("jenkinsJobSuggestions", () => {
     ]);
     expect(listed[0]).toMatchObject({
       label: "e-ant/backend-nightly",
-      about: "Last built from https://github.com/lht/e-ant-backend.",
+      about: "Last built from github.com/lht/e-ant-backend.",
     });
   });
   test("a group or name matches a path however its words are joined: e/ant is e-ant, e ant and e_ant", () => {
@@ -122,7 +122,13 @@ describe("jenkinsJobSuggestions", () => {
 
 describe("jenkinsJobLookup", () => {
   const tokens = (token: string | null): TokenPort =>
-    ({ isSet: () => true, get: async () => token, refused: () => {} }) as unknown as TokenPort;
+    ({
+      isSet: () => true,
+      get: async () => token,
+      failure: () => null,
+      retry: () => {},
+      refused: () => {},
+    }) as unknown as TokenPort;
   const settings = (changes: Partial<JenkinsSettings> = {}) =>
     ({ enabled: true, username: "me", tokenEnvVar: "JENKINS_TOKEN", jobs: [], ...changes }) as JenkinsSettings;
   const asked: string[] = [];
@@ -196,5 +202,22 @@ describe("jenkinsJobLookup", () => {
       suggestions: [],
       failed: "No token from JENKINS_TOKEN.",
     });
+    // A command that gave none runs again as the list opens again (signed in since), and says why it gave none.
+    const retried: string[] = [];
+    const command = {
+      ...tokens(null),
+      retry: () => retried.push("retry"),
+      failure: () => "not logged in",
+    } as unknown as TokenPort;
+    const fromCommand = settings({
+      tokenFrom: "command",
+      tokenCommand: "gh auth token",
+      jobs: [{ url: "https://ci.example.com/job/y" }],
+    });
+    expect(await jenkinsJobLookup({ api, token: command }, fromCommand, repo, known)?.load()).toEqual({
+      suggestions: [],
+      failed: "No token from gh auth token: not logged in.",
+    });
+    expect(retried).toEqual(["retry"]);
   });
 });

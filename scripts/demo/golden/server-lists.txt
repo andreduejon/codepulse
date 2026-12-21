@@ -31,9 +31,9 @@
     │ │ │ █         cce9     Server             │ demo/shop-web                           │            4d ago
     │ │ │ │                  Console            │ Other repositories                      │
     │ │ │ █─╮       ae57     Token from         │ shop-web                                │            6d ago
-    │ │ │ │ │                Token variable     │ Last built from https://github.com/dem… │
-    │ │ │ █ │       a89a     Cache count        └─────────────────────────────────────────┘            6d ago
-                             Fetch size                                       [20]
+    │ │ │ │ │                Token variable     │ 2 more · type to find one               │
+    │ │ │ █ │       a89a     Cache count        │ Used by shop-web.                       │            6d ago
+                             Fetch size         └─────────────────────────────────────────┘
   │
   │   Dashboard   Git        ↑↓ more           enter choose · ↑/↓ navigate · esc close list
   │

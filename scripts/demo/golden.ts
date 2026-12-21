@@ -527,7 +527,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     name: "guided-setup-server-list",
     covers:
       "the guided setup's New job on a repository without jobs: Jenkins' jobs from the server the other repositories " +
-      "use, this repository's first, the help saying where the chosen one was last built from",
+      "use, this repository's first, the value chosen as it opened still chosen as they come, the help saying what it is",
     args: [
       "--setup",
       "--size",

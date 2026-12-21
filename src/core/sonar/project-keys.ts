@@ -31,16 +31,24 @@ const KEY = new RegExp(
   ].join("|"),
   "gm",
 );
-/** What a file says is left out: an XML comment, a line commented out (`#`, `//`, `*`). */
-const COMMENTS = /<!--[\s\S]*?-->|^[ \t]*(?:#|\/\/|\*).*$/gm;
+/** What a file says is left out, by its kind: a line commented out in the properties, an XML comment in Maven's. */
+const PROPERTY_COMMENTS = /^[ \t]*[#!].*$/gm;
+const XML_COMMENTS = /<!--[\s\S]*?-->/g;
+/**
+ * In Gradle's and the pipeline's: a block comment (not a glob's `/*`: it starts a line or follows a space or a
+ * bracket), a line commented out (`//`, `*`), and what follows `//` after a space (an address's `https://` has none).
+ */
+const SCRIPT_COMMENTS = /(?<![^\s;{}(),])\/\*[\s\S]*?\*\/|^[ \t]*(?:\/\/|\*).*$|[ \t]\/\/.*$/gm;
+const commentsIn = (name: string) =>
+  name.endsWith(".properties") ? PROPERTY_COMMENTS : name.endsWith(".xml") ? XML_COMMENTS : SCRIPT_COMMENTS;
 
 /** The project keys written literally in the files, each once, the files' order: one set from a variable is left out. */
 export function sonarKeysIn(files: readonly { name: string; text: string }[]): Suggestion[] {
   const found = new Map<string, string>();
   for (const file of files)
-    for (const match of file.text.replace(COMMENTS, "").matchAll(KEY)) {
+    for (const match of file.text.replace(commentsIn(file.name), "").matchAll(KEY)) {
       const key = match.slice(1).find(Boolean) ?? "";
-      if (key && !/[$@{]/.test(key) && !found.has(key)) found.set(key, file.name);
+      if (key && !/[$@{%]/.test(key) && !found.has(key)) found.set(key, file.name);
     }
   return [...found].map(([value, name]) => ({ value, group: IN_THIS_REPOSITORY, about: `Written in ${name}.` }));
 }
@@ -75,7 +83,7 @@ export function sonarProjectLookup(
   return {
     key: search?.key ?? ["Sonar", repo.path].join("\n"),
     source: "Sonar",
-    empty: name ? NO_SONAR_KEY(name) : "No project key in this repository's files.",
+    empty: search ? NO_SONAR_KEY(name) : "No project key in this repository's files.",
     load: async () => {
       const own = sonarKeysIn(adapters.keyFiles(repo.path));
       const found = (await search?.load()) ?? { suggestions: [] };

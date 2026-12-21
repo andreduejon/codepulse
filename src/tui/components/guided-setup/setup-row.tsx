@@ -6,6 +6,7 @@ import { clipLeft, clipRight } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
 import { ThemeSwatch } from "../dialogs/theme-dialog";
 import { DropdownField } from "../dropdown-field";
+import type { ListState } from "../dropdown-list";
 import { useHoverTip } from "../hover-tip";
 import { ScrollingLabel } from "../scrolling-label";
 import { COPIED, isFixed, MARK_WIDTH, onOff, ROW_WIDTH, type SelectableRow, type SetupRow, VALUE_WIDTH } from "./model";
@@ -28,7 +29,7 @@ export interface SetupRowContext {
   refused: () => boolean;
   /** What the edited field's list offers. */
   offered: () => readonly Suggestion[];
-  /** The list's muted last line: what its server is doing, or why it gave nothing. */
+  /** The list's muted first line: what its server is doing, or why it gave nothing. */
   status: () => string | null;
   /** The first screen row the field's list may not reach below. */
   listBottom: () => number | undefined;
@@ -39,7 +40,7 @@ export interface SetupRowContext {
   submit: (row: TextRow, value: string) => void;
   cancel: (row: TextRow) => void;
   input: (value: string) => void;
-  setListOpen: (open: boolean) => void;
+  setList: (list: ListState) => void;
   setChosen: (chosen: Suggestion | null) => void;
   /** Each row's box, so the step's list can scroll it into view. */
   rowRefs: WeakMap<SetupRow, Renderable>;
@@ -235,7 +236,7 @@ export function SetupRowView(
                 listOverhang={ctx.marked() ? MARK_WIDTH : 0}
                 // Inside the card, its version line covered whole: past the card, the list opens above.
                 listBottom={ctx.listBottom}
-                onListChange={ctx.setListOpen}
+                onListChange={ctx.setList}
                 onChosen={ctx.setChosen}
                 // Read `field()` now, before the edit closes and this branch unmounts.
                 onSubmit={value => ctx.submit(field(), value)}
