@@ -8,6 +8,24 @@ With no path, Codepulse opens the current directory. Use `-h` / `--help` for
 CLI help and `-v` / `--version` to show the version. Press `?` in the app for
 the full shortcut and provider setup reference.
 
+### Keys at a glance
+
+| Key | Action |
+|-----|--------|
+| `↑` / `↓` or `j` / `k` | Move through commits, events or items |
+| `enter` | Open the selected commit's or event's details |
+| `tab` / `shift tab` | Next / previous view (Git, Dashboard, each provider) |
+| `f` | Fetch Git and refresh the open provider |
+| `/` | Search (filter on the Dashboard) |
+| `a` / `p` | Ancestry / path mode |
+| `o` | Open the selected run or build in the browser |
+| `m` / `:` | Menu / command mode |
+| `?` | Help |
+| `esc` / `q` | Back / quit |
+
+Every key is in the tables under [Keyboard shortcuts](#keyboard-shortcuts): [General](#general), [Graph](#graph),
+[Commit details](#commit-details), [Logs](#logs-ci-jobs-and-openshift-resources) and [Dashboard](#dashboard).
+
 ## First run
 
 A repository Codepulse has no settings for opens in the guided setup: a step for
@@ -15,9 +33,9 @@ the repository (its group and app name), the theme, the Dashboard, each provider
 and the preferences, then a Summary of what changes. **Copy from** on its first
 step takes another repository's settings (its theme, preferences and each
 provider's sign-in and server, never its jobs, namespaces or projects). Every
-step can be skipped. Nothing is written before Enter on the Summary saves, and
-nothing is fetched or run but a field's list asking its server as the list
-opens (its token command runs then, below). Esc keeps the
+step can be skipped. Nothing is written before Enter on the Summary saves.
+Requirements checks only locate tools. Opening a server-backed list may run its
+token command before Save (below). Esc keeps the
 defaults instead, so the setup doesn't open again. Menu → Repository → Guided
 setup, or `:setup`, opens it again later.
 
@@ -26,12 +44,16 @@ those of this repository's group first. Jenkins' **New job** and Sonar's **New
 project** also offer what the server has. OpenShift's **New namespace** offers
 only the namespaces the token can see on the server. A server is asked as the
 list first opens (↓): its token command runs only then. Its answer is kept
-until Reload, and a muted line atop the list says `Loading from Jenkins…`
-meanwhile, why it couldn't answer, or that it has none. The Menu's provider
-fields have the same list, its footer saying `↓ open list`, and a muted line
-under it saying where the chosen value comes from. It shows 7 values at a
-time, its headers (bold, in the theme's accent) besides, as the screen has
-room.
+until Reload, and a muted line atop the list, never scrolled away, says
+`Loading from Jenkins…` meanwhile, why it couldn't answer, or that it has none.
+The value the field holds is chosen as the list opens, else its first; until
+↑/↓ choose another, the first stays chosen as the server's values arrive above
+it, and typing chooses the first match. The chosen value always shows. The
+Menu's provider fields have the same list, its footer saying `↓ open list`, and
+a muted line under it saying where the chosen value comes from. It shows 7
+values at a time, its headers (bold, in the theme's accent) besides, as the
+screen has room: on a small screen the Menu's list covers its title and tabs
+first.
 A value already added (a job listed) is muted with `✓` at its right and can't
 be picked. The list holds the first 100 of what matches, a last line saying how
 many there are (`100 of 640 · type to narrow`): typing narrows all of them.
@@ -56,10 +78,11 @@ aren't allowed, from a command that prints it (`gh auth token`, `oc whoami
 | `f` | Fetch Git and the open provider |
 | `ctrl+f` | Fetch and fast-forward |
 | `?` | Open help dialog |
+| `b` | Toggle command bar (small terminals) |
 | `q` | Quit |
 
-In the GitHub Actions, Jenkins, and OpenShift views, `f` fetches Git and then
-refreshes that provider. On the Dashboard it refreshes every provider. In the
+In the GitHub Actions, Jenkins, OpenShift and Sonar views, `f` fetches Git and
+then refreshes that provider. On the Dashboard it refreshes every provider. In the
 Snyk view only Git is fetched: Snyk has no server data to refetch, and scans run
 when started or when an auto-scan branch moves.
 
@@ -183,11 +206,13 @@ build's Git ref), else the branch the commit was made on.
   reads `out of date`.
 - What came in since you last left the Dashboard (another view, another repository, or quitting while it showed) is
   above a line in the theme's main colour, `── ↑ new since you last looked · 16:40 ──`, with the day when it wasn't
-  today (`Fri 16:40` within a week, else the date as the day rows write it). The count says how many: `61 events · 3
-  new, 1 failed`, the failed in the error colour; where the command bar is short of room, it drops that part first.
+  today (`Fri 16:40` within a week, else the date as the day rows write it). New is newer than the newest event it
+  showed when you left, so a build that ended just before you left but was read after it still counts. The count says
+  how many: `61 events · 3 new, 1 failed`, the failed in the error colour; it drops that part only where it would
+  hide or cut the open project's name in the command bar. Short of room, the line's dashes give way, never its time.
   The line stays where it is while the Dashboard shows (`:reload` too) and moves on once you leave it. The time is
-  kept per repository beside the cache, so it outlasts a restart; the first time there is no line. `problems first`
-  isn't in time order, so it has no line, only the count.
+  kept per repository in the cache folder, so it outlasts a restart; the first time there is no line. `problems
+  first` isn't in time order, so it has no line, only the count.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and
   `:show <provider>` (`git`, `github`, `jenkins`, `openshift`, `snyk`, `sonar`), hides or shows that provider's events:
   they leave the list, and the count reads `26 / 30 events`, as it does in `problems only`. `:show` shows them all.
@@ -257,8 +282,8 @@ a click) on a row checks that tool again, after you installed it or committed a 
 startup and doesn't start without Git 2.17 or newer.
 
 The guided setup shows the same tools in each provider's step, under *Requirements*, and lists those missing under
-*Still needed* on its Summary. There they are only looked up (on PATH, a wrapper committed, `JAVA_HOME`'s Java), never
-run, as nothing runs before its Save: a tool on PATH whose version command fails shows ✓ there and `doesn't run` here.
+*Still needed* on its Summary. There they are only located (on PATH, a wrapper committed, `JAVA_HOME`'s Java), never
+run: a tool on PATH whose version command fails shows ✓ there and `doesn't run` here.
 
 **Menu → Prompts** (`:prompts`) sets the prompt each copy as JSON carries for the AI assistant you paste it into:
 GitHub's *Copy run as JSON*, Jenkins' *Copy build as JSON*, Sonar's *Copy issues as JSON* and *Copy analysis as JSON*,
@@ -343,12 +368,15 @@ again.
 and **Tooltip delay** sets how long the mouse rests first: 250ms, 500ms (the default), 750ms or 1000ms, saved as
 `tooltipDelayMs`. Both apply at once.
 
-Text dragged over with the mouse is copied as the mouse is let go, wherever it shows: a commit's subject, the details,
-a provider's rows, a log. While dragged, the text keeps its colours on a background tinted toward the colour of
-`✓ copied`. Let go, the mark turns a little greyer and lighter for half a second (tinted toward the error
-colour when the clipboard couldn't be reached), then clears. A long text that scrolls (the selected row's) holds still while it is dragged over: what is
-copied is what was marked, the part on screen. A click on a row, a badge or the graph acts as the mouse is let go, so
-a drag that starts on a row (a build's step, a file) copies its text and opens nothing. A click or a double click copies nothing and leaves no highlight. The terminal's own selection still works with Shift held while dragging (Option in iTerm2).
+- Text dragged over with the mouse is copied as the mouse is let go, wherever it shows: a commit's subject, the
+  details, a provider's rows, a log. While dragged, the text keeps its colours on a background tinted toward the colour
+  of `✓ copied`. Let go, the mark turns a little greyer and lighter for half a second (tinted toward the error colour
+  when the clipboard couldn't be reached), then clears. A long text that scrolls (the selected row's) holds still while
+  it is dragged over: what is copied is what was marked, the part on screen.
+- A click on a row, a badge or the graph acts as the mouse is let go, so a drag that starts on a row (a build's step, a
+  file) copies its text and opens nothing; a click that slips one cell is still a click. A click or a double click
+  copies nothing and leaves no highlight.
+- The terminal's own selection still works with Shift held while dragging (Option in iTerm2).
 
 A copy (Enter on a copyable value, or a drag) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or
 `xclip` on Linux. Over SSH it goes through the terminal instead (OSC 52), so it lands in the clipboard of the machine

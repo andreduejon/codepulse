@@ -62,11 +62,15 @@ jobs:
         run: bun install --frozen-lockfile
 
       # A failing test doesn't stop the hunt: the report counts it. A run cut at its time limit keeps what it printed,
-      # and the report counts it as cut.
+      # and the report counts it as cut. Bun's exit status ends the output: a run that failed without naming a test
+      # (an error outside every test) fails the report too.
       - name: Run tests
         shell: bash
         timeout-minutes: 15
-        run: bun run test > "run-${{ matrix.run }}.txt" 2>&1 || true
+        run: |
+          status=0
+          bun run test > "run-${{ matrix.run }}.txt" 2>&1 || status=$?
+          echo "flake-hunt: bun exited with $status" >> "run-${{ matrix.run }}.txt"
 
       - name: Keep the output
         if: ${{ always() }}

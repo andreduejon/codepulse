@@ -3,6 +3,8 @@
  * output kept, then every test that failed at least once listed with how often. Before a release it lists none.
  *
  *   bun scripts/flake-hunt.ts <runner> <output>...    prints the report as Markdown; exits with 1 if a test failed
+ *
+ * Each output ends with the line `flake-hunt: bun exited with <status>`, which the workflow adds.
  */
 
 /** A file's header: `path.test.ts:`, inside `::group::` on GitHub Actions. */
@@ -13,8 +15,13 @@ const FAILED = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/;
 const BETWEEN_TESTS = /^# Unhandled error between tests/;
 const SUMMARY = /^Ran \d+ tests? across \d+ files?\./m;
 const CUT = "the run ended before Bun's summary (cut or crashed)";
+/** The workflow's last line for each run: Bun's exit status, which its output alone may not show. */
+const EXIT = /^flake-hunt: bun exited with (\d+)\r?$/m;
 
-/** The tests one run of `bun test` failed, each as `file > test`; an error between tests counts for its file. */
+/**
+ * The tests one run of `bun test` failed, each as `file > test`; an error between tests counts for its file. A run
+ * that exited nonzero, or whose exit status wasn't kept, fails even when no test is named.
+ */
 export function failuresOf(output: string): string[] {
   const failures: string[] = [];
   let file = "";
@@ -27,6 +34,14 @@ export function failuresOf(output: string): string[] {
     if (BETWEEN_TESTS.test(line)) failures.push(`${file} > an error between tests`);
   }
   if (!SUMMARY.test(output)) failures.push(CUT);
+  const status = EXIT.exec(output)?.[1];
+  if (failures.length === 0 && status !== "0") {
+    failures.push(
+      status === undefined
+        ? "the run's exit status was not kept"
+        : `Bun exited with ${status} though no test failed by name`,
+    );
+  }
   return failures;
 }
 

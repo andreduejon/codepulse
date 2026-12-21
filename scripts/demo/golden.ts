@@ -422,8 +422,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'click:Dashboard wait:"events" absent:"since you last looked" tab',
         // The world moves on while another view shows: the running work ends, a refresh reads it.
         'later:20m advance click:Dashboard r wait:"3 new, 1 failed"',
-        // A reload is no leaving: the line and the count stay.
-        "type::reload enter sleep:1000 shot:back",
+        // A reload is no leaving: the line and the count stay once its fetches are done.
+        "type::reload enter gone:fetching shot:back",
       ].join("\n"),
     ],
   },
@@ -511,8 +511,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "server-lists",
     covers:
-      "Menu → Providers: New job's list as it opens reads Jenkins' jobs, those last built from this repository first, " +
-      "then its group's, not the other team's, the one listed shown with ✓; New namespace's, the projects OpenShift lets the token see",
+      "Menu → Providers: New job's list as it opens reads Jenkins' jobs, those last built from this repository first and chosen, " +
+      "then its group's (shop-web's job under the group, not the name), the one listed shown with ✓; New namespace's, the projects OpenShift lets the token see",
     args: [
       "--size",
       "120x45",
@@ -527,7 +527,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     name: "guided-setup-server-list",
     covers:
       "the guided setup's New job on a repository without jobs: Jenkins' jobs from the server the other repositories " +
-      "use, this repository's first, the value chosen as it opened still chosen as they come, the help saying what it is",
+      "use, this repository's first, the first of them chosen as they come (not the other repositories' value chosen before), the help saying what it is",
     args: [
       "--setup",
       "--size",
@@ -548,6 +548,21 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "80x20",
       "--play",
       'wait:"New repository" shot:welcome tab tab wait:"Predefined" shot:themes',
+    ],
+  },
+  {
+    name: "drag-changes-nothing",
+    covers:
+      "a drag over a row copies its text and changes nothing: a Colour theme row stays unpicked (✓ on the theme " +
+      "before), the guided setup's Jenkins Enabled stays [on]",
+    args: [
+      "--size",
+      "100x30",
+      "--play",
+      [
+        'wait:"86 commits" type::theme enter drag:"Catppuccin Mocha" shot:theme esc',
+        'type::setup enter wait:"codepulse shows the builds" tab*5 wait:"Shows Jenkins" drag:Enabled shot:setup',
+      ].join("\n"),
     ],
   },
   {

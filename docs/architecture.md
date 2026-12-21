@@ -85,9 +85,10 @@ imports no other provider's, in core, adapters or the front end.
 
 ## Ports
 
-`AppPorts` (`core/app-ports.ts`) is every port the app runs on. `src/ports.ts` builds the terminal app's, `startupProps`
-hands them to the app and registers them (`tui/context/ports.ts`) for a component rendered without them, as in a
-test. A hook called while its component sets up takes a port as a parameter; a component below the root reads it from
+`AppPorts` (`core/app-ports.ts`) is every port the app runs on. `src/ports.ts` builds the terminal app's, and
+`startupProps` hands them to the app, which provides them; nothing is registered for the process. Only a test's
+preload and the bench's worker register defaults (`tui/context/ports.ts`), for a component rendered without them. A
+hook called while its component sets up takes a port as a parameter; a component below the root reads it from
 its context (see the Solid rules in AGENTS.md). The adapters' port objects call their modules' functions when they run,
 so a test's `spyOn` on such a function sees the app's calls.
 
@@ -97,7 +98,7 @@ so a test's `spyOn` on such a function sees the app's calls.
 | `SettingsPort` | `core/settings/port.ts` | `adapters/settings/settings-file.ts` | hook parameters, `useSettings()` |
 | `CacheStorePort` | `core/cache-store.ts` | `adapters/cache/cache-store.ts` | hook parameters, `useCacheStore()` |
 | `SystemPort` | `core/system.ts` | `adapters/system/system-port.ts` | hook parameters, `useSystem()` |
-| `DashboardReader` | `core/dashboard/load.ts` | `src/ports.ts` over `adapters/dashboard/load.ts`, and `adapters/dashboard/seen.ts` for when the Dashboard was last left (`readSeen`, `writeSeen`: `dashboard-seen.json` beside the cache folder) | the Dashboard controller |
+| `DashboardReader` | `core/dashboard/load.ts` | `src/ports.ts` over `adapters/dashboard/load.ts`, and `adapters/dashboard/seen.ts` for when the Dashboard was last left and the newest event it showed (`readSeen`, `writeSeen`: one file per repository in the cache folder's `dashboard-seen/`, named by a hash of its real path, replaced whole) | the Dashboard controller |
 | the providers: their definitions and adapters (`ProviderSet`) | `core/provider-set.ts` | `src/providers.ts` | `state.providers.set`, `useProviderSet()` |
 | a provider's adapters (API, cache, token) | `core/<provider>/service.ts` | `adapters/<provider>/adapters.ts` | the provider's module |
 | the app's state, for a provider | `core/provider-ports.ts` | `tui/providers/shared/app-port.ts` | the provider's hook |
@@ -172,8 +173,9 @@ while its view is open) and saving that, its settings read back through its own 
 The layers test checks imports. What the code reaches while it runs, without an import:
 
 - **Registered defaults.** A component without a context reads the ports and modules a test's preload registered
-  (`tests/isolate-home.ts`, through `tui/context/ports.ts` and `tui/context/provider-modules.ts`), for a component
-  rendered on its own. The app registers none: startupProps hands it its own, which it provides.
+  (`tests/isolate-home.ts`, through `tui/context/ports.ts` and `tui/context/provider-modules.ts`; the bench's worker
+  registers them too), for a component rendered on its own. The app registers none: startupProps hands it its own,
+  which it provides.
   `src/providers.test.tsx` checks an app never reads the registered ones while it goes through the views, the Menu,
   the cache screen and Debug, with a provider written in the test (the built-in ones are off there).
 - **Process-wide objects.** The debug log (below), the cache registry's default, and small caches (dates, colors).
@@ -228,7 +230,20 @@ that ports built on a registry of their own write, evict and read through it alo
 
 What the servers answered the lists (`ProviderSet.lookups`, a `LookupCache` from `core/settings/lookup.ts`) is the
 app's, not the process's: each provider set has its own, kept by each lookup's key until Reload clears it, a failure
-asked again.
+asked again. What several lookups rank each their own way (Jenkins' jobs, for each repository) is kept there too, by
+the server and the login (`LookupContext.keep`).
 
 The debug log (`debugLog`, `core/debug-events.ts`) is the process's: the adapters and services write to it directly,
 so two apps in one process share it.
+
+A few more are the process's, each kept small:
+
+- The token store (`terminalTokens`, `adapters/system/token.ts`): a token command (a password manager that asks) runs
+  once for every provider and repository that names it; Reload and Retry run it again. One answer per command the
+  settings name.
+- The relative dates (`dateFormatCache`, `tui/utils/date.ts`): a date reads the same in any app; at most 1,000, the
+  oldest half dropped when full.
+- OpenShift's namespaces read by label (`labelledBuildNamespaces`, `adapters/openshift/api.ts`): only those read in
+  the last 10 minutes, after which each is read in full again anyway.
+- The pull requests whose commits were fetched (`fetchedPulls`, `tui/providers/github-actions/detail-entry.tsx`):
+  the newest 500; an older one is only fetched once more.

@@ -65,7 +65,7 @@ codepulse [path]
 If no path is given, the current directory is used.
 
 Navigate commits with `↑`/`↓` or `j`/`k`, inspect details with `→` (or `enter`
-in narrow terminals, where details open as a dialog), and press `?` for help. Use `codepulse --help` for CLI help or `--version` for the version.
+in narrow terminals, where details open as a dialog), and press `?` for help. Drag over any text to copy it. Use `codepulse --help` for CLI help or `--version` for the version.
 
 A repository Codepulse doesn't know yet opens in a guided setup, a step at a
 time, with a Summary before anything is saved. Settings are saved per
@@ -124,12 +124,20 @@ bun run test
 The [demo guide](docs/demo.md) covers its options and the headless mode for checking UI changes.
 `bun run bench` measures speed and memory on large generated repositories ([bench guide](docs/bench.md)).
 
+## Contributing
+
+Read [AGENTS.md](AGENTS.md) first: its rules (SolidJS, keys, tests that wait) apply to every change. The layers and
+what each may import are in [docs/architecture.md](docs/architecture.md). Check a UI change in the demo
+([docs/demo.md](docs/demo.md)), and one to loading, rendering or caches with `bun run bench --compare`
+([docs/bench.md](docs/bench.md)). Before a pull request, run `bun run test`, `bun run check`, `bun run check:types`
+and `bun run demo:golden`.
+
 ## Roadmap
 
 Codepulse is working toward `1.0.0` by stabilizing provider behavior,
 configuration, cache semantics, and cross-platform distribution. The
-[roadmap](ROADMAP.md) has the next releases, the [changelog](CHANGELOG.md) the
-completed ones.
+[roadmap](ROADMAP.md) has what comes next, the [changelog](CHANGELOG.md) what
+each release brought.
 
 ## License
 
