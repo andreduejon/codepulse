@@ -680,7 +680,7 @@ export async function scanSnykCommit(
   const result = await scanCommitFiles(options, sha, dependencies);
   const existing = await cache.read(options.repoPath, sha);
   throwIfAborted(options.signal);
-  if (!shouldReplaceSnykResult(existing ?? undefined, result, options.force)) {
+  if (!shouldReplaceSnykResult(existing ?? undefined, result, options.replace)) {
     throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
   }
   await cache.write(options.repoPath, result);

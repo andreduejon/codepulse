@@ -141,8 +141,10 @@ when codepulse opens, and when it reloads (`:reload`, Menu → Reload, `r` on th
 Dashboard). Each stale scan is asked for once, so a reload while the new scan is
 fresh, or after a rescan that failed, costs nothing. With `main` and `dev`
 configured that is at most two Snyk tests a week. Auto refresh never rescans,
-and older commits and other branches only show as stale. The old scan shows
-until the new one is in.
+not even when a branch moves to a commit with a stale scan: that waits for the
+next reload. Older commits and other branches only show as stale. The old scan
+shows until the new one is in, and a complete one stays when the new one comes
+back partial.
 
 On the Dashboard, a stale scan of a branch's tip stays however far back its
 window reaches: what that branch has may not be safe today. A stale scan of

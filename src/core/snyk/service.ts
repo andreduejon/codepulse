@@ -120,6 +120,8 @@ export interface SnykServicePorts {
 interface ScanQueueEntry {
   sha: string;
   force: boolean;
+  /** A rescan the user started: a partial result replaces a complete one. A stale rescan is forced, not this. */
+  replace: boolean;
   epoch: number;
   repoPath: string;
   promise: Promise<SnykScanResult | null>;
@@ -148,6 +150,8 @@ export function createSnykService(ports: SnykServicePorts) {
   const readingSHAs = new Set<string>();
   const scanningSHAs = new Set<string>();
   const autoScanAttempted = new Set<string>();
+  /** The branches were read: tips seen from then on are a branch that moved, not codepulse opening. */
+  let branchesRead = false;
   /**
    * The stale scans a rescan was asked for (`sha scannedAt`): each once, so a rescan that failed waits for the next
    * open, and the scan it brings is asked again only once it is stale in its turn.
@@ -217,14 +221,14 @@ export function createSnykService(ports: SnykServicePorts) {
   }
 
   /** The scans a suspension stopped, asked again when it ends (`resumeWork`). */
-  let interrupted: { sha: string; force: boolean; repoPath: string }[] = [];
+  let interrupted: { sha: string; force: boolean; replace: boolean; repoPath: string }[] = [];
 
   /** Suspension: the running scan stops, the queue empties; results stay. What was asked for runs once it ends. */
   function cancelWork(): void {
     const stopped = [...(activeEntry?.epoch === epoch ? [activeEntry] : []), ...queue.filter(e => e.epoch === epoch)];
     interrupted = [
       ...interrupted,
-      ...stopped.map(entry => ({ sha: entry.sha, force: entry.force, repoPath: entry.repoPath })),
+      ...stopped.map(({ sha, force, replace, repoPath }) => ({ sha, force, replace, repoPath })),
     ];
     // Nothing scans now: the footer's spinner stops.
     if (app.status().kind === "loading") app.setStatus(settledStatus());
@@ -245,7 +249,8 @@ export function createSnykService(ports: SnykServicePorts) {
     if (disposed || app.suspended()) return;
     const again = interrupted;
     interrupted = [];
-    for (const { sha, force, repoPath } of again) if (repoPath === app.repoPath()) void enqueueScan(sha, force);
+    for (const { sha, force, replace, repoPath } of again)
+      if (repoPath === app.repoPath()) void enqueueScan(sha, force, replace);
   }
 
   /** Another repository, provider switch or token: everything starts over. */
@@ -253,6 +258,7 @@ export function createSnykService(ports: SnykServicePorts) {
     cancelWork();
     interrupted = [];
     autoScanAttempted.clear();
+    branchesRead = false;
     staleRescansAsked.clear();
     clearBackgroundError();
     failedInSight = null;
@@ -267,12 +273,12 @@ export function createSnykService(ports: SnykServicePorts) {
     ports.onWorkChange();
   }
 
-  function createQueueEntry(sha: string, force: boolean): ScanQueueEntry {
+  function createQueueEntry(sha: string, force: boolean, replace: boolean): ScanQueueEntry {
     let resolve!: (result: SnykScanResult | null) => void;
     const promise = new Promise<SnykScanResult | null>(settle => {
       resolve = settle;
     });
-    return { sha, force, epoch, repoPath: app.repoPath(), promise, resolve };
+    return { sha, force, replace, epoch, repoPath: app.repoPath(), promise, resolve };
   }
 
   async function drainQueue(): Promise<void> {
@@ -315,6 +321,7 @@ export function createSnykService(ports: SnykServicePorts) {
           withheld: ports.withheld?.(),
           signal: controller.signal,
           force: entry.force,
+          replace: entry.replace,
           maxCachedScans: settings.maxCachedScans,
         });
       }
@@ -328,7 +335,7 @@ export function createSnykService(ports: SnykServicePorts) {
       ) {
         // Only a scan Snyk ran says the tool is there: a cached one (this window's or another's) says nothing of it.
         // The working tree's scan replaces the last whatever it found: it is of other files.
-        mergeResult(scanResult, entry.epoch, entry.force || ofWorkingTree);
+        mergeResult(scanResult, entry.epoch, entry.replace || ofWorkingTree);
         if (ofWorkingTree) workingTreeBasis = basis;
         if (failedOutOfSight?.sha === entry.sha) clearBackgroundError();
         if (failedInSight?.sha === entry.sha) failedInSight = null;
@@ -373,7 +380,7 @@ export function createSnykService(ports: SnykServicePorts) {
     }
   }
 
-  function enqueueScan(sha: string, force: boolean): Promise<SnykScanResult | null> {
+  function enqueueScan(sha: string, force: boolean, replace = force): Promise<SnykScanResult | null> {
     if (disposed || app.suspended()) return Promise.resolve(null);
     const normalizedSHA = sha.trim().toLowerCase();
     if (!EXACT_SHA.test(normalizedSHA)) {
@@ -386,14 +393,15 @@ export function createSnykService(ports: SnykServicePorts) {
       return Promise.resolve(null);
     }
     if (activeEntry?.epoch === epoch && activeEntry.sha === normalizedSHA) {
-      if (!force || activeEntry.force) return activeEntry.promise;
+      if ((!force || activeEntry.force) && (!replace || activeEntry.replace)) return activeEntry.promise;
     }
     const queued = queuedBySHA.get(normalizedSHA);
     if (queued) {
       if (force) queued.force = true;
+      if (replace) queued.replace = true;
       return queued.promise;
     }
-    const entry = createQueueEntry(normalizedSHA, force);
+    const entry = createQueueEntry(normalizedSHA, force, replace);
     queue.push(entry);
     queuedBySHA.set(normalizedSHA, entry);
     if (!scanningSHAs.has(normalizedSHA)) {
@@ -445,6 +453,9 @@ export function createSnykService(ports: SnykServicePorts) {
     branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
   ): void {
     const settings = ports.config();
+    // Only the tips codepulse opens on have a stale scan scanned again: a branch that moves to one waits for a reload.
+    const opening = !branchesRead;
+    if (repoPath && branches.length > 0) branchesRead = true;
     if (!repoPath || !isAvailable() || settings.autoScanBranches.length === 0) return;
     const expectedEpoch = epoch;
     for (const sha of collectSnykAutoScanTips(branches, settings.autoScanBranches)) {
@@ -454,7 +465,7 @@ export function createSnykService(ports: SnykServicePorts) {
         if (!current(expectedEpoch, repoPath)) return;
         if (cached) {
           mergeResult(cached, expectedEpoch);
-          rescanIfStale(sha, cached);
+          if (opening) rescanIfStale(sha, cached);
           return;
         }
         // A scan that failed isn't asked again on the next branch change: each would cost a test of the quota, and
@@ -466,7 +477,8 @@ export function createSnykService(ports: SnykServicePorts) {
 
   /**
    * A configured tip's scan past Stale after is scanned again, with Rescan stale on: Snyk publishes new
-   * vulnerabilities every day. Once per stale scan, and the old one shows until the new one is in.
+   * vulnerabilities every day. Once per stale scan, and the old one shows until the new one is in. A partial result
+   * doesn't replace a complete one: only a rescan the user started does.
    */
   function rescanIfStale(sha: string, scan: Pick<SnykScanResult, "scannedAt">): void {
     const settings = ports.config();
@@ -475,7 +487,7 @@ export function createSnykService(ports: SnykServicePorts) {
     const asked = `${sha} ${scan.scannedAt}`;
     if (staleRescansAsked.has(asked)) return;
     staleRescansAsked.add(asked);
-    void enqueueScan(sha, true);
+    void enqueueScan(sha, true, false);
   }
 
   /** Reload: the configured tips whose scan went stale since codepulse opened are scanned again. */

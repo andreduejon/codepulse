@@ -491,4 +491,53 @@ describe("Rescan stale", () => {
     await settleSoon();
     expect(other.scan).not.toHaveBeenCalled();
   });
+
+  test("a stale rescan that comes back partial keeps the complete scan; Rescan commit replaces it", async () => {
+    const clock = { now: scannedAt + 8 * DAY };
+    const h = opened(clock);
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => [call.force, call.replace])).toEqual([[true, false]]);
+    const partial = { ...result(), scannedAt: new Date(clock.now).toISOString(), partial: true, failedProjects: 1 };
+    h.finish(partial);
+    await settleSoon();
+    expect(h.service.getCommitData(SHA)?.scannedAt).toBe(result().scannedAt);
+    const manual = h.service.scanCommit(SHA, true);
+    await settleSoon();
+    expect((h.scan.mock.calls[1] as unknown[])[0]).toMatchObject({ force: true, replace: true });
+    h.finish(partial);
+    await manual;
+    expect(h.service.getCommitData(SHA)?.partial).toBe(true);
+  });
+
+  test("a branch that moves to a commit with a stale scan waits for a reload; one without a scan scans", async () => {
+    const clock = { now: scannedAt + 8 * DAY };
+    const h = opened(clock);
+    const moved = "d".repeat(40);
+    const uncached = "e".repeat(40);
+    const fresh = { ...result(), scannedAt: new Date(clock.now).toISOString() };
+    h.readCache.mockImplementation((async (_repo: string, sha: string) =>
+      sha === SHA ? fresh : sha === moved ? { ...result(), sha: moved } : null) as never);
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan).not.toHaveBeenCalled();
+    // A refresh reads `main` at a commit whose cached scan is stale: no test of the quota.
+    const movedTo = [{ name: "main", isRemote: false, lastCommitHash: moved }];
+    h.service.autoScanTips("/repo", movedTo);
+    await settleSoon();
+    expect(h.scan).not.toHaveBeenCalled();
+    expect(h.service.getCommitData(moved)?.scannedAt).toBe(result().scannedAt);
+    // A commit the cache doesn't know is scanned as before.
+    h.service.autoScanTips("/repo", [{ name: "main", isRemote: false, lastCommitHash: uncached }]);
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[uncached, false]]);
+    h.finish({ ...result(), sha: uncached });
+    await settleSoon();
+    h.service.rescanStaleTips("/repo", movedTo);
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([
+      [uncached, false],
+      [moved, true],
+    ]);
+  });
 });
