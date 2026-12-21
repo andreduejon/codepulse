@@ -24,10 +24,10 @@
                    │     Token variable                       JENKINS_TOKEN ✓
                    │     New job           Enter job address…            ▴
                    │     Cache count      ┌─────────────────────────────────┐
-                   │     Fetch size       │ Builds this repository          │
+                   │     Fetch size       │ Built from shop                 │
                    │     Auto refresh     │ demo/shop-nightly               │
                    │                      │ shop                            │
-                   │                      │ For shop                        │
+                   │                      │ Named after shop                │
                    │                      │ demo/shop-web                   │
                    │                      │ Other repositories              │
                    │                      │ shop-web                        │

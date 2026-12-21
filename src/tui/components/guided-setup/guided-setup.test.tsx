@@ -1392,8 +1392,8 @@ test("New job's list says it loads from Jenkins, then has the server's jobs firs
     });
     answer({
       suggestions: [
-        { value: listed, group: "Builds this repository" },
-        { value: "https://ci.example.com/job/shop-nightly", group: "Builds this repository" },
+        { value: listed, group: "Built from shop" },
+        { value: "https://ci.example.com/job/shop-nightly", group: "Built from shop" },
       ],
     });
     const frame = await d.wait("job/shop-nightly");
@@ -1402,7 +1402,7 @@ test("New job's list says it loads from Jenkins, then has the server's jobs firs
     expect(frame).not.toContain("Loading from");
     // The one listed already shows, with ✓.
     expect(lines.find(line => /│ \S*job\/shop /.test(line))).toMatch(/job\/shop\s+✓ │/);
-    expect(at("│ Builds this repository")).toBeLessThan(at("job/shop-nightly"));
+    expect(at("│ Built from shop")).toBeLessThan(at("job/shop-nightly"));
     expect(at("job/shop-nightly")).toBeLessThan(at("│ Other repositories"));
     expect(at("│ Other repositories")).toBeLessThan(at("job/billing"));
     d.esc();
@@ -1478,7 +1478,7 @@ test("↑ back to the first job that can be chosen brings back the list's top: i
       providers: [
         jenkins(
           { enabled: true, jobs: [{ url: url("added-a") }, { url: url("added-b") }] },
-          { suggestions: { "New job": names.map(name => ({ value: url(name), group: "Builds this repository" })) } },
+          { suggestions: { "New job": names.map(name => ({ value: url(name), group: "Built from shop" })) } },
         ),
       ],
     }),
@@ -1489,11 +1489,11 @@ test("↑ back to the first job that can be chosen brings back the list's top: i
       d.enter();
       await d.wait("↓ open list");
       await d.arrow("down");
-      expect(await d.wait("job/free-0")).toContain("│ Builds this repository");
+      expect(await d.wait("job/free-0")).toContain("│ Built from shop");
       await d.arrow("down", 8);
-      expect(await d.wait("job/free-8")).not.toContain("│ Builds this repository");
+      expect(await d.wait("job/free-8")).not.toContain("│ Built from shop");
       await d.arrow("up", 8);
-      const frame = await d.wait("│ Builds this repository");
+      const frame = await d.wait("│ Built from shop");
       expect(frame).toContain("job/added-a");
       expect(frame).toContain("job/free-0");
     },

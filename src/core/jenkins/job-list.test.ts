@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { TokenPort } from "../token";
 import type { JenkinsSettings } from "./definition";
 import {
-  BUILDS_THIS_REPOSITORY,
   jenkinsJobLookup,
   jenkinsJobPath,
   jenkinsJobSuggestions,
@@ -67,14 +66,22 @@ describe("jenkinsJobSuggestions", () => {
       repo,
     );
     expect(listed.map(s => [s.group, s.value.replace("https://ci.example.com/", "")])).toEqual([
-      [BUILDS_THIS_REPOSITORY, "job/e-ant/job/backend-nightly"],
-      ["For e-ant", "job/e-ant/job/e-ant-backend-release"],
-      ["For e-ant", "job/e-ant/job/frontend"],
+      ["Built from e-ant-backend", "job/e-ant/job/backend-nightly"],
+      ["Named after e-ant", "job/e-ant/job/e-ant-backend-release"],
+      ["Named after e-ant", "job/e-ant/job/frontend"],
     ]);
     expect(listed[0]).toMatchObject({
       label: "e-ant/backend-nightly",
       about: "Last built from https://github.com/lht/e-ant-backend.",
     });
+  });
+  test("a group or name matches a path however its words are joined: e/ant is e-ant, e ant and e_ant", () => {
+    const jobs = [job("e-ant/jobs/prepare-release"), job("E_ANT_tools"), job("e ant/docs"), job("eant/other")];
+    expect(jenkinsJobSuggestions(jobs, { ...repo, remoteUrl: "", group: "e/ant" }).map(s => s.label)).toEqual([
+      "e ant/docs",
+      "E_ANT_tools",
+      "e-ant/jobs/prepare-release",
+    ]);
   });
   test("none matching: every job, under Other jobs", () => {
     expect(jenkinsJobSuggestions([job("platform/gateway"), job("arcos/backend")], repo).map(s => s.group)).toEqual([
@@ -84,7 +91,7 @@ describe("jenkinsJobSuggestions", () => {
   });
   test("without a group, the name's jobs are under the name", () => {
     const [first] = jenkinsJobSuggestions([job("e-ant/e-ant-backend")], { ...repo, group: "", remoteUrl: "" });
-    expect(first?.group).toBe("For e-ant-backend");
+    expect(first?.group).toBe("Named after e-ant-backend");
   });
 });
 

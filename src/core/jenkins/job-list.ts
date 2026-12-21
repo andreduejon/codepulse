@@ -11,7 +11,10 @@ export interface ListedJenkinsJob {
   remotes: readonly string[];
 }
 
-export const BUILDS_THIS_REPOSITORY = "Builds this repository";
+/** The header of the jobs whose last build checked out this repository: `Built from e-ant-backend`. */
+export const builtFromHeader = (name: string) => `Built from ${name}`;
+/** The header of the jobs whose path holds the repository's group or name: `Named after e-ant`. */
+export const namedAfterHeader = (name: string) => `Named after ${name}`;
 export const OTHER_JOBS = "Other jobs";
 
 /** Jenkins' address in a job's (`https://ci.example.com/jenkins/job/a/job/b`): what comes before its first `/job/`. */
@@ -54,26 +57,34 @@ export function remoteKey(url: string): string {
     .replace(/\.git$/, "");
 }
 
+/** A name as a job's path is compared with it: lower case, `/`, `-`, `_` and spaces alike (`e/ant` is `e-ant`). */
+const comparable = (text: string) =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[\s/_-]+/g, "-");
+
 /**
- * The jobs as a field's list offers them: those whose last build read this repository's remote under `Builds this
- * repository`, then those whose path has the repository's group or name in it under `For <group>` (the name's first).
- * The rest only when none of them matches: a server's hundreds of other jobs would bury them. Each group by path.
+ * The jobs as a field's list offers them: those whose last build checked out this repository's remote under `Built
+ * from <name>`, then those whose path has the repository's group or name in it under `Named after <group>` (the name's
+ * first). The rest only when none of them matches: a server's hundreds of other jobs would bury them. Each group by
+ * path.
  */
 export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: LookupRepo): Suggestion[] {
   const own = repo.remoteUrl.trim() ? remoteKey(repo.remoteUrl) : null;
-  const name = repo.name.trim().toLowerCase();
-  const group = repo.group.trim().toLowerCase();
-  const holds = (job: ListedJenkinsJob, word: string) => !!word && job.path.toLowerCase().includes(word);
+  const name = comparable(repo.name);
+  const group = comparable(repo.group);
+  const holds = (job: ListedJenkinsJob, word: string) => !!word && comparable(job.path).includes(word);
   const builds = (job: ListedJenkinsJob) => !!own && job.remotes.some(remote => remoteKey(remote) === own);
   const rank = (job: ListedJenkinsJob) => (builds(job) ? 0 : holds(job, name) ? 1 : holds(job, group) ? 2 : 3);
-  const named = `For ${repo.group.trim() || repo.name.trim()}`;
+  const named = namedAfterHeader(repo.group.trim() || repo.name.trim());
   const matching = jobs.filter(job => rank(job) < 3);
   return [...(matching.length > 0 ? matching : jobs)]
     .sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
     .map(job => ({
       value: job.url,
       label: job.path,
-      group: rank(job) === 0 ? BUILDS_THIS_REPOSITORY : rank(job) === 3 ? OTHER_JOBS : named,
+      group: rank(job) === 0 ? builtFromHeader(repo.name.trim()) : rank(job) === 3 ? OTHER_JOBS : named,
       // The setup's help shows its address above this.
       ...(job.remotes[0] ? { about: `Last built from ${job.remotes[0]}.` } : {}),
     }));

@@ -19,8 +19,11 @@ Configure the provider per repository from `:providers`:
   **New job**'s list reads every job from Jenkins in one request (folders
   three deep), on the server of this repository's jobs or, without one yet, of
   the other repositories': first those whose last build read this repository's
-  remote (`Builds this repository`, however the address is written), then those
-  whose path holds the repository's group or name (`For e-ant`). The other jobs
+  remote (`Built from e-ant-backend`, however the address is written), then
+  those whose path holds the repository's group or name (`Named after e-ant`;
+  `/`, `-`, `_` and spaces alike, so a group `e/ant` matches `e-ant`). A job
+  that clones the repository in a shell step (`sh "git clone …"`) records no
+  remote, so only its name can match it. The other jobs
   are listed only when none matches (`Other jobs`). The list shows each job by
   its path (`e-ant/backend`), and a pick puts its address in the field. Typing
   narrows by either. Any address can be typed.

@@ -8,18 +8,18 @@ All notable changes to this project will be documented in this file.
 
 - Jenkins' New job, Sonar's New project and OpenShift's New namespace list what
   the server has, in the guided setup and the Menu, so a value is picked
-  instead of copied. Jenkins' jobs that last built this repository come first,
-  then those named after its group or name, and the server's other jobs only
-  when none matches; Sonar's keys written in the
-  repository's files come before the server's projects. The list reads the
-  server once a session, says while it loads, and why when it can't. The
-  Menu's provider fields also offer what the other repositories use, as the
-  guided setup's do. New namespace offers only the namespaces the token can
-  see, no longer the other repositories'. A value already added shows in the
-  list with ✓ instead of missing from it, a list shows 7 values besides its
-  headers (bold, in the accent), and it holds at most 100 of what matches
-  (typing narrows them all). Jenkins' jobs show by their path (`e-ant/backend`),
-  not their whole address.
+  instead of copied. Jenkins' jobs show by their path (`e-ant/backend`): first
+  those whose last build checked out this repository (`Built from
+  e-ant-backend`), then those named after its group or name (`Named after
+  e-ant`, a group `e/ant` matching `e-ant` too), and the server's other jobs
+  only when none matches. Sonar's keys written in the repository's files come
+  before the server's projects. New namespace offers only the namespaces the
+  token can see. The list reads the server once a session, says while it
+  loads, and why when it can't.
+- A text field's list shows a value already added with ✓ instead of leaving
+  it out, 7 values besides its headers (bold, in the accent), and at most 100
+  of what matches (typing narrows them all). The Menu's provider fields offer
+  what the other repositories use, as the guided setup's do.
 - The Dashboard draws a line under what came in since you last left it
   (another view, another app, or quitting while it showed):
   `── since you last looked · 08:35 ──`. The count says how many and how many

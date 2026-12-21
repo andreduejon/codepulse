@@ -514,7 +514,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "120x45",
       "--play",
       [
-        'type::providers enter down*22 wait:"New job" click:"New job" down wait:"Builds this repository" shot:jobs',
+        'type::providers enter down*22 wait:"New job" click:"New job" down wait:"Built from shop" shot:jobs',
         'esc esc down*13 wait:"New namespace" click:"New namespace" down wait:"platform-monitoring" shot:namespaces',
       ].join("\n"),
     ],
@@ -531,7 +531,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       [
         'wait:"codepulse shows the builds" tab tab tab tab tab wait:"Shows Jenkins" enter wait:"Username"',
-        'down enter type:demo enter down down down enter down wait:"Builds this repository" shot:jobs',
+        'down enter type:demo enter down down down enter down wait:"Built from shop" shot:jobs',
       ].join("\n"),
     ],
   },
