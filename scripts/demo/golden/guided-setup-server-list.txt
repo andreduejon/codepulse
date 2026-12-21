@@ -29,8 +29,8 @@
                    │     │ https://jenkins.demo.invalid/job/shop            │
                    │     │ For shop                                         │
                    │     │ jenkins.demo.invalid/job/demo/job/shop-web       │
-                   │     │                                                  │
-                   │     │ ↓  more                                          │
+                   │     │ Other repositories                               │
+                   │     │ https://jenkins.demo.invalid/job/shop-web        │
                    │     └──────────────────────────────────────────────────┘
                    │
                    │                                                  v0.26.2

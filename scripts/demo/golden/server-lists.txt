@@ -23,15 +23,15 @@
     │ █ │           4848     Fetch size                                       [20]              ien    3d ago
     │ │ │                    Auto refresh                                     [2m]
     │ █ │           3ad1     New job             Enter job address…                      ▴      ien    3d ago
-    │ │ │                    ·┌───────────────────────────────────────────────────────────┐
-    █─┼─┼─╮         fe7d      │ Builds this repository                                    │            2d ago
-    │ │ │ │                  O│ https://jenkins.demo.invalid/job/demo/job/shop-nightly    │
-    │ │ │ █         9d1b     E│ For demo                                                  │            2d ago
-    │ │ │ │                  L│ https://jenkins.demo.invalid/job/demo/job/shop-web        │
-    │ │ │ █         cce9     S│                                                           │            4d ago
-    │ │ │ │                  C│                                                           │
-    │ │ │ █─╮       ae57     T│ ↓  more                                                   │            6d ago
-    │ │ │ │ │                T└───────────────────────────────────────────────────────────┘
+    │ │ │                    · ht┌────────────────────────────────────────────────────────┐
+    █─┼─┼─╮         fe7d         │ Builds this repository                                 │            2d ago
+    │ │ │ │                  Open│ https://jenkins.demo.invalid/job/demo/job/shop-nightly │
+    │ │ │ █         9d1b     Enab│ For demo                                               │            2d ago
+    │ │ │ │                  Last│ https://jenkins.demo.invalid/job/demo/job/shop-web     │
+    │ │ │ █         cce9     Serv│ Other repositories                                     │            4d ago
+    │ │ │ │                  Cons│ https://jenkins.demo.invalid/job/shop-web              │
+    │ │ │ █─╮       ae57     Toke└────────────────────────────────────────────────────────┘            6d ago
+    │ │ │ │ │                Token variable                        OPENSHIFT_TOKEN        ✓
     │ │ │ █ │       a89a     Cache count                                     [200]                     6d ago
                              Fetch size                                       [20]
   │

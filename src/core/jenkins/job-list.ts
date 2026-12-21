@@ -39,8 +39,8 @@ export function remoteKey(url: string): string {
 
 /**
  * The jobs as a field's list offers them: those whose last build read this repository's remote under `Builds this
- * repository`, then those whose path has the repository's group or name in it under `For <group>` (the name's first),
- * then the rest. Each group by path.
+ * repository`, then those whose path has the repository's group or name in it under `For <group>` (the name's first).
+ * The rest only when none of them matches: a server's hundreds of other jobs would bury them. Each group by path.
  */
 export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: LookupRepo): Suggestion[] {
   const own = repo.remoteUrl.trim() ? remoteKey(repo.remoteUrl) : null;
@@ -50,7 +50,8 @@ export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: L
   const builds = (job: ListedJenkinsJob) => !!own && job.remotes.some(remote => remoteKey(remote) === own);
   const rank = (job: ListedJenkinsJob) => (builds(job) ? 0 : holds(job, name) ? 1 : holds(job, group) ? 2 : 3);
   const named = `For ${repo.group.trim() || repo.name.trim()}`;
-  return [...jobs]
+  const matching = jobs.filter(job => rank(job) < 3);
+  return [...(matching.length > 0 ? matching : jobs)]
     .sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
     .map(job => ({
       value: job.url,

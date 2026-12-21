@@ -48,7 +48,7 @@ test("Jenkins' address is what comes before a job's first /job/, its context pat
 });
 
 describe("jenkinsJobSuggestions", () => {
-  test("those building this repository first, then the group's (the name's first), then the rest, each by path", () => {
+  test("those building this repository first, then the group's (the name's first), each by path, not the rest", () => {
     const listed = jenkinsJobSuggestions(
       [
         job("platform/gateway", ["https://github.com/lht/gateway.git"]),
@@ -63,10 +63,14 @@ describe("jenkinsJobSuggestions", () => {
       [BUILDS_THIS_REPOSITORY, "job/e-ant/job/backend-nightly"],
       ["For e-ant", "job/e-ant/job/e-ant-backend-release"],
       ["For e-ant", "job/e-ant/job/frontend"],
-      [OTHER_JOBS, "job/arcos/job/backend"],
-      [OTHER_JOBS, "job/platform/job/gateway"],
     ]);
     expect(listed[0]?.about).toBe("e-ant/backend-nightly, last built from https://github.com/lht/e-ant-backend.");
+  });
+  test("none matching: every job, under Other jobs", () => {
+    expect(jenkinsJobSuggestions([job("platform/gateway"), job("arcos/backend")], repo).map(s => s.group)).toEqual([
+      OTHER_JOBS,
+      OTHER_JOBS,
+    ]);
   });
   test("without a group, the name's jobs are under the name", () => {
     const [first] = jenkinsJobSuggestions([job("e-ant/e-ant-backend")], { ...repo, group: "", remoteUrl: "" });

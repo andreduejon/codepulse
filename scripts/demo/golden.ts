@@ -508,7 +508,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     name: "server-lists",
     covers:
       "Menu → Providers: New job's list as it opens reads Jenkins' jobs, those last built from this repository first, " +
-      "then its group's, then the rest, the one listed left out; New namespace's, the projects OpenShift lets the token see",
+      "then its group's, not the other team's, the one listed left out; New namespace's, the projects OpenShift lets the token see",
     args: [
       "--size",
       "120x45",
