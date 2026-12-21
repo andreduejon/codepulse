@@ -9,13 +9,13 @@ describe("dropdownList", () => {
   test("each group's header before its first value, how many more after them", () => {
     const all = [
       { value: "a", group: "Built from shop" },
-      { value: "b", group: "Other repositories" },
-      ...Array.from({ length: LIST_LIMIT }, (_, at) => ({ value: `x${at}`, group: "Other repositories" })),
+      { value: "b", group: "Used by other repositories" },
+      ...Array.from({ length: LIST_LIMIT }, (_, at) => ({ value: `x${at}`, group: "Used by other repositories" })),
       { value: "hidden", typedOnly: true },
     ];
     const { items, lines } = dropdownList(all, "");
     expect(items).toHaveLength(LIST_LIMIT);
-    expect(shown(lines).slice(0, 3)).toEqual(["# Built from shop", "a", "# Other repositories"]);
+    expect(shown(lines).slice(0, 3)).toEqual(["# Built from shop", "a", "# Used by other repositories"]);
     expect(shown(lines).slice(-2)).toEqual(["# 100 of 102 · type to narrow", "# 1 more · type to find one"]);
     // Typing finds what was shown only to typing, and nothing is hidden then.
     expect(shown(dropdownList(all, "hid").lines)).toEqual(["hidden"]);
@@ -37,6 +37,18 @@ describe("chosenIndex", () => {
   ] as const)("%s", (_, items, chosen, at) => {
     expect(chosenIndex(items, chosen)).toBe(at);
   });
+  test("typed whole, the one it is, not the first holding it; one added already, none", () => {
+    const jobs = [
+      { value: "https://ci/job/shop-web", label: "shop-web" },
+      { value: "https://ci/job/shop", label: "shop" },
+      { value: "https://ci/job/shop-api", label: "shop-api", added: true },
+    ];
+    expect(chosenIndex(jobs, null, "https://ci/job/shop")).toBe(1);
+    expect(chosenIndex(jobs, null, "shop ")).toBe(1);
+    expect(chosenIndex(jobs, null, "https://ci/job/shop-api")).toBe(-1);
+    expect(chosenIndex(jobs, null, "shop-api")).toBe(0);
+    expect(chosenIndex(jobs, null, "sho")).toBe(0);
+  });
 });
 
 describe("stepFrom", () => {
@@ -55,6 +67,7 @@ describe("listRows", () => {
     ["short: all of it", 4, 3, 20, { rows: 4, gap: 0, scrolls: false }],
     ["long: seven values and their headers, an empty line and ↓ more", 30, 25, 20, { rows: 12, gap: 1, scrolls: true }],
     ["little room: what fits, an empty line and ↓ more", 30, 25, 6, { rows: 4, gap: 1, scrolls: true }],
+    ["four lines: a header, two values and ↓ more, no empty line", 30, 25, 4, { rows: 3, gap: 0, scrolls: true }],
     ["no room: three lines at least, ↓ more without its empty line", 30, 25, 1, { rows: 2, gap: 0, scrolls: true }],
   ] as const)("%s", (_, lines, items, room, layout) => {
     expect(listRows(lines, items, room)).toEqual(layout);
@@ -73,8 +86,8 @@ describe("followTop", () => {
   const { lines } = dropdownList(
     [
       { value: "listed", group: "Built from shop", added: true },
-      ...Array.from({ length: 8 }, (_, at) => ({ value: `v${at}`, group: "Other repositories" })),
-      ...Array.from({ length: LIST_LIMIT }, (_, at) => ({ value: `w${at}`, group: "Other repositories" })),
+      ...Array.from({ length: 8 }, (_, at) => ({ value: `v${at}`, group: "Used by other repositories" })),
+      ...Array.from({ length: LIST_LIMIT }, (_, at) => ({ value: `w${at}`, group: "Used by other repositories" })),
     ],
     "",
   );

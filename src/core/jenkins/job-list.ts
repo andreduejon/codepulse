@@ -97,7 +97,8 @@ export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: L
     const path = `-${comparable(job.path)}-`;
     const holds = (word: string) => !!word && path.includes(`-${word}-`);
     const elsewhere = !!own && keys.length > 0 && at < 0;
-    const rank = at >= 0 ? 0 : !elsewhere && holds(name) ? 1 : holds(group) ? 2 : 3;
+    // A group named as the repository reads as its name: one built elsewhere isn't named after it either.
+    const rank = at >= 0 ? 0 : !elsewhere && holds(name) ? 1 : holds(group) && !(elsewhere && group === name) ? 2 : 3;
     /** The remote it was built from: this repository's, when one of its last build's is. */
     return { job, rank, builtFrom: job.remotes[Math.max(0, at)] };
   });

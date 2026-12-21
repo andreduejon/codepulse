@@ -321,6 +321,8 @@ test("a drag over a switch flips nothing; a click still does", async () => {
     await d.setup.mockMouse.drag(x, y, x + "Show all branches".length - 1, y);
     await settle(d.setup);
     expect(lineOf(d.frame(), "Show all branches")).toContain("[on]");
+    // What the app copies as the mouse is let go: the row's text, dragged over.
+    expect(d.setup.renderer.getSelection()?.getSelectedText()).toBe("Show all branches");
     await d.clickText("Show all branches", true);
     await eventually(() => expect(lineOf(d.frame(), "Show all branches")).toContain("[off]"));
   });
@@ -1282,7 +1284,8 @@ test("a long list never ends on a header without its values, and its last line s
       expect(frame).toContain("job/ledger");
       for (let i = 0; i < 6; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "up");
       expect(await d.wait("│ ↓  more")).toContain("job/web");
-      await d.arrow("down", 7);
+      // The wheel down chose the first value it showed, cart at last, kept as it came back: three down is billing.
+      await d.arrow("down", 3);
       frame = await d.wait("│ ↑↓ more");
       const lines = frame.split("\n");
       expect(lines.findIndex(line => line.includes("│ Others"))).toBe(
@@ -1427,8 +1430,8 @@ test("New job's list says it loads from Jenkins, then has the server's jobs firs
     // The one listed already shows, with ✓.
     expect(lines.find(line => /│ \S*job\/shop /.test(line))).toMatch(/job\/shop\s+✓ │/);
     expect(at("│ Built from shop")).toBeLessThan(at("job/shop-nightly"));
-    expect(at("job/shop-nightly")).toBeLessThan(at("│ Other repositories"));
-    expect(at("│ Other repositories")).toBeLessThan(at("job/billing"));
+    expect(at("job/shop-nightly")).toBeLessThan(at("│ Used by other repositories"));
+    expect(at("│ Used by other repositories")).toBeLessThan(at("job/billing"));
     d.esc();
     await d.wait("esc cancel");
     d.esc();

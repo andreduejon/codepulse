@@ -58,11 +58,12 @@ type TextRow = Extract<SelectableRow, { kind: "text" }>;
 /**
  * A guided setup of the repository, a step at a time as the Menu's tabs: Repository (its remote and folder, and its
  * labels), Theme, Providers (which are on), a step for each provider on (signing in, its server, its lists),
- * Preferences, then Save, which lists what it writes. Nothing is written, run or fetched before Save, and Esc goes back
- * to the app without writing anything. It opens by itself on a repository codepulse has no settings for, and again from
- * Menu → Repository → Guided setup or `:setup`. Drawn as the project list and the cache screen are, its rows as the
- * Menu's: Enter edits a value (with a ▾ list of what other repositories use), picks a theme, cycles a value or flips a
- * switch. The banner above the card explains the row with the keyboard.
+ * Preferences, then Save, which lists what it writes. Nothing is written before Save, and nothing is fetched or run
+ * but a list read from a server as it opens (its token command too). Esc goes back to the app without writing anything.
+ * It opens by itself on a repository codepulse has no settings for, and again from Menu → Repository → Guided setup or
+ * `:setup`. Drawn as the project list and the cache screen are, its rows as the Menu's: Enter edits a value (with a ▾
+ * list of what other repositories use), picks a theme, cycles a value or flips a switch. The banner above the card
+ * explains the row with the keyboard.
  */
 export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const t = useT();

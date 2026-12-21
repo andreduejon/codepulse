@@ -88,7 +88,7 @@ export function SetupRowView(
   /** A row's columns as the Menu draws them: the label, then the value right-aligned, then its mark on a provider's. */
   const columns = (label: string, labelColor: () => string, value: JSX.Element, mark?: () => boolean | null) => (
     <>
-      <ScrollingLabel selectable={false} text={label} active={false} fg={labelColor()} />
+      <ScrollingLabel text={label} active={false} fg={labelColor()} />
       <box width={valueRoom()} flexShrink={0} flexDirection="row" justifyContent="flex-end">
         {value}
       </box>
@@ -98,7 +98,7 @@ export function SetupRowView(
 
   /** A value, read as it changes: Enter cycles it in place. */
   const valueText = (text: () => string, color: () => string = () => t().foreground, keepStart = false) => (
-    <text selectable={false} wrapMode="none" fg={color()}>
+    <text wrapMode="none" fg={color()}>
       {(keepStart ? clipRight : clipLeft)(text(), valueRoom())}
     </text>
   );
@@ -178,12 +178,7 @@ export function SetupRowView(
       <Switch>
         <Match when={row.kind === "info" && !row.labelled && row}>
           {info => (
-            <text
-              selectable={false}
-              flexGrow={1}
-              wrapMode="none"
-              fg={isSelected() ? t().foreground : t().foregroundMuted}
-            >
+            <text flexGrow={1} wrapMode="none" fg={isSelected() ? t().foreground : t().foregroundMuted}>
               {clipLeft(info().value(), ROW_WIDTH)}
             </text>
           )}
@@ -212,7 +207,7 @@ export function SetupRowView(
             const isCopied = () => ctx.copiedLabel() === entry().label;
             return (
               <>
-                <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" fg={labelColor()}>
+                <text flexGrow={1} flexShrink={1} wrapMode="none" fg={labelColor()}>
                   {`· ${clipLeft(entry().value(), ROW_WIDTH - 2 - (isCopied() ? COPIED.length : 0))}`}
                 </text>
                 <Show when={isCopied()}>
@@ -227,7 +222,7 @@ export function SetupRowView(
         <Match when={edited() && row.kind === "text" && row}>
           {field => (
             <>
-              <ScrollingLabel selectable={false} text={field().label} active={false} fg={t().accent} />
+              <ScrollingLabel text={field().label} active={false} fg={t().accent} />
               <DropdownField
                 initial={field().value()}
                 placeholder={field().placeholder}
@@ -270,7 +265,7 @@ export function SetupRowView(
         <Match when={row.kind === "theme" && row}>
           {theme => (
             <>
-              <ScrollingLabel selectable={false} text={theme().label} active={false} fg={labelColor()} />
+              <ScrollingLabel text={theme().label} active={false} fg={labelColor()} />
               <ThemeSwatch
                 selectable={false}
                 picked={ctx.theme() === theme().id}

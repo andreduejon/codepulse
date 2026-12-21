@@ -48,7 +48,8 @@ export function tokenLookup(options: {
 
 /**
  * What a server answered, kept by `key` until Reload: what several lookups rank each their own way (Jenkins' jobs, for
- * each repository) is asked once. One that fails, or whose field was left (`signal`) before it came, is asked again.
+ * each repository) is asked once. One that fails, or whose field was left (`signal`) before it came, is asked again;
+ * leaving the field after it came keeps it.
  */
 export type KeepAnswer = <T>(key: string, ask: () => Promise<T>, signal?: AbortSignal) => Promise<T>;
 
@@ -71,10 +72,13 @@ export function createLookupCache(): LookupCache {
     };
     const answer = ask().then(
       result => {
+        // It came: leaving the field now keeps it.
+        signal?.removeEventListener("abort", forget);
         if (failed(result)) forget();
         return result;
       },
       (error: unknown) => {
+        signal?.removeEventListener("abort", forget);
         forget();
         throw error;
       },

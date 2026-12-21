@@ -133,6 +133,18 @@ describe("jenkinsJobSuggestions", () => {
       ["demo/shop-web", "Named after demo"],
     ]);
   });
+  test("a group named as the repository doesn't name a job built from another one after it either", () => {
+    const shop = { path: "/code/shop", remoteUrl: "git@github.com:shop/shop.git", group: "shop", name: "shop" };
+    const listed = jenkinsJobSuggestions(
+      [job("shop-web", ["https://github.com/shop/shop-web.git"]), job("shop-deploy"), job("billing")],
+      shop,
+    );
+    expect(listed.map(s => [s.label, s.group])).toEqual([
+      ["shop-deploy", "Named after shop"],
+      ["billing", OTHER_JOBS],
+      ["shop-web", OTHER_JOBS],
+    ]);
+  });
 });
 
 describe("jenkinsJobLookup", () => {

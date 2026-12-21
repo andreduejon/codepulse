@@ -120,7 +120,7 @@ async function openNewJob(height: number) {
       .lines.findIndex(line =>
         line.spans.some(span => span.text.includes(label) && span.bg.equals(rgba(theme.backgroundElement))),
       );
-  return { setup, screen, jenkins, answer: (jobs: ListedJenkinsJob[]) => answer(jobs), chosenRow };
+  return { setup, screen, jenkins, answer: (jobs: ListedJenkinsJob[]) => answer(jobs), chosenRow, listed };
 }
 
 for (const height of [24, 20])
@@ -179,6 +179,59 @@ test("after a resize, the list opened again hangs from where the field is now, n
     expect(field).toContain("night");
     expect(field).not.toContain("│");
     expect(chosenRow("demo/shop-nightly")).not.toBe(screen.lineIndex("New job"));
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Jenkins' jobs are asked once: the field left and opened again lists what it answered", async () => {
+  const { setup, screen, answer, listed } = await openNewJob(24);
+  try {
+    await screen.key("ARROW_DOWN");
+    answer(JOBS);
+    await waitForFrame(setup, "Built from shop");
+    await screen.keys("ESCAPE", "ESCAPE");
+    await waitForFrame(setup, frame => !frame.includes("↓ open list"));
+    await screen.click("New job", MouseButtons.LEFT);
+    await screen.key("ARROW_DOWN");
+    await waitForFrame(setup, "Built from shop");
+    expect(listed).toHaveBeenCalledTimes(1);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the wheel scrolling the chosen job out of the list chooses one it shows: Tab never saves one unseen", async () => {
+  const { setup, screen, jenkins, answer, chosenRow } = await openNewJob(20);
+  try {
+    await screen.key("ARROW_DOWN");
+    answer(JOBS);
+    await waitForFrame(setup, "Built from shop");
+    const { x, y } = screen.point("demo/shop-nightly");
+    for (let wheel = 0; wheel < 3; wheel++) await setup.mockMouse.scroll(x, y, "down");
+    await screen.flush();
+    expect(chosenRow("demo/shop-nightly")).toBe(-1);
+    const seen = ["team/shop-deploy", "demo/shop-web"].find(path => chosenRow(path) >= 0);
+    expect(seen).toBeDefined();
+    await screen.key("TAB");
+    await waitFor(() => jenkins().jobs.length === 2);
+    expect(jenkins().jobs[1]).toEqual({ url: job(seen ?? "") });
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the wheel over the Menu's other rows closes the list: it never stays behind, over them", async () => {
+  const { setup, screen, answer } = await openNewJob(24);
+  try {
+    await screen.key("ARROW_DOWN");
+    answer(JOBS);
+    await waitForFrame(setup, "Built from shop");
+    const { x } = screen.point("New job");
+    const y = screen.lineIndex("New job") - 1;
+    for (let wheel = 0; wheel < 7; wheel++) await setup.mockMouse.scroll(x, y, "down");
+    await waitForFrame(setup, frame => !frame.includes("Built from shop"));
+    expect(screen.frame()).not.toContain("┌");
   } finally {
     await setup.dispose();
   }

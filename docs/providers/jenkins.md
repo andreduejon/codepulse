@@ -26,16 +26,18 @@ Configure the provider per repository from `:providers`:
   e-ant`; `/`, `-`, `_` and spaces alike, so a group `e/ant` matches `e-ant`,
   but `api` doesn't match `rapid`). A job last built from another repository
   is never named after this one's name (`demo/shop-web` isn't `shop`'s), only
-  its group. A job that clones the repository in a shell
+  its group, and not after a group named as the repository either. A job that clones the repository in a shell
   step (`sh "git clone …"`) records no remote, so only its name can match it.
   The other jobs show under `Other jobs` once something is typed, or at once
   when none matches. The list shows each job by
   its path (`e-ant/backend`), and a pick puts its address in the field. Typing
-  narrows by either. Any address can be typed. Reading every job's last build
+  narrows by either, and a whole address or path typed chooses that job, not
+  the first one holding it. Any address can be typed. Reading every job's last build
   is the request's cost: on a server too large to answer within 20 seconds, the
   list asks again for the jobs' names alone, and ranks them by name and group
   only. The answer is kept until Reload, for every repository signing in alike,
-  and leaving the field stops a request still running.
+  the field left and opened again too; leaving the field stops a request still
+  running, and that one is asked again.
 - Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried, and how
   many recent builds to inspect per job.

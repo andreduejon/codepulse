@@ -49,12 +49,19 @@ const choosable = (item: Suggestion | undefined) => !!item && !item.added;
 /**
  * The chosen value's place in the list. `chosen` is held by its value, wherever the list has it now (a server's answer
  * arriving above it moves its line, not the choice): what ↑/↓ or a click chose, or what the field held as the list
- * opened. None held (just typed), or not in the list: the first that can be chosen as the list is now, so a server's
- * values arriving above it are chosen instead. -1: none can be.
+ * opened. None held (just typed), or not in the list: the one whose value or label is what was typed (`typed`), else the
+ * first that can be chosen as the list is now, so a server's values arriving above it are chosen instead. -1: none can
+ * be, or the address typed is one added already: Enter and Tab take what was typed.
  */
-export function chosenIndex(items: readonly Suggestion[], chosen: string | null): number {
+export function chosenIndex(items: readonly Suggestion[], chosen: string | null, typed = ""): number {
   const at = chosen === null ? -1 : items.findIndex(item => item.value === chosen && choosable(item));
-  return at >= 0 ? at : items.findIndex(choosable);
+  if (at >= 0) return at;
+  const text = typed.trim();
+  // A whole address typed is that one, not the first holding it (`…/job/shop`, not `…/job/shop-web`); one added
+  // already, none. A label typed whole may be a start of others' too: only one that can be chosen is.
+  const exact = text ? items.findIndex(item => item.value === text || (choosable(item) && item.label === text)) : -1;
+  if (exact >= 0) return choosable(items[exact]) ? exact : -1;
+  return items.findIndex(choosable);
 }
 
 /** The next value that can be chosen from `at`, a step at a time, round: -1 when every one is added already. */
@@ -76,14 +83,15 @@ const LIST_ROWS = 7;
 /**
  * How many of the list's `lines` (`values` of them values) show in `room` screen lines: at most `LIST_ROWS` values,
  * their headers and muted lines besides, at least three lines (a value, and its header or another, and `↓ more`).
- * Longer than that, its last line says which way there is more, an empty line (`gap`) before it where there is room.
+ * Longer than that, its last line says which way there is more, an empty line (`gap`) before it where more than four
+ * lines show: in four, a header and two values come first.
  */
 export function listRows(lines: number, values: number, room: number) {
   const wanted = LIST_ROWS + lines - values;
   const most = lines > wanted ? wanted + 2 : wanted;
   const shown = Math.min(lines, Math.max(3, Math.min(most, room)));
   const scrolls = lines > shown;
-  const gap = scrolls && shown > 3 ? 1 : 0;
+  const gap = scrolls && shown > 4 ? 1 : 0;
   return { rows: shown - (scrolls ? 1 + gap : 0), gap, scrolls };
 }
 

@@ -1,4 +1,4 @@
-import type { BoxRenderable, MouseEvent } from "@opentui/core";
+import { type BoxRenderable, type MouseEvent, ScrollBoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import type { Suggestion } from "../../core/settings/suggestions";
 import { MORE_WIDTH, moreLabel } from "../hooks/use-scroll-more";
@@ -88,8 +88,9 @@ export interface DropdownFieldProps {
  * the field to be edited (a field taking only what its list has takes it at once), Enter on a closed list (or one with
  * nothing to choose) takes what the field holds, Tab takes the chosen one or what was typed, and Esc closes the list,
  * then leaves the field as it was. Which value is chosen is `chosenIndex`'s: the field's value as it opened, else the
- * first, following what its server sends until ↑/↓ or typing; the chosen line always shows. It has the keys while it
- * is open: what isn't its own (a letter) reaches the input.
+ * one typed whole, else the first, following what its server sends until ↑/↓ or typing; the chosen line always shows,
+ * the wheel choosing one shown as it scrolls it away. It has the keys while it is open: what isn't its own (a letter)
+ * reaches the input.
  */
 export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const t = useT();
@@ -101,8 +102,10 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [value, setValue] = createSignal(initial);
   /** Values to pick from at all: the ▾'s room is kept for them, so typing never moves the field. */
   const hasList = () => (props.suggestions.length > 0 || !!props.status) && !props.readOnly;
+  /** What was typed: nothing while the field holds what it opened with. */
+  const typed = () => (value() === initial ? "" : value());
   /** What the field held: all of it. Typed since: what holds it. */
-  const list = createMemo(() => dropdownList(props.suggestions, value() === initial ? "" : value()));
+  const list = createMemo(() => dropdownList(props.suggestions, typed()));
   const items = () => list().items;
   const lines = () => list().lines;
   /** Something to pick now: the ▾ shows, as the footer's `↓ open list` does, only then. */
@@ -116,7 +119,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [hovered, setHovered] = createSignal<number | null>(null);
 
   /** The chosen one's place in the list. -1: none, and Enter takes what the field holds. */
-  const index = createMemo(() => chosenIndex(items(), chosen()));
+  const index = createMemo(() => chosenIndex(items(), chosen(), typed()));
   /** Chooses the value at `at` in the list. */
   const chooseAt = (at: number) => setChosen(items()[at]?.value ?? null);
   /** The chosen one's line: none chosen, the first. */
@@ -183,6 +186,21 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     setOpen(opening);
     setChosen(opening ? value() : null);
   };
+  // The rows around it scrolled (the wheel over the Menu): the field moved from under the list, which closes, as on a
+  // resize.
+  createEffect(() => {
+    if (!shown() || !field) return;
+    let around = field.parent;
+    while (around && !(around instanceof ScrollBoxRenderable)) around = around.parent;
+    const bar = around?.verticalScrollBar;
+    if (!bar) return;
+    const moved = () => {
+      const at = anchor();
+      if (field && at && field.screenY !== at.y) setOpenList(false);
+    };
+    bar.on("change", moved);
+    onCleanup(() => bar.off("change", moved));
+  });
   const pick = (picked: string) => {
     setValue(picked);
     props.onInput?.(picked);
@@ -324,7 +342,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             // The screen resized: the field moved, and the list closes.
             onResize={() => setOpenList(false)}
           >
-            {/* The wheel scrolls it, a line at a time, what is chosen staying chosen. */}
+            {/* The wheel scrolls it, a line at a time: what is chosen stays chosen while it shows. */}
             <box
               flexDirection="column"
               onMouseScroll={(event: MouseEvent) => {
@@ -332,7 +350,19 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                 if (direction !== "up" && direction !== "down") return;
                 event.preventDefault();
                 event.stopPropagation();
-                setView(within(lines().length, rows(), top() + (direction === "down" ? 1 : -1)));
+                const down = direction === "down";
+                const next = within(lines().length, rows(), top() + (down ? 1 : -1));
+                const at = chosenLine();
+                // Scrolled out of sight, the nearest value shown is chosen: Tab never takes one unseen.
+                if (index() >= 0 && (at < next || at >= next + rows())) {
+                  const inView = lines()
+                    .slice(next, next + rows())
+                    .flatMap(line => ("item" in line && !line.item.added ? [line.item] : []));
+                  const nearest = down ? inView[0] : inView.at(-1);
+                  if (nearest) setChosen(nearest.value);
+                }
+                // After the choice: keeping it in view would move the list back to its header.
+                setView(next);
               }}
             >
               <Show when={props.status}>

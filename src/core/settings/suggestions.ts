@@ -6,7 +6,7 @@ export interface Suggestion {
   /** What the list shows for it, when shorter than the value: a job's path (`e-ant/backend`) for its address. */
   label?: string;
   /**
-   * The list's muted header it is under, saying what it groups: `In your group demo`, `Other repositories`. None: the
+   * The list's muted header it is under, saying what it groups: `In your group demo`, `Used by other repositories`. None: the
    * list has no headers.
    */
   group?: string;
@@ -23,7 +23,7 @@ export interface Suggestion {
 /** The header of what this repository's group uses. */
 export const ownGroupHeader = (group: string) => `In your group ${group}`;
 /** The header of what repositories outside this one's group use. */
-export const OTHERS_GROUP = "Other repositories";
+export const OTHERS_GROUP = "Used by other repositories";
 
 /** The header of a server's values in a field's list (Sonar's projects, OpenShift's namespaces). */
 export const ON_THE_SERVER = "On the server";
@@ -59,7 +59,7 @@ export interface SuggestionLookup {
 
 /**
  * A server's values first, each under its header, then what other repositories use that the server didn't name, those
- * without a header under `Other repositories` so they don't read as the server's.
+ * without a header under `Used by other repositories` so they don't read as the server's.
  */
 export function withLooked(looked: readonly Suggestion[], shared: readonly Suggestion[]): Suggestion[] {
   if (looked.length === 0) return [...shared];
@@ -102,7 +102,7 @@ function usedBy(repos: readonly KnownRepoInfo[]): string {
  * The values the other repositories have for a setting (one each, or a list's entries), the most used first (then by
  * value), each saying the repositories using it. This one's own isn't counted: its value shows in the field.
  * `group`, this repository's: what its group's repositories use comes first under `In your group …`, the rest under
- * `Other repositories`.
+ * `Used by other repositories`.
  * All of them in it, none, or no group: no headers, as there is nothing to tell apart.
  */
 export function sharedValueSuggestions(
