@@ -145,7 +145,11 @@ export function AppContent(props: Readonly<AppContentProps>) {
     themeState,
     repoPath: activeRepoPath,
     closeDialog: () => dialogs.setDialog(null),
-    reloadAll: () => void handleReloadAll(),
+    // Its Save wrote the settings: they are read again, and the graph for Page size or Show all branches.
+    reloadAll: () => {
+      settings.reload();
+      void reloadGraph();
+    },
   });
 
   const { setAnchor, clearAnchor, reanchorIfOutsideChain } = useAncestry(state, actions);
@@ -240,10 +244,22 @@ export function AppContent(props: Readonly<AppContentProps>) {
     closeSearch: commandBar.closeSearch,
   });
 
-  const handleReloadAll = async () => {
-    settings.reload();
+  /** The graph read again, and the open view's provider: what a changed Page size or Show all branches needs. */
+  const reloadGraph = async () => {
     await graph.loadData(undefined, undefined, false, true);
-    providers.reloaded();
+    await providers.refreshActive();
+  };
+  /**
+   * `:reload`: the settings and the graph read again, and each provider does what it does on a reload (Snyk rescans
+   * stale tips, which spends its quota), also when the graph couldn't be read.
+   */
+  const handleReloadAll = async () => {
+    try {
+      settings.reload();
+      await graph.loadData(undefined, undefined, false, true);
+    } finally {
+      providers.reloaded();
+    }
     await providers.refreshActive();
   };
   const fetchAndRefresh = async (mode?: "pull") => {
@@ -397,7 +413,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
                       graph={graph}
                       dashboard={dashboardController}
                       keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
-                      run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
+                      run={{ reloadGraph, fetchAll: handleFetchAll, pullAll: handlePullAll }}
                       detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
                     />
                     <SelectionCopy />

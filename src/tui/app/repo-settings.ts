@@ -11,7 +11,6 @@ import type { ProviderView } from "../../core/provider-model";
 import type { ProviderSet } from "../../core/provider-set";
 import {
   type CodepulseConfig,
-  DEFAULT_TOOLTIP_DELAY_MS,
   defaultConfig,
   providerSettings,
   reportConfigWarnings,
@@ -21,6 +20,7 @@ import type { SettingsPort } from "../../core/settings/port";
 import type { SettingsOwner, SettingsSection } from "../../core/settings/provider-section";
 import type { AppActions, AppState } from "../context/state";
 import type { createThemeState } from "../context/theme";
+import { applyPreferences, livePreferenceStore, preferencesIn } from "../settings/repository-preferences";
 import type { RepoSettings } from "../types/repo-settings";
 
 type ThemeState = ReturnType<typeof createThemeState>;
@@ -71,11 +71,40 @@ export function useRepoSettings(opts: {
     return found;
   };
   const [dashboard, setDashboard] = createSignal(dashboardSettings(startConfig.dashboard));
-  const [startView, setStartView] = createSignal<ProviderView>(startConfig.startView ?? "git");
-  const [autoFastForward, setAutoFastForward] = createSignal(startConfig.autoFastForward ?? false);
-  const [tallCommitBlocks, setTallCommitBlocks] = createSignal(startConfig.tallCommitBlocks ?? false);
-  const [tooltips, setTooltips] = createSignal(startConfig.tooltips ?? true);
-  const [tooltipDelay, setTooltipDelay] = createSignal(startConfig.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
+  // The graph's preferences (page size, all branches, the intervals) came with the app's state, from the same config.
+  const start = preferencesIn(startConfig);
+  const [startView, setStartView] = createSignal(start.startView as ProviderView);
+  const [autoFastForward, setAutoFastForward] = createSignal(start.autoFastForward);
+  const [tallCommitBlocks, setTallCommitBlocks] = createSignal(start.tallCommitBlocks);
+  const [tooltips, setTooltips] = createSignal(start.tooltips);
+  const [tooltipDelay, setTooltipDelay] = createSignal(start.tooltipDelayMs);
+  /** Every preference where the app holds it: the graph's in its state, the rest here. */
+  const preferences = livePreferenceStore({
+    themeName: themeState.themeName,
+    // The theme is per repository; without this a switch keeps the previous repo's theme, and the next settings
+    // change saves it into this one. An unknown theme falls back to the default, as at startup.
+    setTheme: theme => themeState.setTheme(Object.hasOwn(themeState.themes, theme) ? theme : defaultConfig().theme),
+    startView,
+    setStartView: view => setStartView(view as ProviderView),
+    maxCount: state.maxCount,
+    setMaxCount: actions.setMaxCount,
+    showAllBranches: state.showAllBranches,
+    setShowAllBranches: actions.setShowAllBranches,
+    tallCommitBlocks,
+    setTallCommitBlocks,
+    autoRefreshInterval: state.autoRefreshInterval,
+    setAutoRefreshInterval: actions.setAutoRefreshInterval,
+    autoFetchInterval: state.autoFetchInterval,
+    setAutoFetchInterval: actions.setAutoFetchInterval,
+    autoFastForward,
+    setAutoFastForward,
+    tooltips,
+    setTooltips,
+    tooltipDelay,
+    setTooltipDelay,
+  });
+  /** A repository's preferences, every one: as another repository opens and on a reload. */
+  const applyRepoPreferences = (config: CodepulseConfig) => applyPreferences(preferences, preferencesIn(config));
   const [display, setDisplay] = createSignal(opts.port.display(initialPath));
   actions.setCopyPrompts(opts.port.copyPrompts(initialPath));
   actions.setActiveProviderView(startViewFor(startConfig, providers.definitions));
@@ -93,17 +122,9 @@ export function useRepoSettings(opts: {
     const config = read(path);
     for (const definition of providers.definitions) section(definition)[1](resolvedSettings(definition, config));
     setDashboard(dashboardSettings(config.dashboard));
-    setStartView(config.startView ?? "git");
-    setAutoFastForward(config.autoFastForward ?? false);
-    setTallCommitBlocks(config.tallCommitBlocks ?? false);
-    setTooltips(config.tooltips ?? true);
-    setTooltipDelay(config.tooltipDelayMs ?? DEFAULT_TOOLTIP_DELAY_MS);
+    applyRepoPreferences(config);
     setDisplay(opts.port.display(path));
     actions.setCopyPrompts(opts.port.copyPrompts(path));
-    // The theme is per repository; without this a switch keeps the previous repo's theme, and the next settings
-    // change saves it into this one. An unknown theme falls back to the default, as at startup.
-    const theme = config.theme ?? defaultConfig().theme;
-    themeState.setTheme(Object.hasOwn(themeState.themes, theme) ? theme : defaultConfig().theme);
   };
   // First mount already read startConfig above; only backfill missing keys unless switching repositories.
   let initialized = false;
@@ -148,6 +169,7 @@ export function useRepoSettings(opts: {
       return opts.port.writeCopyPrompts(untrack(opts.repoPath), change);
     },
     read,
+    applyPreferences: applyRepoPreferences,
     reload,
     port: opts.port,
   };

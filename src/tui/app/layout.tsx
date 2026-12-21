@@ -82,8 +82,8 @@ export interface AppLayoutProps {
   dashboard: ReturnType<typeof useDashboardController>;
   /** The footer's Enter and Esc: the same as the keys. */
   keys: { onEnter: () => void; onEscape: () => void };
-  /** Reload, fetch and pull for the Menu. */
-  run: { reloadAll: () => Promise<void>; fetchAll: () => Promise<void>; pullAll: () => Promise<void> };
+  /** For the Menu: the graph read again (a changed Page size or Show all branches), fetch and pull. */
+  run: { reloadGraph: () => Promise<void>; fetchAll: () => Promise<void>; pullAll: () => Promise<void> };
   detail: {
     navRef: DetailNavRef;
     /** Provider data and dialogs for the detail panel and the compact detail dialog. */
@@ -348,7 +348,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
               repoPath={props.repoPath}
               configInfo={props.configInfo}
               menu={{
-                onReload: () => void props.run.reloadAll(),
+                onReload: () => void props.run.reloadGraph(),
                 onFetch: () => void props.run.fetchAll(),
                 onPull: () => void props.run.pullAll(),
                 onOpenCache: props.session.openCacheScreen,

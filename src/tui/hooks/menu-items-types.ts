@@ -119,3 +119,31 @@ export const isSelectable = (item: SettingItem): boolean =>
   item.kind === "editable" ||
   item.kind === "requirement" ||
   (item.kind === "action" && !item.disabled?.());
+
+/** The footer's verb for the row the cursor is on, by its kind. */
+export const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
+  copyable: "copy",
+  toggle: "toggle",
+  cycle: "cycle",
+  select: "choose",
+  dialog: "open",
+  action: "confirm",
+  branch: "view",
+  editable: "edit",
+  requirement: "check again",
+};
+
+/** A row's value as the Menu shows it beside its label; none for a header, a branch, a section, a badge or a tool. */
+export const valueDisplay = (item: SettingItem): string => {
+  if (
+    item.kind === "header" ||
+    item.kind === "branch" ||
+    item.kind === "section" ||
+    item.kind === "badge" ||
+    item.kind === "requirement"
+  )
+    return "";
+  if (item.kind === "action") return item.get?.() ?? "";
+  if (item.kind === "toggle") return item.get() ? "on" : "off";
+  return item.get();
+};

@@ -184,31 +184,22 @@ export function setCycled(
   (store[definition.key].set as (value: unknown) => void)(definition.parse(label, choices));
 }
 
-/** Every preference's value now. */
 /** A repository's preferences as its settings have them, a default where it has none. */
 export function preferencesIn(config: CodepulseConfig): RepositoryPreferences {
-  const all = { ...defaultConfig(), ...config };
-  return {
-    theme: all.theme,
-    startView: all.startView,
-    pageSize: all.pageSize,
-    showAllBranches: all.showAllBranches,
-    tallCommitBlocks: all.tallCommitBlocks,
-    autoRefreshSeconds: all.autoRefreshSeconds,
-    autoFetchSeconds: all.autoFetchSeconds,
-    autoFastForward: all.autoFastForward,
-    tooltips: all.tooltips,
-    tooltipDelayMs: all.tooltipDelayMs,
-  };
+  const defaults = defaultConfig();
+  return Object.fromEntries(
+    REPOSITORY_PREFERENCES.map(({ key }) => [key, config[key] ?? defaults[key]]),
+  ) as unknown as RepositoryPreferences;
 }
 
+/** Every preference's value now. */
 export function readPreferences(store: PreferenceStore): RepositoryPreferences {
   return Object.fromEntries(
     REPOSITORY_PREFERENCES.map(definition => [definition.key, store[definition.key].get()]),
   ) as unknown as RepositoryPreferences;
 }
 
-/** Sets each of these: what a Save changed. */
+/** Sets each of these: what a Save changed, or every one as a repository opens or reloads. */
 export function applyPreferences(store: PreferenceStore, changed: Partial<RepositoryPreferences>): void {
   for (const definition of REPOSITORY_PREFERENCES) {
     if (!Object.hasOwn(changed, definition.key)) continue;

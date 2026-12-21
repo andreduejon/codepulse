@@ -41,7 +41,9 @@ export interface RepoSettings {
   saveCopyPrompts: (change: CopyPromptChange) => boolean;
   /** A repository's config; what it ignores goes to Debug. */
   read: (path: string) => CodepulseConfig;
-  /** Reads the open repository's settings again (`:reload` and Menu → Reload). */
+  /** Sets every preference from a repository's config, the graph's included (page size, all branches, intervals). */
+  applyPreferences: (config: CodepulseConfig) => void;
+  /** Reads the open repository's settings again, every one: `:reload`, the guided setup's Save, another repository. */
   reload: () => void;
   /** Where the settings are kept. */
   port: SettingsPort;
