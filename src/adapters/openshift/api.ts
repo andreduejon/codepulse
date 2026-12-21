@@ -36,7 +36,7 @@ import { isValidOpenShiftNamespace } from "../../core/openshift/validation";
 import type { OpenShiftWarning, OpenShiftWarningList } from "../../core/openshift/warnings";
 import { isOpenShiftWatchGone, type OpenShiftWatchEvent, parseOpenShiftWatchBuffer } from "../../core/openshift/watch";
 import { failureOf, ProviderAuthError, type ProviderFailure } from "../../core/provider-failure";
-import { fetchWithRetry } from "../http";
+import { fetchWithRetry, fetchWithTimeout } from "../http";
 
 const FETCH_OPTS = { timeoutMs: 15000, attempts: 2, retryDelayMs: 500, timeoutMessage: OPENSHIFT_BANNER.timeout };
 export const MAX_LIST_PAGES = 100;
@@ -177,7 +177,8 @@ export const fetchOpenShiftPodLog = (
 const WATCH_TIMEOUT_SECONDS = 300;
 /**
  * A watch with no event or bookmark for this long is taken as a connection lost without a word (a VPN that dropped, a
- * laptop that slept): ended, so it starts again from a fresh list instead of showing what it last heard as live.
+ * laptop that slept): ended as `quiet`, so it starts again from the last version it heard. A request whose answer
+ * doesn't start within it fails.
  */
 const WATCH_SILENCE_MS = 150_000;
 
@@ -196,31 +197,31 @@ export async function watchOpenShiftStream(
   );
   let res: Response;
   try {
-    res = await fetch(url, { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+    // Its timeout covers the wait for the answer to start, then each silence of its body.
+    res = await fetchWithTimeout(
+      url,
+      { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+      { timeoutMs: silenceMs, attempts: 1, retryDelayMs: 0, timeoutMessage: OPENSHIFT_BANNER.timeout },
+    );
   } catch (err) {
     if (isAbortError(err, signal)) return "end";
     throw err;
   }
-  if (res.status === 410) return "gone";
-  if (isOpenShiftAuthStatus(res.status)) return "auth";
-  if (res.status === 403) return "forbidden";
-  if (!res.ok) throw new Error(`OpenShift ${path} watch failed: ${res.status}`);
+  if (!res.ok) {
+    // Unread, it would keep its connection open.
+    await res.body?.cancel().catch(() => {});
+    if (res.status === 410) return "gone";
+    if (isOpenShiftAuthStatus(res.status)) return "auth";
+    if (res.status === 403) return "forbidden";
+    throw new Error(`OpenShift ${path} watch failed: ${res.status}`);
+  }
   const reader = res.body?.getReader();
   if (!reader) return "end";
   const decoder = new TextDecoder();
   let buffer = "";
-  let silent: ReturnType<typeof setTimeout> | undefined;
   try {
     while (!signal.aborted) {
-      const next = await Promise.race([
-        reader.read(),
-        new Promise<null>(resolve => {
-          silent = setTimeout(() => resolve(null), silenceMs);
-        }),
-      ]);
-      clearTimeout(silent);
-      if (next === null) break;
-      const { done, value } = next;
+      const { done, value } = await reader.read();
       if (done) break;
       const parsed = parseOpenShiftWatchBuffer(buffer + decoder.decode(value, { stream: true }));
       buffer = parsed.rest;
@@ -231,9 +232,9 @@ export async function watchOpenShiftStream(
     }
   } catch (err) {
     if (isAbortError(err, signal)) return "end";
+    if (err instanceof Error && err.message === OPENSHIFT_BANNER.timeout) return "quiet";
     throw err;
   } finally {
-    clearTimeout(silent);
     // A watch that ends before its body does (gone, quiet) closes its connection now, not when the caller aborts.
     await reader.cancel().catch(() => {});
     reader.releaseLock();
@@ -248,6 +249,7 @@ export async function followOpenShiftLog(
   onChunk: (text: string) => void,
 ): Promise<void> {
   const res = await fetch(url, { signal, headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" } });
+  if (!res.ok) await res.body?.cancel().catch(() => {});
   if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
   if (!res.ok) throw new Error(`OpenShift log follow failed: ${res.status}`);
   onChunk("");

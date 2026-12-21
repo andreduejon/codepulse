@@ -1622,27 +1622,38 @@ describe("listOpenShiftProjects", () => {
 });
 
 describe("watchOpenShiftStream", () => {
-  /** A watch whose body sends `lines` and then stays open, as a connection lost without a word does. */
-  function openWatch(lines: unknown[]) {
-    const seen = { url: "", cancelled: false };
+  /**
+   * A watch whose body sends `lines` and then stays open, as a connection lost without a word does. As a real fetch,
+   * an abort or a cancel of its body closes it.
+   */
+  function openWatch(lines: unknown[], status = 200) {
+    const seen = { url: "", closed: false };
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       seen.url = input.toString();
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
           for (const line of lines) controller.enqueue(new TextEncoder().encode(`${JSON.stringify(line)}\n`));
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              seen.closed = true;
+              controller.error(init.signal?.reason);
+            },
+            { once: true },
+          );
         },
         cancel() {
-          seen.cancelled = true;
+          seen.closed = true;
         },
       });
-      return new Response(body);
+      return new Response(body, { status });
     }) as unknown as typeof fetch;
     return { seen, restore: () => (globalThis.fetch = originalFetch) };
   }
   const bookmark = { type: "BOOKMARK", object: { metadata: { resourceVersion: "8" } } };
 
-  test("the server ends it after a while, and one quiet past the silence limit ends here and closes", async () => {
+  test("the server ends it after a while, and one quiet past the silence limit ends here as quiet and closes", async () => {
     const { seen, restore } = openWatch([bookmark]);
     try {
       const events: unknown[] = [];
@@ -1655,10 +1666,11 @@ describe("watchOpenShiftStream", () => {
         event => events.push(event),
         50,
       );
-      expect(result).toBe("end");
+      expect(result).toBe("quiet");
       expect(events).toEqual([bookmark]);
       expect(seen.url).toContain("timeoutSeconds=300");
-      expect(seen.cancelled).toBe(true);
+      expect(seen.url).toContain("allowWatchBookmarks=true");
+      expect(seen.closed).toBe(true);
     } finally {
       restore();
     }
@@ -1676,9 +1688,86 @@ describe("watchOpenShiftStream", () => {
         () => {},
       );
       expect(result).toBe("gone");
-      expect(seen.cancelled).toBe(true);
+      expect(seen.closed).toBe(true);
     } finally {
       restore();
+    }
+  });
+
+  test("a watch refused (403, 410, 401, any other) closes its answer's connection at once", async () => {
+    for (const [status, ends] of [
+      [403, "forbidden"],
+      [410, "gone"],
+      [401, "auth"],
+      [500, null],
+    ] as const) {
+      const { seen, restore } = openWatch([{ kind: "Status", code: status }], status);
+      try {
+        const watching = watchOpenShiftStream(
+          "https://api.example.com",
+          "token",
+          "/api/v1/namespaces/ns/pods",
+          "7",
+          new AbortController().signal,
+          () => {},
+        );
+        if (ends) expect(await watching).toBe(ends);
+        else await expect(watching).rejects.toThrow("500");
+        expect(seen.closed).toBe(true);
+      } finally {
+        restore();
+      }
+    }
+  });
+
+  test("a server that never starts its answer fails the watch at the silence limit instead of keeping it", async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+    try {
+      const started = performance.now();
+      await expect(
+        watchOpenShiftStream(
+          `http://127.0.0.1:${server.port}`,
+          "token",
+          "/api/v1/namespaces/ns/pods",
+          "7",
+          new AbortController().signal,
+          () => {},
+          100,
+        ),
+      ).rejects.toThrow(OPENSHIFT_BANNER.timeout);
+      expect(performance.now() - started).toBeLessThan(5_000);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a real connection quiet after its headers ends as quiet", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch: () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode(`${JSON.stringify(bookmark)}\n`));
+            },
+          }),
+        ),
+    });
+    try {
+      const events: unknown[] = [];
+      const result = await watchOpenShiftStream(
+        `http://127.0.0.1:${server.port}`,
+        "token",
+        "/api/v1/namespaces/ns/pods",
+        "7",
+        new AbortController().signal,
+        event => events.push(event),
+        100,
+      );
+      expect(result).toBe("quiet");
+      expect(events).toEqual([bookmark]);
+    } finally {
+      server.stop(true);
     }
   });
 });

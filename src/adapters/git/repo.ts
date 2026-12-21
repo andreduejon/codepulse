@@ -253,17 +253,23 @@ export async function getRepoRoot(repoPath: string, signal?: AbortSignal): Promi
   return root || null;
 }
 
+/**
+ * A remote as the app shows and copies it: a token or password in an http(s) address (`https://user:ghp_…@host/…`)
+ * goes. An ssh user (`git@host:x`, `ssh://git@host/x`) stays: the address needs it, and it is no secret.
+ */
+const withoutCredentials = (url: string) => url.replace(/^(https?:\/\/)[^@/]+@/i, "$1");
+
 export async function getRemoteUrl(repoPath: string, signal?: AbortSignal): Promise<string> {
   try {
     // Try "origin" first (most common), then fall back to the first available remote
     const { stdout, exitCode } = await runGit(repoPath, ["remote", "get-url", "origin"], signal);
-    if (exitCode === 0 && stdout.trim()) return stdout.trim();
+    if (exitCode === 0 && stdout.trim()) return withoutCredentials(stdout.trim());
 
     // Fallback: pick the first remote name and get its URL
     const remoteNames = await getRemoteNames(repoPath, signal);
     for (const name of remoteNames) {
       const result = await runGit(repoPath, ["remote", "get-url", name], signal);
-      if (result.exitCode === 0 && result.stdout.trim()) return result.stdout.trim();
+      if (result.exitCode === 0 && result.stdout.trim()) return withoutCredentials(result.stdout.trim());
     }
     return "";
   } catch {
@@ -379,6 +385,21 @@ function firstGitLine(detail: string): string {
   return first.replace(/^(error|fatal): /, "") || "Git refused the fast-forward";
 }
 
+/** The branches checked out in any worktree (`refs/heads/x`), or null when Git can't list them. */
+async function checkedOutBranches(repoPath: string): Promise<Set<string> | null> {
+  const worktrees = await runGit(repoPath, ["worktree", "list", "--porcelain"]);
+  if (worktrees.exitCode !== 0) {
+    if (worktrees.stderr.trim()) debugError("Git", worktrees.stderr.trim());
+    return null;
+  }
+  return new Set(
+    worktrees.stdout
+      .split("\n")
+      .filter(line => line.startsWith("branch "))
+      .map(line => line.slice("branch ".length)),
+  );
+}
+
 /**
  * Moves each local branch that is only behind its remote branch up to it, like `git pull --ff-only`, after a fetch.
  * The checked-out branch moves with its files (`git merge --ff-only`), and only while no tracked file has changes.
@@ -403,31 +424,9 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
     .filter(branch => branch.upstream && (branch.track === "<" || branch.track === "<>"));
   if (branches.length === 0) return result;
 
-  const worktrees = await runGit(repoPath, ["worktree", "list", "--porcelain"]);
-  if (worktrees.exitCode !== 0 && worktrees.stderr.trim()) debugError("Git", worktrees.stderr.trim());
-  const checkedOut = new Set(
-    worktrees.stdout
-      .split("\n")
-      .filter(line => line.startsWith("branch "))
-      .map(line => line.slice("branch ".length)),
-  );
-
   for (const branch of branches) {
     if (branch.track === "<>") {
       result.skipped.push({ branch: branch.name, reason: "diverged" });
-      continue;
-    }
-    if (!branch.current && checkedOut.has(branch.ref)) {
-      result.skipped.push({ branch: branch.name, reason: "other-worktree" });
-      continue;
-    }
-    // Without the list, another worktree may have it checked out: moving it would leave that worktree's files behind.
-    if (!branch.current && worktrees.exitCode !== 0) {
-      result.skipped.push({
-        branch: branch.name,
-        reason: "failed",
-        detail: "Could not check other worktrees. Branch left unchanged.",
-      });
       continue;
     }
     // The remote branch is read once: a fetch in another window may have moved it since the list above, even back.
@@ -480,6 +479,21 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
         continue;
       }
     } else {
+      // Read right before it moves: a worktree may have checked it out while the checks above ran. Without the list,
+      // one may have it checked out: moving it would leave that worktree's files behind.
+      const checkedOut = await checkedOutBranches(repoPath);
+      if (!checkedOut || checkedOut.has(branch.ref)) {
+        result.skipped.push(
+          checkedOut
+            ? { branch: branch.name, reason: "other-worktree" }
+            : {
+                branch: branch.name,
+                reason: "failed",
+                detail: "Could not check other worktrees. Branch left unchanged.",
+              },
+        );
+        continue;
+      }
       // The old value makes it a no-op if the branch moved since it was read.
       const update = await runGit(repoPath, [
         "update-ref",

@@ -316,6 +316,32 @@ test(
 );
 
 test(
+  "a branch another worktree checks out while it runs is left alone: the worktrees are read again before it moves",
+  async () => {
+    const { root, local, push, head } = await setup();
+    await push("dev", "dev work");
+    const devBefore = await head("dev");
+    const run = commands.runGit;
+    // Right after the commits to move are counted, another terminal checks dev out in a worktree.
+    const spy = spyOn(commands, "runGit").mockImplementation(async (...args) => {
+      const result = await run(...args);
+      if (args[1][0] === "rev-list") await run(local, ["worktree", "add", "-q", join(root, "dev-worktree"), "dev"]);
+      return result;
+    });
+    try {
+      expect(await fastForwardBranches(local)).toEqual({
+        moved: [],
+        skipped: [{ branch: "dev", reason: "other-worktree" }],
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await head("dev")).toBe(devBefore);
+  },
+  GIT_TIMEOUT,
+);
+
+test(
   "leaves the other branches alone when Git can't list the worktrees: one may have them checked out",
   async () => {
     const { local, push, head } = await setup();

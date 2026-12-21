@@ -170,6 +170,39 @@ test("one watch that ends reads the list again, and every watch starts from it",
   await session;
 });
 
+test("a quiet watch watches again from the last version it heard, alone: no list read again, the others go on", async () => {
+  const h = harness([
+    list({
+      resourceVersions: new Map([
+        ["ns:Pod", "7"],
+        ["ns:Deployment", "7"],
+      ]),
+    }),
+  ]);
+  const stop = new AbortController();
+  const session = h.sessions.run(stop.signal, () => true);
+  await waitFor(() => h.watches.length === 2);
+  const pods = h.watches[1];
+  expect(pods.path).toBe("/api/v1/namespaces/ns/pods");
+  pods.send({ type: "BOOKMARK", object: { metadata: { resourceVersion: "12" } } });
+  pods.end("quiet");
+  await waitFor(() => h.watches.length === 3);
+  expect(h.watches[2]).toMatchObject({ path: pods.path, version: "12" });
+  expect(h.listCalls()).toBe(1);
+  // Still live, and the other watch still open: nothing started it again.
+  expect(h.states.at(-1)).toBe("live");
+  expect(h.watches).toHaveLength(3);
+  // Quiet again before hearing anything: from the same version.
+  h.watches[2].end("quiet");
+  await waitFor(() => h.watches.length === 4);
+  expect(h.watches[3].version).toBe("12");
+  // One that is gone reads the list again, and every watch starts from it.
+  h.watches[3].end("gone");
+  await waitFor(() => h.listCalls() === 2 && h.watches.length === 6);
+  stop.abort();
+  await session;
+});
+
 test("an expired token on the list or a watch freezes and says so", async () => {
   const onList = harness([list({ failure: "auth", error: "401", successfulRequests: 0 })]);
   await onList.sessions.run(new AbortController().signal, () => true);

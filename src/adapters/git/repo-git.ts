@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { monotonicNow } from "../../core/monotonic";
 
@@ -129,22 +129,22 @@ export async function runGit(
 
   let treeCleanup: Promise<unknown> | undefined;
   // Git starts helpers (an ssh under a fetch, a credential helper, an alias's shell): they go with it. Left running,
-  // one holds Git's output open, and reading it would wait for that helper well past the time limit.
-  // Stopped without blocking: the helpers are looked up while the app goes on drawing (an abort comes with every
-  // cursor move that leaves a commit's details behind), and the tree is listed before Git goes, as its helpers are
-  // found under it.
+  // one holds Git's output open, and reading it would wait for that helper well past the time limit. Outside Windows
+  // Git leads a process group of its own (`detached`) that its helpers are in: one signal stops them all, without
+  // waiting on a process list (an abort comes with every cursor move that leaves a commit's details behind).
+  const group = process.platform === "win32" ? undefined : proc.pid;
+  if (group !== undefined) runningGroups.add(group);
   let stopping = false;
   /**
-   * The SIGKILL for helpers that outlast SIGTERM. Off once the call returns if they are gone (their ids may be another
-   * process's by then), kept for one still there (it may have no output of Git's to hold), and then sent only to those
-   * still running: one may be going just as the call returns.
+   * The SIGKILL for helpers that outlast SIGTERM. Off once the call returns if the group is gone (its id may be another
+   * process's by then), kept while one is still there (it may have no output of Git's to hold), and then sent only to a
+   * group still running: its last one may be going just as the call returns.
    */
   let lateKill: ReturnType<typeof setTimeout> | undefined;
-  let stopped: number[] = [];
   const stop = () => {
     if (stopping) return;
     stopping = true;
-    if (process.platform === "win32") {
+    if (group === undefined) {
       try {
         treeCleanup = Bun.spawn(["taskkill.exe", "/PID", String(proc.pid), "/T", "/F"], {
           stdout: "ignore",
@@ -155,22 +155,13 @@ export async function runGit(
       }
       return;
     }
-    treeCleanup = descendantsOf(proc.pid)
-      .then(tree => {
-        const helpers = [...tree].reverse();
-        stopped = helpers;
-        for (const pid of helpers) signalProcess(pid, "SIGTERM");
-        proc.kill();
-        // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good.
-        if (helpers.length > 0) {
-          lateKill = setTimeout(() => {
-            // Only those still there: one that went on SIGTERM just as the call returned is left alone.
-            for (const pid of helpers) if (isRunning(pid)) signalProcess(pid, "SIGKILL");
-          }, limits.killGraceMs ?? HELPER_KILL_GRACE_MS);
-          lateKill.unref?.();
-        }
-      })
-      .catch(() => proc.kill());
+    if (!signalGroup(group, "SIGTERM")) proc.kill();
+    // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good.
+    lateKill = setTimeout(() => {
+      if (groupRunning(group)) signalGroup(group, "SIGKILL");
+      runningGroups.delete(group);
+    }, limits.killGraceMs ?? HELPER_KILL_GRACE_MS);
+    lateKill.unref?.();
   };
   if (signal) {
     signal.addEventListener("abort", stop, { once: true });
@@ -229,7 +220,12 @@ export async function runGit(
     clearTimers();
     clearTimeout(afterExit);
     await treeCleanup;
-    if (!stopped.some(isRunning)) clearTimeout(lateKill);
+    // A Git that ended on its own leaves its group alone: a helper it left behind (an alias's background job) is the
+    // user's, not the app's to stop.
+    if (group !== undefined && (!stopping || !groupRunning(group))) {
+      clearTimeout(lateKill);
+      runningGroups.delete(group);
+    }
   }
 }
 
@@ -237,47 +233,27 @@ export async function runGit(
 const HELPER_KILL_GRACE_MS = 2_000;
 
 /**
- * Whether a process is still there (signal 0 checks without sending one). On Linux one that ended but wasn't collected
- * by its parent yet (a zombie) answers too: its state says it has gone.
+ * The process groups of the Git commands running, and of those stopped whose helpers may still be there. Detached,
+ * they get no hangup when the app's terminal closes: they stop when the app exits.
  */
-function isRunning(pid: number): boolean {
+const runningGroups = new Set<number>();
+process.once("exit", () => {
+  for (const group of runningGroups) signalGroup(group, "SIGTERM");
+});
+
+/** Whether a process group still has a process (signal 0 checks without sending one). */
+function groupRunning(group: number): boolean {
+  return signalGroup(group, 0);
+}
+
+/** A signal to a process group that may be gone already (ESRCH): false when it wasn't sent. */
+function signalGroup(group: number, signal: NodeJS.Signals | 0): boolean {
   try {
-    process.kill(pid, 0);
+    process.kill(-group, signal);
+    return true;
   } catch {
     return false;
   }
-  if (process.platform !== "linux") return true;
-  try {
-    // `pid (name) S …`: the state follows the name's closing bracket.
-    const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
-    return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
-  } catch {
-    return false;
-  }
-}
-
-/** A signal to a process that may be gone already. */
-function signalProcess(pid: number, signal: NodeJS.Signals): void {
-  try {
-    process.kill(pid, signal);
-  } catch {}
-}
-
-/**
- * The processes `pid` started, and theirs, parents before their children. Asked only when a running Git is stopped,
- * without waiting on the app; without `pgrep` (a minimal container) none, and only Git itself stops.
- */
-async function descendantsOf(pid: number): Promise<number[]> {
-  let children: number[] = [];
-  try {
-    const listed = Bun.spawn(["pgrep", "-P", String(pid)], { stdout: "pipe", stderr: "ignore" });
-    children = (await new Response(listed.stdout).text())
-      .split("\n")
-      .map(Number)
-      .filter(child => Number.isInteger(child) && child > 0);
-  } catch {}
-  const deeper = await Promise.all(children.map(descendantsOf));
-  return children.flatMap((child, index) => [child, ...(deeper[index] ?? [])]);
 }
 
 /** A command stopped at its time limit: a failure with its own debug entry. */
