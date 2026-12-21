@@ -9,7 +9,7 @@ import type { GitPort } from "../../core/git/port";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { testRender } from "../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
-import { eventually } from "../../testing/wait";
+import { eventually, settle } from "../../testing/wait";
 import { defaultPorts, PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ProjectSelector from "./project-selector";
@@ -176,6 +176,18 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     await d.dispose();
     remove.mockRestore();
   }
+});
+
+test("a drag over a repository opens nothing; a click on it still does", async () => {
+  await withSetup(await mountSelector([{ path: "/repo/mouse-alpha", appName: "Alpha", group: "Group A" }]), async d => {
+    const alpha = d.point("Alpha", 0);
+    await d.mockMouse.drag(alpha.x, alpha.y, alpha.x + "Alpha".length, alpha.y);
+    await d.flush();
+    await settle();
+    expect(d.selected).toEqual([]);
+    await d.click("Alpha");
+    await eventually(() => expect(d.selected).toEqual(["/repo/mouse-alpha"]));
+  });
 });
 
 test("Escape closes a focused path input when there are no saved repos", async () => {

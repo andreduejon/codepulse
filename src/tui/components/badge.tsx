@@ -89,7 +89,9 @@ export default function Badge(
 
   return (
     <text
-      selectable={interactive() ? false : undefined}
+      // A clickable badge's text can be dragged over to copy it (its click waits for the release); the graph's leaves
+      // the mouse to its row.
+      selectable={interactive() && !props.onClick ? false : undefined}
       flexShrink={props.noShrink ? 0 : undefined}
       wrapMode="none"
       fg={fgColor()}
@@ -120,8 +122,15 @@ export default function Badge(
             }
           : undefined
       }
-      // As the mouse is let go, and not after a drag over it: that copies its text.
-      {...(props.onClick ? onClick(() => mouseOn() && props.onClick?.()) : {})}
+      // As the mouse is let go, and not after a drag over it: that copies its text. Its tooltip said what a click does,
+      // now done: it closes (the mouse coming onto it again says what a click does then).
+      {...(props.onClick
+        ? onClick(() => {
+            if (!mouseOn()) return;
+            props.onClick?.();
+            props.onHover?.(null);
+          })
+        : {})}
     >
       {` ${displayName()} `}
     </text>

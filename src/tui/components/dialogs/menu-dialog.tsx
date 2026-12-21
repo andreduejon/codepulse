@@ -16,6 +16,7 @@ import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import type { RepoSettings } from "../../types/repo-settings";
+import { onClick } from "../../utils/click";
 import {
   scheduleScrollAfterLayout,
   scrollElementIntoView,
@@ -23,6 +24,7 @@ import {
   useScrollSchedule,
 } from "../../utils/scroll";
 import { scrolledCells } from "../../utils/terminal-text";
+import type { ListState } from "../dropdown-list";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
 import MoreMarker from "../more-marker";
@@ -156,7 +158,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   // ── Token edit mode (native OpenTUI input only while explicitly editing) ──
   const [editingIdx, setEditingIdx] = createSignal<number | null>(null);
   /** The edited field's list: the footer says what ↓, Enter and Esc do with it. */
-  const [fieldList, setFieldList] = createSignal<"closed" | "open" | null>(null);
+  const [fieldList, setFieldList] = createSignal<ListState | null>(null);
   const [editDraft, setEditDraft] = createSignal("");
   const [autoEditSuppressedIdx, setAutoEditSuppressedIdx] = createSignal<number | null>(null);
   const [pendingSelectionLabel, setPendingSelectionLabel] = createSignal<string | null>(null);
@@ -216,41 +218,55 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   const close = () => (editingIdx() == null ? props.onClose() : cancelEdit());
 
-  const rowMouse = (item: SettingItem, idx: () => number) => ({
-    onMouseOver: () => setHoveredItem(item),
-    onMouseOut: () => setHoveredItem(null),
-    onMouseDown: (event: MouseEvent) => {
-      if (event.button !== MouseButton.LEFT) return;
-      event.stopPropagation();
-      // Let the native input position its caret without restarting the draft. A list open on its row closes, as
-      // the click that opened it would close a menu.
-      if (editingIdx() === idx()) {
-        if (item.kind === "select") {
-          event.preventDefault();
-          cancelEdit();
+  /** A row clicked: the field edited is saved, the row selected, and it opens (an edit) or does what it does. */
+  const activateRow = (item: SettingItem, idx: number) =>
+    batch(() => {
+      // Saving a provider draft can rebuild/insert rows before the clicked target.
+      const matches = (candidate: SettingItem) =>
+        candidate.kind === item.kind &&
+        (candidate.kind === "branch" && item.kind === "branch"
+          ? candidate.name === item.name
+          : "label" in candidate && "label" in item && candidate.label === item.label);
+      const occurrence = activeItems().slice(0, idx).filter(matches).length;
+      if (!saveEdit()) return;
+      setPendingSelectionLabel(null);
+      const target = activeItems()
+        .map((candidate, index) => (matches(candidate) ? index : -1))
+        .filter(index => index >= 0)[occurrence];
+      if (!selectItem(target)) return;
+      if (item.kind === "editable" || item.kind === "select") startEdit();
+      else activateItem();
+    });
+
+  const rowMouse = (item: SettingItem, idx: () => number) => {
+    // As the mouse is let go, and not after a drag over the row: that copies its text.
+    const click = onClick(
+      up => {
+        up.stopPropagation();
+        activateRow(item, idx());
+      },
+      { stop: true },
+    );
+    return {
+      onMouseOver: () => setHoveredItem(item),
+      onMouseOut: () => setHoveredItem(null),
+      onMouseDown: (event: MouseEvent) => {
+        // Let the native input position its caret without restarting the draft. A list open on its row closes, as
+        // the click that opened it would close a menu.
+        if (event.button === MouseButton.LEFT && editingIdx() === idx()) {
+          event.stopPropagation();
+          if (item.kind === "select") {
+            event.preventDefault();
+            cancelEdit();
+          }
+          return;
         }
-        return;
-      }
-      event.preventDefault();
-      batch(() => {
-        // Saving a provider draft can rebuild/insert rows before the clicked target.
-        const matches = (candidate: SettingItem) =>
-          candidate.kind === item.kind &&
-          (candidate.kind === "branch" && item.kind === "branch"
-            ? candidate.name === item.name
-            : "label" in candidate && "label" in item && candidate.label === item.label);
-        const occurrence = activeItems().slice(0, idx()).filter(matches).length;
-        if (!saveEdit()) return;
-        setPendingSelectionLabel(null);
-        const target = activeItems()
-          .map((candidate, index) => (matches(candidate) ? index : -1))
-          .filter(index => index >= 0)[occurrence];
-        if (!selectItem(target)) return;
-        if (item.kind === "editable" || item.kind === "select") startEdit();
-        else activateItem();
-      });
-    },
-  });
+        click.onMouseDown(event);
+      },
+      onMouseDrag: click.onMouseDrag,
+      onMouseUp: click.onMouseUp,
+    };
+  };
 
   createEffect(() => {
     const targetLabel = pendingSelectionLabel();
@@ -428,7 +444,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     showRows,
     listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),
     listTop: () => scrollboxRef?.screenY,
-    hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
+    // None while a row is edited: it would cover the field's list or editor.
+    hoverTip: (target, text, note) =>
+      hoverTip(target, target && text && editingIdx() == null ? { text, hint: note } : null),
     setFieldList,
   };
 
@@ -447,10 +465,12 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         { key: "ctrl+j", desc: " new line" },
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
-    // A field with a list: as the guided setup's, open ↑/↓ choose in it and Esc closes it, closed ↓ opens it.
-    if (editing != null && fieldList() === "open")
+    // A field with a list: as the guided setup's, open ↑/↓ choose in it and Esc closes it, closed ↓ opens it. Open
+    // with none chosen (nothing matches), Enter saves what was typed.
+    const list = fieldList();
+    if (editing != null && (list === "chosen" || list === "open"))
       return [
-        { key: "enter", desc: " choose" },
+        list === "chosen" ? { key: "enter", desc: " choose" } : { key: "enter", desc: " save", onClick: saveEdit },
         { key: "↑/↓", desc: " navigate" },
         { key: "esc", desc: " close list" },
       ];

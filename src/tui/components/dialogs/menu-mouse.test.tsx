@@ -292,6 +292,18 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
   });
 });
 
+test("a drag over a menu toggle changes and writes nothing; a click on it still toggles", async () => {
+  await withSetup(await renderMenu(), async m => {
+    const label = m.point("Show all branches", 0);
+    await m.mockMouse.drag(label.x, label.y, label.x + "Show all branches".length, label.y);
+    await m.flush();
+    expect(m.app.state.showAllBranches()).toBe(true);
+    expect(m.write).not.toHaveBeenCalled();
+    await m.click("Show all branches");
+    expect(m.app.state.showAllBranches()).toBe(false);
+  });
+});
+
 test("menu mouse and keyboard cycle large cache limits while fetch size remains bounded", async () => {
   await withSetup(await renderMenu(), async m => {
     await m.click("Providers");
