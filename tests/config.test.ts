@@ -71,6 +71,7 @@ describe("provider defaults", () => {
       autoScanBranches: [],
       maxCachedScans: 200,
       staleAfterDays: 7,
+      rescanStale: true,
     });
   });
 
@@ -100,6 +101,7 @@ describe("provider defaults", () => {
       autoScanBranches: [],
       maxCachedScans: 200,
       staleAfterDays: 7,
+      rescanStale: true,
     });
   });
 });

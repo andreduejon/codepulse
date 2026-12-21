@@ -309,6 +309,7 @@ export function useDashboardController(opts: {
   /** The dashboard's `r` (and its footer hint): what is cached at once, then every provider fetched again. */
   const refreshDashboard = () => {
     void dashboard.reload();
+    providers.reloaded();
     void providers.refreshActive();
   };
   /** Keys while the provider tab has the keyboard, as in the graph's details. */

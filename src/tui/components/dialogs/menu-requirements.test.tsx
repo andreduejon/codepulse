@@ -75,6 +75,7 @@ async function renderMenu(
     autoScanBranches: [],
     maxCachedScans: 200,
     staleAfterDays: 7,
+    rescanStale: true,
     ...options.snyk,
   });
   const off = () => ({ enabled: false });
@@ -124,7 +125,7 @@ async function toRequirements(setup: Awaited<ReturnType<typeof renderMenu>>["set
 }
 
 test("Providers ends with the requirements: what this repository needs for Snyk; who needs it in a tooltip", async () => {
-  const { setup, checked, listed, restore } = await renderMenu(60);
+  const { setup, checked, listed, restore } = await renderMenu(62);
   try {
     // Nothing is listed or checked before the Providers tab is shown.
     await settle(setup);

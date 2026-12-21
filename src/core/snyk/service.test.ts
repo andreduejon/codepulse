@@ -1,6 +1,6 @@
 /** The Snyk service without Solid: the app is a plain object, the scanner and the cache are fakes. */
 
-import { expect, mock, test } from "bun:test";
+import { describe, expect, mock, test } from "bun:test";
 import { fixedTokens } from "../../testing/tokens";
 import { eventually } from "../../testing/wait";
 import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
@@ -8,12 +8,16 @@ import { ProviderAuthError, ProviderError } from "../provider-failure";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { SNYK_BANNER } from "./banner";
-import { createSnykService, type SnykServicePorts } from "./service";
+import { createSnykService, type SnykServicePorts, type SnykSettings } from "./service";
 import { type SnykScanOptions, type SnykScanResult, type SnykScanSummary, summarizeSnykScan } from "./types";
 
 const SHA = "c".repeat(40);
 
-function harness(view = "snyk", tokens = fixedTokens()) {
+function harness(
+  view = "snyk",
+  tokens = fixedTokens(),
+  options: { config?: Partial<SnykSettings>; now?: () => number } = {},
+) {
   const app = {
     status: { kind: "idle" } as ProviderStatus,
     badges: new Map<string, GraphBadge>(),
@@ -72,6 +76,8 @@ function harness(view = "snyk", tokens = fixedTokens()) {
       autoScanBranches: [],
       maxCachedScans: 50,
       staleAfterDays: 7,
+      rescanStale: true,
+      ...options.config,
     }),
     token: tokens,
     withheld: () => ["GITHUB_TOKEN", "JENKINS_TOKEN"],
@@ -84,6 +90,7 @@ function harness(view = "snyk", tokens = fixedTokens()) {
     onScanningChange: () => {},
     onWorkChange: () => {},
     onBackgroundError: failed => backgroundErrors.push(failed),
+    now: options.now,
   });
   return {
     app,
@@ -403,4 +410,85 @@ test("a commit's whole cached scan is read once a tab asks, and one gone from th
   expect(h.service.getSummary(gone)).toBeNull();
   expect(h.app.badges.has(gone)).toBe(false);
   expect(h.app.badges.has(kept)).toBe(true);
+});
+
+describe("Rescan stale", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const scannedAt = Date.parse(result().scannedAt);
+  const branches = [{ name: "main", isRemote: false, lastCommitHash: SHA }];
+  /** A repository whose `main` is set to scan, its tip's cached scan `result()`, the clock at `now`. */
+  function opened(clock: { now: number }, config: Partial<SnykSettings> = {}) {
+    const h = harness("snyk", fixedTokens(), {
+      config: { autoScanBranches: ["main"], ...config },
+      now: () => clock.now,
+    });
+    h.readCache.mockImplementation((async () => result()) as never);
+    return h;
+  }
+
+  test("a configured tip's stale scan is scanned again as codepulse opens, and shows until the new one is in", async () => {
+    const clock = { now: scannedAt + 8 * DAY };
+    const h = opened(clock);
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[SHA, true]]);
+    expect(h.service.getCommitData(SHA)?.scannedAt).toBe(result().scannedAt);
+    const fresh = new Date(clock.now).toISOString();
+    h.finish({ ...result(), scannedAt: fresh });
+    await settleSoon();
+    expect(h.service.getCommitData(SHA)?.scannedAt).toBe(fresh);
+    // Fresh, a reload asks nothing: no test of the quota.
+    h.service.rescanStaleTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan).toHaveBeenCalledTimes(1);
+    // Stale again a week later: the next reload scans it.
+    clock.now += 8 * DAY;
+    h.service.rescanStaleTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan).toHaveBeenCalledTimes(2);
+  });
+
+  test("a scan that went stale while codepulse was open is scanned again only on reload", async () => {
+    const clock = { now: scannedAt + 6 * DAY };
+    const h = opened(clock);
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan).not.toHaveBeenCalled();
+    clock.now += 2 * DAY;
+    // The branches read again (a refresh): no reload, nothing scanned.
+    h.service.autoScanTips("/repo", [...branches]);
+    await settleSoon();
+    expect(h.scan).not.toHaveBeenCalled();
+    h.service.rescanStaleTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan).toHaveBeenCalledTimes(1);
+  });
+
+  test("a rescan that failed isn't asked again on the next reload", async () => {
+    const h = opened({ now: scannedAt + 8 * DAY });
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    h.fail(new Error("Snyk said no."));
+    await settleSoon();
+    h.service.rescanStaleTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan).toHaveBeenCalledTimes(1);
+    expect(h.service.getCommitData(SHA)?.scannedAt).toBe(result().scannedAt);
+  });
+
+  test("with Rescan stale off, or on a branch that isn't set to scan, a stale scan is only marked", async () => {
+    const clock = { now: scannedAt + 8 * DAY };
+    const off = opened(clock, { rescanStale: false });
+    off.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    off.service.rescanStaleTips("/repo", branches);
+    await settleSoon();
+    expect(off.scan).not.toHaveBeenCalled();
+    const other = opened(clock);
+    other.service.autoScanTips("/repo", [{ name: "feature", isRemote: false, lastCommitHash: SHA }]);
+    await settleSoon();
+    other.service.rescanStaleTips("/repo", [{ name: "feature", isRemote: false, lastCommitHash: SHA }]);
+    await settleSoon();
+    expect(other.scan).not.toHaveBeenCalled();
+  });
 });

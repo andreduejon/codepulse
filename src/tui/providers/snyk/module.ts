@@ -49,6 +49,7 @@ export const snykModule = providerModule({
       instance: snyk,
       getCommitData: snyk.getCommitData,
       invalidate: snyk.invalidate,
+      onReload: snyk.rescanStale,
       detailSource,
       graphColumns: snykGraphColumns(snyk, () => settings().staleAfterDays),
       // A scan that failed in another view must not pass silently.

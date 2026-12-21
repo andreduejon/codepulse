@@ -35,6 +35,8 @@ export interface UseSnykResult {
   /** Its command-line tool was missing at the last scan: a commit without a scan can't get one. */
   toolMissing: () => boolean;
   invalidate: () => void;
+  /** codepulse reloaded: the configured tips whose scan is stale are scanned again (Rescan stale). */
+  rescanStale: () => void;
   /**
    * One commit's cached scan, read without scanning (and without counting as a use): for a tab that shows it, and for a
    * commit the Dashboard shows a scan of.
@@ -232,6 +234,7 @@ export function useSnyk(opts: {
       return service.toolMissing();
     },
     invalidate: service.resetForIdentityChange,
+    rescanStale: () => untrack(() => service.rescanStaleTips(state.repoPath(), state.branches())),
     backgroundError: () => failedOutOfSight()?.message ?? null,
     dismissBackgroundError: service.clearBackgroundError,
   };

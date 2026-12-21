@@ -193,6 +193,8 @@ export interface StartedProvider<Instance, DetailSource> {
   invalidate: () => void;
   /** Fetches again, as its Reload does; a provider without a list to fetch (Snyk) has none. */
   refresh?: () => Promise<void>;
+  /** codepulse reloaded (`r`, `:reload`): what it does then on its own, whichever view is open (Snyk's stale rescans). */
+  onReload?: () => void;
   /** The open app's events it holds now (a running build is only here, not in a cache). */
   heldEvents?: (app: string) => DashboardEvent[];
   /** What its detail tabs read, and where the tabs' rows open. */

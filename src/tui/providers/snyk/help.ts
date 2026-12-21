@@ -13,6 +13,10 @@ export const SNYK_HELP = providerHelpSection("Snyk", [
     "A scan older than this shows its age in yellow, in the Snyk view and on the Dashboard: new vulnerabilities may have been published since. Options: 1d, 3d, 5d, 7d, 10d, 14d. Default 7d.",
   ],
   [
+    "Rescan stale",
+    "When codepulse opens or reloads, each branch below whose newest commit's scan is older than Stale after is scanned again, once. The old scan shows until the new one is in. Each scan uses a test of the Snyk quota. Default on.",
+  ],
+  [
     "New branch",
     "Add a concrete local branch. Its tip auto-scans once, from when the repository loads, when it has no cached scan.",
   ],

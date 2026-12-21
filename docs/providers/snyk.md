@@ -32,7 +32,8 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
 - Run **Rescan commit** to replace an existing result with a fresh scan.
 - Configured local branch tips scan automatically, on every view from when
   the repository loads, when their exact commit has no cached result. Each new
-  tip scans once.
+  tip scans once. A tip whose scan is stale is scanned again when codepulse
+  opens or reloads ([Stale scans](#stale-scans)).
   Manual **Scan commit** / **Rescan commit** still run from details.
 - Scans include development dependencies (`--dev`) and run sequentially in
   detached temporary Git worktrees. Current checkout remains unchanged.
@@ -132,7 +133,16 @@ settings file) shows its scan time in the warning colour, in the Snyk view and o
 Dashboard. Its counts keep their colours: what it found is still there, and
 there may be more now. Under the mouse, its date is in the warning colour too,
 and it says that new vulnerabilities may have been published since. **Rescan commit** in its details
-scans it again. Nothing is rescanned on its own.
+scans it again.
+
+**Rescan stale** (Menu → Providers → Snyk, on by default, `rescanStale` in the
+settings file) scans a configured branch's tip again once its scan is stale:
+when codepulse opens, and when it reloads (`:reload`, Menu → Reload, `r` on the
+Dashboard). Each stale scan is asked for once, so a reload while the new scan is
+fresh, or after a rescan that failed, costs nothing. With `main` and `dev`
+configured that is at most two Snyk tests a week. Auto refresh never rescans,
+and older commits and other branches only show as stale. The old scan shows
+until the new one is in.
 
 On the Dashboard, a stale scan of a branch's tip stays however far back its
 window reaches: what that branch has may not be safe today. A stale scan of

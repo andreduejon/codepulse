@@ -437,6 +437,7 @@ describe("buildSnykProviderItems", () => {
       autoScanBranches: [],
       maxCachedScans: 200,
       staleAfterDays: 7,
+      rescanStale: true,
     };
     let changed = cfg;
     let persisted = cfg;
@@ -468,6 +469,7 @@ describe("buildSnykProviderItems", () => {
       autoScanBranches: [],
       maxCachedScans: 200,
       staleAfterDays: 7,
+      rescanStale: true,
     };
     let persisted = cfg;
     const items = buildSnykProviderItems(
@@ -539,6 +541,7 @@ describe("provider menu consistency", () => {
     autoScanBranches: [],
     maxCachedScans: 200,
     staleAfterDays: 7,
+    rescanStale: true,
   };
   const editable = (items: ReturnType<typeof buildGitHubProviderItems>, label: string) => {
     const item = items.find(entry => entry.kind === "editable" && entry.label === label);

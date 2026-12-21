@@ -22,6 +22,10 @@ All notable changes to this project will be documented in this file.
   joins it, a tall bar, as it did before 0.17.0. The whole bar is the commit's
   node: it lightens under the mouse, shows the node's overview, and a click on
   any part of it turns ancestry mode on.
+- Menu → Providers → Snyk → Rescan stale, on by default: a configured
+  branch's tip whose scan is older than Stale after is scanned again when
+  codepulse opens or reloads, once, so its badge says what is known today.
+  Auto refresh never rescans, and other commits only show as stale.
 
 ## [0.26.2] - 2026-12-15
 

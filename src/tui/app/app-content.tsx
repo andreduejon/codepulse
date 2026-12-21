@@ -241,6 +241,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
   const handleReloadAll = async () => {
     settings.reload();
     await graph.loadData(undefined, undefined, false, true);
+    providers.reloaded();
     await providers.refreshActive();
   };
   const fetchAndRefresh = async (mode?: "pull") => {

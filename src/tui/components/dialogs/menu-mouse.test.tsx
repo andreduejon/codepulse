@@ -53,6 +53,7 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     autoScanBranches: [],
     maxCachedScans: 200,
     staleAfterDays: 7,
+    rescanStale: true,
   });
   const [openshift, setOpenShift] = createSignal<OpenShiftMenuConfig>({
     enabled: false,

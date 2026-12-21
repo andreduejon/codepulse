@@ -20,7 +20,7 @@ import { buildSnykGraphBadges } from "./badges";
 import { SNYK_BANNER } from "./banner";
 import type { SnykTool } from "./requirements";
 import { shouldReplaceSnykResult } from "./results";
-import type { SnykStaleDays } from "./stale-scans";
+import { isStaleSnykScan, type SnykStaleDays } from "./stale-scans";
 import type { SnykCacheLimit, SnykScanOptions, SnykScanResult, SnykScanSummary } from "./types";
 
 export { EXACT_SHA };
@@ -36,6 +36,8 @@ export interface SnykSettings {
   maxCachedScans: SnykCacheLimit;
   /** A scan older than this many days shows its age in the warning colour: new vulnerabilities may be out since. */
   staleAfterDays: SnykStaleDays;
+  /** A configured branch's tip whose scan is stale is scanned again when codepulse opens or reloads. */
+  rescanStale: boolean;
 }
 
 /** The local branch tips the settings opt in to scanning (each once). */
@@ -111,6 +113,8 @@ export interface SnykServicePorts {
   onWorkChange: () => void;
   /** The error of a scan that failed out of sight, or none. */
   onBackgroundError: (failed: { sha: string; message: string } | null) => void;
+  /** The time, for whether a scan is stale: the clock unless a test sets it. */
+  now?: () => number;
 }
 
 interface ScanQueueEntry {
@@ -144,6 +148,11 @@ export function createSnykService(ports: SnykServicePorts) {
   const readingSHAs = new Set<string>();
   const scanningSHAs = new Set<string>();
   const autoScanAttempted = new Set<string>();
+  /**
+   * The stale scans a rescan was asked for (`sha scannedAt`): each once, so a rescan that failed waits for the next
+   * open, and the scan it brings is asked again only once it is stale in its turn.
+   */
+  const staleRescansAsked = new Set<string>();
   const cacheProbeAttempted = new Set<string>();
   const queue: ScanQueueEntry[] = [];
   const queuedBySHA = new Map<string, ScanQueueEntry>();
@@ -244,6 +253,7 @@ export function createSnykService(ports: SnykServicePorts) {
     cancelWork();
     interrupted = [];
     autoScanAttempted.clear();
+    staleRescansAsked.clear();
     clearBackgroundError();
     failedInSight = null;
     toolMissing = false;
@@ -444,12 +454,40 @@ export function createSnykService(ports: SnykServicePorts) {
         if (!current(expectedEpoch, repoPath)) return;
         if (cached) {
           mergeResult(cached, expectedEpoch);
+          rescanIfStale(sha, cached);
           return;
         }
         // A scan that failed isn't asked again on the next branch change: each would cost a test of the quota, and
         // bring back the banner. Scan commit asks again, as do another token, another repository and the cache screen.
         void enqueueScan(sha, false);
       });
+    }
+  }
+
+  /**
+   * A configured tip's scan past Stale after is scanned again, with Rescan stale on: Snyk publishes new
+   * vulnerabilities every day. Once per stale scan, and the old one shows until the new one is in.
+   */
+  function rescanIfStale(sha: string, scan: Pick<SnykScanResult, "scannedAt">): void {
+    const settings = ports.config();
+    if (!settings.rescanStale) return;
+    if (!isStaleSnykScan(scan.scannedAt, ports.now?.() ?? Date.now(), settings.staleAfterDays)) return;
+    const asked = `${sha} ${scan.scannedAt}`;
+    if (staleRescansAsked.has(asked)) return;
+    staleRescansAsked.add(asked);
+    void enqueueScan(sha, true);
+  }
+
+  /** Reload: the configured tips whose scan went stale since codepulse opened are scanned again. */
+  function rescanStaleTips(
+    repoPath: string,
+    branches: readonly { name: string; isRemote: boolean; lastCommitHash: string }[],
+  ): void {
+    const settings = ports.config();
+    if (!repoPath || repoPath !== app.repoPath() || !isAvailable() || app.suspended()) return;
+    for (const sha of collectSnykAutoScanTips(branches, settings.autoScanBranches)) {
+      const scan = results.get(sha);
+      if (scan) rescanIfStale(sha, scan);
     }
   }
 
@@ -522,6 +560,7 @@ export function createSnykService(ports: SnykServicePorts) {
     clearBackgroundError,
     readGraphScans,
     autoScanTips,
+    rescanStaleTips,
     /** The adapter's owner is gone: nothing runs on. */
     dispose: () => {
       disposed = true;
