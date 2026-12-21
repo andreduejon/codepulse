@@ -21,11 +21,12 @@ defaults instead, so the setup doesn't open again. Menu → Repository → Guide
 setup, or `:setup`, opens it again later.
 
 A text field's ▾ list (↓ opens it) offers what the other repositories use,
-those of this repository's group first. Jenkins' **New job**, Sonar's **New
-project** and OpenShift's **New namespace** also offer what the server has,
-read once a session as the field opens, with a muted `Loading from Jenkins…`
-line meanwhile, or why the server couldn't answer. The Menu's provider fields
-have the same list.
+those of this repository's group first. Jenkins' **New job** and Sonar's **New
+project** also offer what the server has. OpenShift's **New namespace** offers
+only the namespaces the token can see on the server. A server is read once a
+session as the field opens, with a muted `Loading from Jenkins…` line
+meanwhile, or why it couldn't answer. The Menu's provider fields have the same
+list.
 
 A provider's token comes from an environment variable or, where personal tokens
 aren't allowed, from a command that prints it (`gh auth token`, `oc whoami

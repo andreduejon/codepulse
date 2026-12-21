@@ -13,7 +13,8 @@ All notable changes to this project will be documented in this file.
   repository's files come before the server's projects. The list reads the
   server once a session, says while it loads, and why when it can't. The
   Menu's provider fields also offer what the other repositories use, as the
-  guided setup's do.
+  guided setup's do. New namespace offers only the namespaces the token can
+  see, no longer the other repositories'.
 - The Dashboard draws a line under what came in since you last left it
   (another view, another app, or quitting while it showed):
   `── since you last looked · 08:35 ──`. The count says how many and how many

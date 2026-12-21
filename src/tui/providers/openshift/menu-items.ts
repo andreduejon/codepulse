@@ -110,6 +110,6 @@ export const OPENSHIFT_SETUP: ProviderSetup<OpenShiftSettings> = {
     ...TOKEN_SETUP.suggest,
     Server: other => other.serverUrl,
     Console: other => other.consoleUrl,
-    "New namespace": other => other.namespaces,
+    // New namespace offers only what the server lets the token see: another repository's may be out of its reach.
   },
 };
