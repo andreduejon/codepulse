@@ -76,6 +76,8 @@ const MENU_TABS: readonly { id: MenuTab; label: string }[] = [
   { id: "providers", label: "Providers" },
   { id: "prompts", label: "Prompts" },
 ];
+/** The footer's word for a New row's draft that its list has already, as the guided setup's banner says it. */
+const ALREADY_LISTED = "Already listed";
 
 export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const quit = useQuit();
@@ -223,6 +225,24 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   };
 
   const close = () => (editingIdx() == null ? props.onClose() : cancelEdit());
+
+  /** The field edited, when it is a value on one line (not a prompt's lines, nor a list to choose from). */
+  const editedField = () => {
+    const idx = editingIdx();
+    const item = idx == null ? undefined : activeItems()[idx];
+    return item?.kind === "editable" && !item.multiline ? { item, idx: idx as number } : undefined;
+  };
+  /** The draft is an entry its list has already (New job's address listed): it is no draft to save. */
+  const draftListed = () => {
+    const edited = editedField();
+    if (!edited?.item.isDraftValid || edited.item.isDraftValid(editDraft())) return false;
+    const entry = (value: string) => value.trim().replace(/\/+$/, "");
+    const draft = entry(editDraft());
+    const after = activeItems().slice(edited.idx + 1);
+    const stop = after.findIndex(row => row.kind !== "copyable" || !row.onForget);
+    const entries = stop < 0 ? after : after.slice(0, stop);
+    return !!draft && entries.some(row => row.kind === "copyable" && entry(row.get()) === draft);
+  };
 
   /** A row clicked: the field edited is saved, the row selected, and it opens (an edit) or does what it does. */
   const activateRow = (item: SettingItem, idx: number) =>
@@ -474,17 +494,18 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
     // A field with a list: as the guided setup's, open ↑/↓ choose in it and Esc closes it, closed ↓ opens it. Open
-    // with none chosen (nothing matches), Enter saves what was typed.
+    // with none chosen (nothing matches), Enter saves what was typed: an entry listed already, nothing.
     const list = fieldList();
+    const save: KeyHintItem[] = draftListed() ? [] : [{ key: "enter", desc: " save", onClick: saveEdit }];
     if (editing != null && (list === "chosen" || list === "open"))
       return [
-        list === "chosen" ? { key: "enter", desc: " choose" } : { key: "enter", desc: " save", onClick: saveEdit },
+        ...(list === "chosen" ? [{ key: "enter", desc: " choose" }] : save),
         { key: "↑/↓", desc: " navigate" },
         { key: "esc", desc: " close list" },
       ];
     if (editing != null)
       return [
-        { key: "enter", desc: " save", onClick: saveEdit },
+        ...save,
         ...(fieldList() === "closed" ? [{ key: "↓", desc: " open list" }] : []),
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
@@ -552,7 +573,11 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
             if (editing != null && activeItems()[editing]?.kind === "select") cancelEdit();
           }}
         >
-          <box flexDirection="column">
+          <box
+            flexDirection="column"
+            // A value edited on one line keeps its place: scrolled away, it would be typed in out of sight.
+            onMouseScroll={(event: MouseEvent) => editedField() && event.stopPropagation()}
+          >
             <For each={activeItems()}>
               {(item, itemIndex) => <MenuRow view={rowsView} item={item} index={itemIndex} />}
             </For>
@@ -561,9 +586,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         {/* Context-aware footer */}
         <DialogFooter
           left={
-            <Show when={notSaved()} fallback={<MoreMarker text={scrollMore.more()} />}>
+            <Show when={draftListed() || notSaved()} fallback={<MoreMarker text={scrollMore.more()} />}>
               <text wrapMode="none" fg={t().error}>
-                {NOT_SAVED}
+                {draftListed() ? ALREADY_LISTED : NOT_SAVED}
               </text>
             </Show>
           }

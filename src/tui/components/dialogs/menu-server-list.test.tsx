@@ -221,17 +221,37 @@ test("the wheel scrolling the chosen job out of the list chooses one it shows: T
   }
 });
 
-test("the wheel over the Menu's other rows closes the list: it never stays behind, over them", async () => {
+test("an address listed already, typed whole: the footer says so, and has no save", async () => {
   const { setup, screen, answer } = await openNewJob(24);
   try {
     await screen.key("ARROW_DOWN");
     answer(JOBS);
     await waitForFrame(setup, "Built from shop");
-    const { x } = screen.point("New job");
-    const y = screen.lineIndex("New job") - 1;
-    for (let wheel = 0; wheel < 7; wheel++) await setup.mockMouse.scroll(x, y, "down");
-    await waitForFrame(setup, frame => !frame.includes("Built from shop"));
-    expect(screen.frame()).not.toContain("┌");
+    await screen.type(SHOP);
+    const frame = await waitForFrame(setup, "Already listed");
+    expect(frame).toMatch(/│ shop\s+✓ │/);
+    expect(frame).not.toContain("enter save");
+    await screen.key("ESCAPE");
+    expect(await waitForFrame(setup, "↓ open list")).not.toContain("enter save");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("the wheel over the Menu's other rows doesn't move them while a field is edited: its list stays under it", async () => {
+  const { setup, screen, answer } = await openNewJob(20);
+  try {
+    await screen.key("ARROW_DOWN");
+    answer(JOBS);
+    await waitForFrame(setup, "Built from shop");
+    const field = screen.lineIndex("New job");
+    const y = screen.lineIndex("Cache count");
+    for (const direction of ["up", "up", "down", "down", "down"] as const)
+      await setup.mockMouse.scroll(screen.point("Cache count").x, y, direction);
+    await screen.flush();
+    expect(screen.lineIndex("New job")).toBe(field);
+    expect(screen.frame()).toContain("Built from shop");
+    expect(screen.frame()).toContain("enter choose");
   } finally {
     await setup.dispose();
   }

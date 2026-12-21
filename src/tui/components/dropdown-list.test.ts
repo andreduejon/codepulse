@@ -1,5 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { chosenIndex, dropdownList, followTop, LIST_LIMIT, listRows, stepFrom, visibleLines } from "./dropdown-list";
+import {
+  chosenIndex,
+  dropdownList,
+  followTop,
+  LIST_LIMIT,
+  listRows,
+  stepFrom,
+  visibleLines,
+  wheelTo,
+} from "./dropdown-list";
 
 const values = (...names: string[]) => names.map(value => ({ value }));
 const shown = (lines: ReturnType<typeof dropdownList>["lines"]) =>
@@ -19,6 +28,17 @@ describe("dropdownList", () => {
     expect(shown(lines).slice(-2)).toEqual(["# 100 of 102 · type to narrow", "# 1 more · type to find one"]);
     // Typing finds what was shown only to typing, and nothing is hidden then.
     expect(shown(dropdownList(all, "hid").lines)).toEqual(["hidden"]);
+  });
+  test("the value typed whole is in the list, past the first 100 holding it too, and chosen", () => {
+    const shop = "https://ci/job/shop";
+    const all = [
+      ...Array.from({ length: LIST_LIMIT }, (_, at) => ({ value: `${shop}-${at}`, group: "Built from shop" })),
+      { value: shop, group: "Named after shop" },
+    ];
+    const { items, lines } = dropdownList(all, shop);
+    expect(items).toHaveLength(LIST_LIMIT);
+    expect(items[chosenIndex(items, null, shop)]?.value).toBe(shop);
+    expect(shown(lines).slice(-3)).toEqual(["# Named after shop", shop, "# 100 of 101 · type to narrow"]);
   });
 });
 
@@ -49,6 +69,16 @@ describe("chosenIndex", () => {
     expect(chosenIndex(jobs, null, "shop-api")).toBe(0);
     expect(chosenIndex(jobs, null, "sho")).toBe(0);
   });
+  test("a whole address the list doesn't have, none: Enter and Tab keep it as typed", () => {
+    const jobs = [{ value: "https://ci/job/demo/job/shop-nightly", label: "demo/shop-nightly" }];
+    expect(chosenIndex(jobs, null, "https://ci/job/demo/job/shop")).toBe(-1);
+    // A word still chooses the first holding it, and a choice made stays.
+    expect(chosenIndex(jobs, null, "demo/shop")).toBe(0);
+    expect(chosenIndex(jobs, jobs[0]?.value ?? null, "https://ci/job/demo/job/shop")).toBe(0);
+  });
+  test("none chosen (the wheel scrolled them away): none, whatever was typed", () => {
+    expect(chosenIndex(values("shop"), false, "shop")).toBe(-1);
+  });
 });
 
 describe("stepFrom", () => {
@@ -75,10 +105,51 @@ describe("listRows", () => {
 });
 
 describe("visibleLines", () => {
-  test("a header ending what shows while more follow is an empty line; at the end it stays", () => {
-    const { lines } = dropdownList([{ value: "a", group: "A" }, { value: "b", group: "B" }, ...values()], "");
-    expect(shown(visibleLines(lines, 0, 3))).toEqual(["# A", "a", "# "]);
-    expect(shown(visibleLines(lines, 1, 3))).toEqual(["a", "# B", "b"]);
+  const { lines } = dropdownList(
+    [
+      { value: "a", group: "A" },
+      { value: "b", group: "B" },
+      { value: "c", group: "B" },
+    ],
+    "",
+  );
+  test("a header ending what shows while more follow stays: without a gap, alone; with one, its first value in it", () => {
+    expect(shown(visibleLines(lines, 0, 3).shown)).toEqual(["# A", "a", "# B"]);
+    expect(shown(visibleLines(lines, 1, 3).shown)).toEqual(["a", "# B", "b"]);
+    expect(shown(visibleLines(lines, 0, 3, 1).shown)).toEqual(["# A", "a", "# B", "b"]);
+    expect(visibleLines(lines, 0, 3, 1).end).toBe(4);
+  });
+  test("each line the wheel moves shows as many lines, never two empty ones", () => {
+    const { lines: long } = dropdownList(
+      Array.from({ length: 12 }, (_, at) => ({ value: `v${at}`, group: `G${Math.floor(at / 2)}` })),
+      "",
+    );
+    for (let top = 0; top + 4 <= long.length; top++) {
+      const { shown: lines } = visibleLines(long, top, 4, 1);
+      expect(lines).toHaveLength(5);
+      expect(lines.filter(line => "header" in line && line.header === "").length).toBeLessThanOrEqual(1);
+    }
+    // At the end, the gap's empty line.
+    expect(shown(visibleLines(long, long.length - 4, 4, 1).shown).at(-1)).toBe("# ");
+  });
+});
+
+describe("wheelTo", () => {
+  /** One job to choose, then twelve listed already. */
+  const { lines } = dropdownList(
+    [
+      { value: "first", group: "Built from shop" },
+      ...Array.from({ length: 12 }, (_, at) => ({ value: `z${at}`, group: "Built from shop", added: true })),
+      { value: "last", group: "Built from shop" },
+    ],
+    "",
+  );
+  test("the chosen value scrolled away, the nearest shown is chosen, else none: Tab never takes one unseen", () => {
+    expect(wheelTo(lines, 4, 0, 1, true)).toEqual({ top: 1 });
+    expect(wheelTo(lines, 4, 1, 1, true)).toEqual({ top: 2, chosen: false });
+    expect(wheelTo(lines, 4, 10, 1, true)).toEqual({ top: 11, chosen: "last" });
+    // None chosen stays none.
+    expect(wheelTo(lines, 4, 2, -1, false)).toEqual({ top: 1 });
   });
 });
 

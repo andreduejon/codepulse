@@ -1,7 +1,7 @@
 /**
  * A field's open list as lines, without drawing it: which values it holds of what was typed, its headers and muted
- * lines, which value is chosen, where ↑/↓ go and which lines show. `dropdown-field.tsx` draws it, its server's line
- * (`Loading from Jenkins…`) pinned above these.
+ * lines, which value is chosen, where ↑/↓ and the wheel go and which lines show. `dropdown-field.tsx` draws it, its
+ * server's line (`Loading from Jenkins…`) pinned above these.
  */
 import { matchingSuggestions, type Suggestion } from "../../core/settings/suggestions";
 
@@ -14,14 +14,28 @@ export const LIST_LIMIT = 100;
  */
 export type ListLine = { header: string; muted?: boolean } | { item: Suggestion; at: number };
 
+/** A value that can be chosen: not one added already. */
+const choosable = (item: Suggestion | undefined) => !!item && !item.added;
+
 /**
- * The list for what was typed (nothing: all it shows before typing): the first `LIST_LIMIT` values holding it, under
- * each group's header, and after them how many more there are (`100 of 640 · type to narrow`, `212 more · type to find
- * one` for those shown only to typing).
+ * Whether `text` typed is this value whole: its address, or its label (a job's path) when it can be chosen, as a label
+ * may be a start of others' too.
+ */
+const typedWhole = (item: Suggestion, text: string) => item.value === text || (choosable(item) && item.label === text);
+
+/**
+ * The list for what was typed (nothing: all it shows before typing): the first `LIST_LIMIT` values holding it, the one
+ * typed whole always among them, under each group's header, and after them how many more there are (`100 of 640 ·
+ * type to narrow`, `212 more · type to find one` for those shown only to typing).
  */
 export function dropdownList(all: readonly Suggestion[], typed: string) {
   const matching = matchingSuggestions(all, typed);
-  const items = matching.slice(0, LIST_LIMIT);
+  const text = typed.trim();
+  const whole = text ? matching.findIndex(item => typedWhole(item, text)) : -1;
+  const items =
+    whole >= LIST_LIMIT
+      ? [...matching.slice(0, LIST_LIMIT - 1), matching[whole] as Suggestion]
+      : matching.slice(0, LIST_LIMIT);
   const hidden = typed.trim() ? 0 : all.length - matching.length;
   const ends = [
     ...(matching.length > LIST_LIMIT ? [`${LIST_LIMIT} of ${matching.length} · type to narrow`] : []),
@@ -43,24 +57,29 @@ export function dropdownList(all: readonly Suggestion[], typed: string) {
  */
 export type ListState = "none" | "closed" | "chosen" | "open";
 
-/** A value that can be chosen: not one added already. */
-const choosable = (item: Suggestion | undefined) => !!item && !item.added;
+/**
+ * The value chosen in the open list: its value, null for the one `chosenIndex` finds (just typed), or false for none
+ * (the wheel scrolled every one that can be chosen away): Enter and Tab take what was typed.
+ */
+export type Chosen = string | null | false;
 
 /**
  * The chosen value's place in the list. `chosen` is held by its value, wherever the list has it now (a server's answer
  * arriving above it moves its line, not the choice): what ↑/↓ or a click chose, or what the field held as the list
- * opened. None held (just typed), or not in the list: the one whose value or label is what was typed (`typed`), else the
- * first that can be chosen as the list is now, so a server's values arriving above it are chosen instead. -1: none can
- * be, or the address typed is one added already: Enter and Tab take what was typed.
+ * opened. None held (just typed), or not in the list: the one typed whole (`typed`, `typedWhole`), else the first that
+ * can be chosen as the list is now, so a server's values arriving above it are chosen instead. -1: none can be, none is
+ * (`false`), the address typed is one added already, or a whole address typed (`://`) the list doesn't have: Enter and
+ * Tab take what was typed.
  */
-export function chosenIndex(items: readonly Suggestion[], chosen: string | null, typed = ""): number {
+export function chosenIndex(items: readonly Suggestion[], chosen: Chosen, typed = ""): number {
+  if (chosen === false) return -1;
   const at = chosen === null ? -1 : items.findIndex(item => item.value === chosen && choosable(item));
   if (at >= 0) return at;
   const text = typed.trim();
-  // A whole address typed is that one, not the first holding it (`…/job/shop`, not `…/job/shop-web`); one added
-  // already, none. A label typed whole may be a start of others' too: only one that can be chosen is.
-  const exact = text ? items.findIndex(item => item.value === text || (choosable(item) && item.label === text)) : -1;
+  const exact = text ? items.findIndex(item => typedWhole(item, text)) : -1;
   if (exact >= 0) return choosable(items[exact]) ? exact : -1;
+  // A whole address isn't a start of another's (`…/job/shop`, not `…/job/shop-nightly`): it is kept as typed.
+  if (text.includes("://")) return -1;
   return items.findIndex(choosable);
 }
 
@@ -95,13 +114,42 @@ export function listRows(lines: number, values: number, room: number) {
   return { rows: shown - (scrolls ? 1 + gap : 0), gap, scrolls };
 }
 
-/** The lines shown from `top`: a header ending them while more follow is an empty line, its values below `↓ more`. */
-export const visibleLines = (lines: readonly ListLine[], top: number, rows: number): ListLine[] =>
-  lines
-    .slice(top, top + rows)
-    .map((line, at, shown) =>
-      at === shown.length - 1 && "header" in line && !line.muted && top + rows < lines.length ? { header: "" } : line,
-    );
+/**
+ * The lines shown from `top`: `rows` of them, then, with a `gap`, an empty line before `↓ more`. A header ending them
+ * while more follow keeps its place, never left without its value: in the gap's line its first value shows, so the
+ * list keeps its height as it scrolls. `end`: the line after the last shown.
+ */
+export function visibleLines(lines: readonly ListLine[], top: number, rows: number, gap = 0) {
+  const shown = lines.slice(top, top + rows);
+  let end = top + shown.length;
+  const last = shown.at(-1);
+  const next = lines[end];
+  if (gap && last && "header" in last && !last.muted && next) {
+    shown.push(next);
+    end++;
+  } else if (gap) shown.push({ header: "" });
+  return { shown, end };
+}
+
+/**
+ * The wheel a line `down` or up from `top`: the first line shown then, and, when the chosen value's line (`at`, -1:
+ * none chosen) scrolls out of sight, the one chosen instead: the nearest that can be chosen shown, else none (`false`).
+ * Tab never takes one unseen.
+ */
+export function wheelTo(
+  lines: readonly ListLine[],
+  rows: number,
+  top: number,
+  at: number,
+  down: boolean,
+): { top: number; chosen?: Chosen } {
+  const next = within(lines.length, rows, top + (down ? 1 : -1));
+  if (at < 0 || (at >= next && at < next + rows)) return { top: next };
+  const inView = lines
+    .slice(next, next + rows)
+    .flatMap(line => ("item" in line && choosable(line.item) ? [line.item.value] : []));
+  return { top: next, chosen: (down ? inView[0] : inView.at(-1)) ?? false };
+}
 
 /**
  * The first line to show so the chosen value's line (`at`) shows, with what can't be chosen right above it (its

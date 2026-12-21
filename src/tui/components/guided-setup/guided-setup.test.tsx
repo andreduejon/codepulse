@@ -1273,10 +1273,11 @@ test("a long list never ends on a header without its values, and its last line s
       await d.arrow("down");
       let frame = await d.wait("│ ↓  more");
       expect(frame).toContain("job/search");
-      expect(frame).not.toContain("│ Others");
       const shown = frame.split("\n");
       const listLine = shown.findIndex(line => line.includes("│ ↓  more"));
-      expect(shown[listLine - 1]).toMatch(/│\s+│/);
+      // A header ending what shows has its first value under it, in the empty line's place.
+      expect(shown[listLine - 2]).toContain("│ Others");
+      expect(shown[listLine - 1]).toContain("job/billing");
       const listColumn = shown[listLine]?.indexOf("more") ?? 0;
       for (let i = 0; i < 6; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "down");
       frame = await d.wait("│ ↑  more");
