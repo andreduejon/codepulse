@@ -62,6 +62,37 @@ test("a click or a double click on text copies nothing and leaves no highlight",
   });
 });
 
+test("a click that slips one cell selects the row and copies nothing", async () => {
+  copy = spyOn(testClipboard, "copy");
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Base commit here");
+    expect(a.state.cursorIndex()).toBe(0);
+    const word = at(a, "Base commit here");
+    // Pressed on the `e` of `Base`, let go on the space after it.
+    await a.setup.mockMouse.drag(word.x + 3, word.y, word.x + 4, word.y);
+    await eventually(() => expect(a.state.cursorIndex()).toBe(1));
+    await settle(a.setup);
+    expect(a.setup.renderer.hasSelection).toBe(false);
+    expect(copy).not.toHaveBeenCalled();
+  });
+});
+
+test("a theme changed while a copy is marked is still followed after", async () => {
+  copy = spyOn(testClipboard, "copy");
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Base commit here");
+    const { renderer } = a.setup;
+    const word = at(a, "Base commit here");
+    await a.setup.mockMouse.drag(word.x, word.y, word.end, word.y);
+    await eventually(() => expect(copy).toHaveBeenCalled());
+    a.themeState.setTheme("nord");
+    await waitFor(() => !renderer.hasSelection);
+    a.themeState.setTheme("catppuccin-mocha");
+    await settle();
+    expect(renderer.selectionBg).toEqual(rgba(dragSelectionBg(a.themeState.theme()) ?? ""));
+  });
+});
+
 test("a copy the clipboard refused flashes in the error's colour", async () => {
   copy = spyOn(testClipboard, "copy").mockReturnValue(false);
   await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {

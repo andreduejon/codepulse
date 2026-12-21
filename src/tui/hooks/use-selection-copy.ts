@@ -51,9 +51,11 @@ export function useSelectionCopy(): void {
   let alive = true;
   /** A drag's mark: tinted toward the copy's colour (a theme whose background isn't a colour: inverted cells). */
   const dragging = () => renderer.setSelectionColors(dragSelectionBg(t()), undefined);
-  // Set again with the theme, unless a copy is marked now: it goes back to it once it clears.
+  // Set again with the theme, unless a copy is marked now: it goes back to it once it clears. The theme is read on
+  // every run, so a theme changed while a copy is marked is still followed after.
   createEffect(() => {
-    if (timer === undefined) dragging();
+    const bg = dragSelectionBg(t());
+    if (timer === undefined) renderer.setSelectionColors(bg, undefined);
   });
   const flash = (selection: Selection, copied: boolean) => {
     if (!alive || renderer.getSelection() !== selection) return;

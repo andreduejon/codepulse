@@ -1,4 +1,4 @@
-import { type BoxRenderable, MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
+import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show } from "solid-js";
 import packageJson from "../../../package.json";
 import type {
@@ -348,12 +348,12 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                       if (!blocked() && selectable(row())) setHovered(row().id);
                     }}
                     onMouseOut={() => setHovered(null)}
-                    onMouseDown={event => {
-                      if (event.button !== MouseButton.LEFT || blocked() || !selectable(row())) return;
-                      if (row().kind !== "file") event.preventDefault();
-                      event.stopPropagation();
-                      setCursor(index);
-                    }}
+                    {...onClick(
+                      () => {
+                        if (!blocked() && selectable(row())) setCursor(index);
+                      },
+                      { stop: true },
+                    )}
                   >
                     <Show
                       when={asFile(row())}

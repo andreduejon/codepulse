@@ -340,6 +340,18 @@ test("theme footer select hover is text-only and only left-click saves without c
   });
 });
 
+test("a drag over a theme's row picks nothing; a click still does", async () => {
+  await withSetup(await mountTheme({ mouse: true }), async d => {
+    const at = d.point("Nord", 0);
+    await d.mockMouse.drag(at.x, at.y, at.x + "Nord".length - 1, at.y);
+    await d.flush();
+    expect(d.theme.themeName()).toBe("catppuccin-mocha");
+    expect(d.onSelect).not.toHaveBeenCalled();
+    await d.click("Nord");
+    expect(d.onSelect).toHaveBeenLastCalledWith("nord");
+  });
+});
+
 test("hover only highlights, click and Enter save without closing, close discards preview, wheel only scrolls", async () => {
   await withSetup(await mountTheme({ custom: [derivedTheme], mouse: true }), async d => {
     const originalTheme = d.theme.themeName();

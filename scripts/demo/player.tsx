@@ -167,8 +167,8 @@ export async function play(config: PlayConfig): Promise<number> {
       case "drag": {
         const from = span(step.from);
         const to = span(step.to);
-        // Let go just past the last column: a selection ends before the cell the mouse is on.
-        await setup.mockMouse.drag(from.start, from.y, to.end + 1, to.y);
+        // Let go on the last column: a selection takes the cell the mouse is let go on.
+        await setup.mockMouse.drag(from.start, from.y, to.end, to.y);
         return settle();
       }
       case "scroll": {

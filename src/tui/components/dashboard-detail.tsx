@@ -1,4 +1,4 @@
-import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
+import type { ScrollBoxRenderable } from "@opentui/core";
 import { type Accessor, createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { CommitInfo } from "../../core/dashboard/load";
@@ -169,11 +169,9 @@ export function DashboardDetail(
                   flexDirection="column"
                   onMouseOver={() => setHoveredTab(tab.id)}
                   onMouseOut={() => setHoveredTab(null)}
-                  onMouseDown={mouse => {
-                    if (mouse.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                    mouse.preventDefault();
-                    props.onSelectTab?.(tab.id);
-                  }}
+                  {...onClick(() => {
+                    if (props.mouseEnabled?.() !== false) props.onSelectTab?.(tab.id);
+                  })}
                 >
                   <box border={["top"]} borderStyle="single" borderColor={line()} flexShrink={0} />
                   <box flexDirection="row" justifyContent="center" flexShrink={0}>

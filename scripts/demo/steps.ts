@@ -27,7 +27,7 @@ export type Step =
   | { kind: "click"; target: Target }
   | { kind: "dblclick"; target: Target }
   | { kind: "hover"; target: Target }
-  /** Presses at `from`'s first column and lets go past `to`'s last: a text alone drags over it, start to end. */
+  /** Presses at `from`'s first column and lets go on `to`'s last: a text alone drags over it, start to end. */
   | { kind: "drag"; from: Target; to: Target }
   | { kind: "scroll"; direction: "up" | "down" | "left" | "right"; repeat: number; target: Target | null }
   | { kind: "sleep"; ms: number }

@@ -423,6 +423,24 @@ test("a single click on a badge that opens something opens it; on a row's text i
   }
 });
 
+test("a drag over a graph row's badge copies its name and opens nothing", async () => {
+  const opened = mock((_index: number, _opens?: unknown) => {});
+  const { setup } = await render([], opened, [ref("main", "branch")]);
+  try {
+    const y = setup
+      .captureCharFrame()
+      .split("\n")
+      .findIndex(line => line.includes(" main "));
+    const x = (setup.captureCharFrame().split("\n")[y] ?? "").indexOf(" main ") + 1;
+    await setup.mockMouse.drag(x, y, x + "main".length - 1, y);
+    await setup.renderOnce();
+    expect(setup.renderer.getSelection()?.getSelectedText()).toBe("main");
+    expect(opened).not.toHaveBeenCalled();
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("a hovered pull request's chip that goes (closed, folded into +N) takes its tooltip and its merge preview along", async () => {
   const [pulls, setPulls] = createSignal<readonly ProviderRef[]>([pullRef(118, TITLE)]);
   const { setup, app, moveTo } = await render(pulls, undefined, [ref("main", "branch")]);

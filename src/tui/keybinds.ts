@@ -66,6 +66,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
         ["q", "Quit"],
         ["tab", "Next view"],
         ["shift tab", "Previous view"],
+        ["drag over text", "Copy it as the mouse is let go (Shift: the terminal's own selection)"],
       ],
       1,
     ),
@@ -109,6 +110,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
       ["ctrl+z / ctrl+y", "Undo / redo in a prompt"],
       ["esc", "Close"],
       ["↑/↓", "Move selection"],
+      ["↓ in a field", "Open its list"],
       ["←/→  or  h/l", "Switch tabs"],
     ]),
     ...section("Colour theme", [

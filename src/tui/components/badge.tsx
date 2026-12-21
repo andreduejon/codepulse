@@ -89,9 +89,7 @@ export default function Badge(
 
   return (
     <text
-      // A clickable badge's text can be dragged over to copy it (its click waits for the release); the graph's leaves
-      // the mouse to its row.
-      selectable={interactive() && !props.onClick ? false : undefined}
+      // Its text can be dragged over to copy it: a click waits for the release, its own or its row's (the graph's).
       flexShrink={props.noShrink ? 0 : undefined}
       wrapMode="none"
       fg={fgColor()}

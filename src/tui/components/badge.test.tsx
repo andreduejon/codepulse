@@ -30,9 +30,8 @@ test("a clickable badge's text is copied by a drag, which doesn't click it; a cl
   await withSetup({ ...setup, ...screenHelpers(setup) }, async b => {
     await b.flush();
     const at = b.point("Dashboard", 0);
-    await b.mockMouse.drag(at.x, at.y, at.x + "Dashboard".length, at.y);
-    // The drag ends past the name, on the badge's padding.
-    await eventually(() => expect(copy).toHaveBeenCalledWith("Dashboard "));
+    await b.mockMouse.drag(at.x, at.y, at.x + "Dashboard".length - 1, at.y);
+    await eventually(() => expect(copy).toHaveBeenCalledWith("Dashboard"));
     expect(clicked).not.toHaveBeenCalled();
     await b.click("Dashboard");
     expect(clicked).toHaveBeenCalledTimes(1);

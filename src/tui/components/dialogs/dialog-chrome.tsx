@@ -1,6 +1,6 @@
-import { MouseButton } from "@opentui/core";
 import { createSignal, For, type JSX, Show } from "solid-js";
 import { useT } from "../../hooks/use-t";
+import { onClick } from "../../utils/click";
 import { KeyHint } from "../key-hint";
 import { TITLE_SEP } from "./title-utils";
 
@@ -76,12 +76,7 @@ export function DialogTitleBar(props: Readonly<{ title: string | JSX.Element; on
             fg={hovered() ? t().foreground : t().foregroundMuted}
             onMouseOver={() => setHovered(true)}
             onMouseOut={() => setHovered(false)}
-            onMouseDown={event => {
-              if (event.button !== MouseButton.LEFT) return;
-              event.preventDefault();
-              event.stopPropagation();
-              props.onClose?.();
-            }}
+            {...onClick(() => props.onClose?.(), { stop: true })}
           >
             <span style={{ fg: t().foreground }}>esc</span>
             {" close"}
@@ -148,12 +143,7 @@ export function DialogTabs<T extends string>(
               flexDirection="column"
               onMouseOver={() => setHovered(() => tab.id)}
               onMouseOut={() => setHovered(null)}
-              onMouseDown={event => {
-                if (event.button !== MouseButton.LEFT) return;
-                event.preventDefault();
-                event.stopPropagation();
-                props.onSelect(tab.id);
-              }}
+              {...onClick(() => props.onSelect(tab.id), { stop: true })}
             >
               <box border={["top"]} borderStyle="single" borderColor={lineColor()} flexShrink={0} />
               <box flexDirection="row" justifyContent="center" flexShrink={0}>
