@@ -1,6 +1,7 @@
 /**
  * A field's open list as lines, without drawing it: which values it holds of what was typed, its headers and muted
- * lines, which value is chosen, where ↑/↓ go and which lines show. `dropdown-field.tsx` draws it.
+ * lines, which value is chosen, where ↑/↓ go and which lines show. `dropdown-field.tsx` draws it, its server's line
+ * (`Loading from Jenkins…`) pinned above these.
  */
 import { matchingSuggestions, type Suggestion } from "../../core/settings/suggestions";
 
@@ -8,17 +9,17 @@ import { matchingSuggestions, type Suggestion } from "../../core/settings/sugges
 export const LIST_LIMIT = 100;
 
 /**
- * A line of the open list: a group's header (bold, in the accent, as the Menu's), a muted line (what its server is
- * doing atop it, `100 of 640` ending it), or a value at its place among the values.
+ * A line of the open list: a group's header (bold, in the accent, as the Menu's), a muted line (`100 of 640` ending
+ * it), or a value at its place among the values.
  */
 export type ListLine = { header: string; muted?: boolean } | { item: Suggestion; at: number };
 
 /**
  * The list for what was typed (nothing: all it shows before typing): the first `LIST_LIMIT` values holding it, under
- * each group's header, its server's line (`Loading from Jenkins…`) first, and after them how many more there are
- * (`100 of 640 · type to narrow`, `212 more · type to find one` for those shown only to typing).
+ * each group's header, and after them how many more there are (`100 of 640 · type to narrow`, `212 more · type to find
+ * one` for those shown only to typing).
  */
-export function dropdownList(all: readonly Suggestion[], typed: string, status: string | null | undefined) {
+export function dropdownList(all: readonly Suggestion[], typed: string) {
   const matching = matchingSuggestions(all, typed);
   const items = matching.slice(0, LIST_LIMIT);
   const hidden = typed.trim() ? 0 : all.length - matching.length;
@@ -27,7 +28,6 @@ export function dropdownList(all: readonly Suggestion[], typed: string, status: 
     ...(hidden > 0 ? [`${hidden} more · type to find one`] : []),
   ];
   const lines: ListLine[] = [
-    ...(status ? [{ header: status, muted: true }] : []),
     ...items.flatMap((item, at): ListLine[] => [
       ...(item.group !== undefined && item.group !== items[at - 1]?.group ? [{ header: item.group }] : []),
       { item, at },
@@ -47,12 +47,14 @@ export type ListState = "none" | "closed" | "chosen" | "open";
 const choosable = (item: Suggestion | undefined) => !!item && !item.added;
 
 /**
- * The chosen value's place in the list, by its value (a server's answer arriving above it moves its line, not the
- * choice): none there, the first that can be chosen while `first`, else -1.
+ * The chosen value's place in the list. `chosen` is held by its value, wherever the list has it now (a server's answer
+ * arriving above it moves its line, not the choice): what ↑/↓ or a click chose, or what the field held as the list
+ * opened. None held (just typed), or not in the list: the first that can be chosen as the list is now, so a server's
+ * values arriving above it are chosen instead. -1: none can be.
  */
-export function chosenIndex(items: readonly Suggestion[], chosen: string | null, first: boolean): number {
+export function chosenIndex(items: readonly Suggestion[], chosen: string | null): number {
   const at = chosen === null ? -1 : items.findIndex(item => item.value === chosen && choosable(item));
-  return at >= 0 || !first ? at : items.findIndex(choosable);
+  return at >= 0 ? at : items.findIndex(choosable);
 }
 
 /** The next value that can be chosen from `at`, a step at a time, round: -1 when every one is added already. */
@@ -67,6 +69,31 @@ export function stepFrom(items: readonly Suggestion[], at: number, by: 1 | -1): 
 
 /** `top` kept so `rows` lines show from it, the list's end at the bottom at most. */
 export const within = (lines: number, rows: number, top: number) => Math.max(0, Math.min(top, lines - rows));
+
+/** The open list's most values: ↑/↓ move it through the rest. Its headers and muted lines besides. */
+const LIST_ROWS = 7;
+
+/**
+ * How many of the list's `lines` (`values` of them values) show in `room` screen lines: at most `LIST_ROWS` values,
+ * their headers and muted lines besides, at least three lines (a value, and its header or another, and `↓ more`).
+ * Longer than that, its last line says which way there is more, an empty line (`gap`) before it where there is room.
+ */
+export function listRows(lines: number, values: number, room: number) {
+  const wanted = LIST_ROWS + lines - values;
+  const most = lines > wanted ? wanted + 2 : wanted;
+  const shown = Math.min(lines, Math.max(3, Math.min(most, room)));
+  const scrolls = lines > shown;
+  const gap = scrolls && shown > 3 ? 1 : 0;
+  return { rows: shown - (scrolls ? 1 + gap : 0), gap, scrolls };
+}
+
+/** The lines shown from `top`: a header ending them while more follow is an empty line, its values below `↓ more`. */
+export const visibleLines = (lines: readonly ListLine[], top: number, rows: number): ListLine[] =>
+  lines
+    .slice(top, top + rows)
+    .map((line, at, shown) =>
+      at === shown.length - 1 && "header" in line && !line.muted && top + rows < lines.length ? { header: "" } : line,
+    );
 
 /**
  * The first line to show so the chosen value's line (`at`) shows, with what can't be chosen right above it (its

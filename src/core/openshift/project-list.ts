@@ -17,7 +17,7 @@ export function openShiftNamespaceLookup(
     tokens: adapters.token,
     settings,
     key: [server],
-    ask: async token =>
-      (await adapters.api.listProjects(server, token)).map(name => ({ value: name, group: ON_THE_SERVER })),
+    ask: async (token, signal) =>
+      (await adapters.api.listProjects(server, token, signal)).map(name => ({ value: name, group: ON_THE_SERVER })),
   });
 }

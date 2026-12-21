@@ -1,4 +1,4 @@
-import { tokenLookup } from "../settings/lookup";
+import { type KeepAnswer, tokenLookup } from "../settings/lookup";
 import type { LookupRepo, Suggestion, SuggestionLookup } from "../settings/suggestions";
 import { tokenSourceName } from "../token";
 import type { JenkinsSettings } from "./definition";
@@ -76,34 +76,41 @@ const comparable = (text: string) =>
 /**
  * The jobs as a field's list offers them: those whose last build checked out this repository's remote under `Built
  * from <name>`, then those whose path has the repository's name, then its group, as whole words under `Named after
- * <name>` and `Named after <group>`. The rest under `Other jobs`, shown only once something is typed while any
- * matches: a server's hundreds of other jobs would bury them. Each group by path.
+ * <name>` and `Named after <group>`. One last built from another repository is never named after this one's name
+ * (`shop-web` for `shop`). The rest under `Other jobs`, shown only once something is typed while any matches: a server's
+ * hundreds of other jobs would bury them. Each group by path.
  */
 export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: LookupRepo): Suggestion[] {
   const own = repo.remoteUrl.trim() ? remoteKey(repo.remoteUrl) : null;
   const name = comparable(repo.name);
   const group = comparable(repo.group);
-  const holds = (job: ListedJenkinsJob, word: string) => !!word && `-${comparable(job.path)}-`.includes(`-${word}-`);
-  const builds = (job: ListedJenkinsJob) => !!own && job.remotes.some(remote => remoteKey(remote) === own);
-  const rank = (job: ListedJenkinsJob) => (builds(job) ? 0 : holds(job, name) ? 1 : holds(job, group) ? 2 : 3);
   const headers = [
     builtFromHeader(repo.name.trim()),
     namedAfterHeader(repo.name.trim()),
     namedAfterHeader(repo.group.trim()),
     OTHER_JOBS,
   ];
-  const matches = jobs.some(job => rank(job) < 3);
-  /** The remote it was built from: this repository's, when one of its last build's is. */
-  const builtFrom = (job: ListedJenkinsJob) => job.remotes.find(remote => remoteKey(remote) === own) ?? job.remotes[0];
-  return [...jobs]
-    .sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
-    .map(job => ({
+  // Each job ranked once: a server's thousands of jobs would read their remotes again at every comparison.
+  const ranked = jobs.map(job => {
+    const keys = job.remotes.map(remoteKey);
+    const at = own ? keys.indexOf(own) : -1;
+    const path = `-${comparable(job.path)}-`;
+    const holds = (word: string) => !!word && path.includes(`-${word}-`);
+    const elsewhere = !!own && keys.length > 0 && at < 0;
+    const rank = at >= 0 ? 0 : !elsewhere && holds(name) ? 1 : holds(group) ? 2 : 3;
+    /** The remote it was built from: this repository's, when one of its last build's is. */
+    return { job, rank, builtFrom: job.remotes[Math.max(0, at)] };
+  });
+  const matches = ranked.some(one => one.rank < 3);
+  return ranked
+    .sort((a, b) => a.rank - b.rank || a.job.path.localeCompare(b.job.path))
+    .map(({ job, rank, builtFrom }) => ({
       value: job.url,
       label: job.path,
-      group: headers[rank(job)],
-      ...(matches && rank(job) === 3 ? { typedOnly: true } : {}),
+      group: headers[rank],
+      ...(matches && rank === 3 ? { typedOnly: true } : {}),
       // The setup's help shows its address above this.
-      ...(builtFrom(job) ? { about: `Last built from ${shownRemote(builtFrom(job) ?? "")}.` } : {}),
+      ...(builtFrom ? { about: `Last built from ${shownRemote(builtFrom)}.` } : {}),
     }));
 }
 
@@ -117,13 +124,14 @@ const serverIn = (jobs: readonly { url: string }[] | undefined) =>
 /**
  * New job's list from Jenkins: the server of this repository's jobs, else of another repository's (`others`, read only
  * then) signing in with the same username and token, so a token goes only where it is used already. None without a
- * username or a token.
+ * username or a token. The server's jobs are asked once for every repository (`keep`), each ranking them its own way.
  */
 export function jenkinsJobLookup(
   adapters: Pick<JenkinsAdapters, "api" | "token">,
   settings: JenkinsSettings,
   repo: LookupRepo,
   others: () => readonly JenkinsSettings[],
+  keep: KeepAnswer = (_key, ask) => ask(),
 ): SuggestionLookup | undefined {
   const username = settings.username?.trim();
   if (!username) return undefined;
@@ -149,6 +157,10 @@ export function jenkinsJobLookup(
     tokens: adapters.token,
     settings,
     key: [server, username, repo.remoteUrl, repo.group, repo.name],
-    ask: async token => jenkinsJobSuggestions(await adapters.api.listJobs(server, username, token), repo),
+    ask: async (token, signal) => {
+      const login = ["Jenkins jobs", server, username, settings.tokenFrom ?? "variable", tokenSourceName(settings)];
+      const jobs = await keep(login.join("\n"), () => adapters.api.listJobs(server, username, token, signal), signal);
+      return jenkinsJobSuggestions(jobs, repo);
+    },
   });
 }

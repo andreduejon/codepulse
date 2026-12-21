@@ -53,7 +53,8 @@ export interface SuggestionLookup {
   source: string;
   /** The list's line when the server has none: `Jenkins lists no jobs.` */
   empty: string;
-  load: () => Promise<LookupResult>;
+  /** Asks the server: `signal` aborts once the field is left. */
+  load: (signal?: AbortSignal) => Promise<LookupResult>;
 }
 
 /**

@@ -535,7 +535,7 @@ test("ctrl+j as a terminal without Kitty keys sends it, a line feed, starts a ne
   });
 });
 
-test("at 80×24 Copy's list opens on the chosen copy, and the Menu's footer stays whole under it", async () => {
+test("at 80×24 Copy's list opens on the chosen copy, and the Menu's footer stays whole", async () => {
   using _file = promptsFile();
   await withSetup(await mountApp({ commits, width: 80, height: 24 }), async a => {
     await openPrompts(a);
@@ -548,8 +548,9 @@ test("at 80×24 Copy's list opens on the chosen copy, and the Menu's footer stay
     await waitForFrame(a.setup, frame => /Copy +Sonar · analysis +$/m.test(frame));
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "↑  more");
+    // No room below, it opens above over the Menu's title: the chosen copy among its lines, the footer whole.
     const copy = a.lineIndex("Copy");
-    expect(a.rows().findIndex((row, at) => at > copy && row.includes("Sonar · analysis"))).toBeGreaterThan(copy);
+    expect(a.rows().findIndex((row, at) => at !== copy && row.includes("│ Sonar · analysis"))).toBeGreaterThan(-1);
     expect(a.frame()).toContain("↑/↓ navigate · enter choose · esc cancel");
   });
 });

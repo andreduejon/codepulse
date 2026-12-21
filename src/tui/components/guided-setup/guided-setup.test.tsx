@@ -309,6 +309,23 @@ test("a theme picked, a value cycled and a switch flipped: Save lists and writes
   });
 });
 
+test("a drag over a switch flips nothing; a click still does", async () => {
+  await withSetup(await open({ saved: { group: "shop" }, firstRun: false }), async d => {
+    await d.tabTo(1, "Predefined");
+    await d.tabTo(1, "in one view");
+    await d.tabTo(1, "[Git]");
+    await d.arrow("down", 2);
+    const lines = d.frame().split("\n");
+    const y = lines.findLastIndex(line => line.includes("Show all branches"));
+    const x = (lines[y] ?? "").indexOf("Show all branches");
+    await d.setup.mockMouse.drag(x, y, x + "Show all branches".length - 1, y);
+    await settle(d.setup);
+    expect(lineOf(d.frame(), "Show all branches")).toContain("[on]");
+    await d.clickText("Show all branches", true);
+    await eventually(() => expect(lineOf(d.frame(), "Show all branches")).toContain("[off]"));
+  });
+});
+
 test("a click selects a row, a second edits it, a click on a suggestion puts it in the field and Enter takes it", async () => {
   await withSetup(await open(), async d => {
     const rowY = () =>

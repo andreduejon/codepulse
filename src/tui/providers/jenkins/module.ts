@@ -51,7 +51,7 @@ export const jenkinsModule = providerModule({
   colors: theme => ({ bg: theme.jenkinsBg, fg: theme.jenkinsFg }),
   setup: JENKINS_SETUP,
   lookups: {
-    "New job": ({ adapters, settings, repo, others }) => jenkinsJobLookup(adapters, settings, repo, others),
+    "New job": ({ adapters, settings, repo, others, keep }) => jenkinsJobLookup(adapters, settings, repo, others, keep),
   },
   menuItems: menu => buildJenkinsProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [jenkinsProvider.id]: jenkinsDetail },

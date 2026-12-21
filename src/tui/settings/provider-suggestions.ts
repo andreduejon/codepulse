@@ -79,6 +79,7 @@ export function lookupOf(
           ...providerSettings(configs.get(other.path) ?? {}, definition),
         }));
     },
+    keep: providers.lookups.keep,
   });
-  return lookup && { ...lookup, load: () => providers.lookups.load(lookup) };
+  return lookup && { ...lookup, load: signal => providers.lookups.load(lookup, signal) };
 }

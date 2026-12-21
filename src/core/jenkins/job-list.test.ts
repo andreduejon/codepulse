@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { createLookupCache } from "../settings/lookup";
 import type { TokenPort } from "../token";
 import type { JenkinsSettings } from "./definition";
 import {
@@ -118,6 +119,20 @@ describe("jenkinsJobSuggestions", () => {
     const [first] = jenkinsJobSuggestions([job("e-ant/e-ant-backend")], { ...repo, group: "", remoteUrl: "" });
     expect(first?.group).toBe("Named after e-ant-backend");
   });
+  test("a job last built from another repository is not named after this one's: shop-web is not shop's", () => {
+    const shop = { path: "/code/shop", remoteUrl: "git@github.com:demo/shop.git", group: "demo", name: "shop" };
+    const listed = jenkinsJobSuggestions(
+      [job("demo/shop-web", ["https://github.com/demo/shop-web.git"]), job("team/shop-deploy"), job("other/shop-web")],
+      shop,
+    );
+    expect(listed.map(s => [s.label, s.group])).toEqual([
+      // Never built: their names are all there is to go by.
+      ["other/shop-web", "Named after shop"],
+      ["team/shop-deploy", "Named after shop"],
+      // Built from shop-web: its group's, not its name's.
+      ["demo/shop-web", "Named after demo"],
+    ]);
+  });
 });
 
 describe("jenkinsJobLookup", () => {
@@ -174,6 +189,23 @@ describe("jenkinsJobLookup", () => {
       expect(await lookup?.load()).toEqual({ suggestions: [], failed: NO_JENKINS_SERVER });
     }
     expect(asked).toEqual([]);
+  });
+  test("the server's jobs are asked once for every repository and group, each ranking them its own way", async () => {
+    asked.length = 0;
+    const cache = createLookupCache();
+    const ranked = async (group: string) => {
+      const lookup = jenkinsJobLookup(
+        { api, token: tokens("t") },
+        settings({ jobs: [{ url: "https://own.example.com/job/x" }] }),
+        { ...repo, remoteUrl: "", name: "x", group },
+        () => [],
+        cache.keep,
+      );
+      return (await (lookup && cache.load(lookup)))?.suggestions.map(s => s.group);
+    };
+    expect(await ranked("e-ant")).toEqual(["Named after e-ant"]);
+    expect(await ranked("platform")).toEqual(["Other jobs"]);
+    expect(asked).toEqual(["https://own.example.com"]);
   });
   test("none without a username; without a server, the list says to add a job first", async () => {
     expect(

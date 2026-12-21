@@ -10,6 +10,7 @@ import type { DashboardEvent } from "../../core/dashboard/events";
 import type { GraphBadge } from "../../core/provider-model";
 import type { ProviderDefinition, ProviderSet } from "../../core/provider-set";
 import type { Requirement } from "../../core/requirements";
+import type { KeepAnswer } from "../../core/settings/lookup";
 import { type SettingsSection, tokenVariableOf } from "../../core/settings/provider-section";
 import type { LookupRepo, SuggestionLookup } from "../../core/settings/suggestions";
 import type { EventMark, LegendItem } from "../components/detail-legend";
@@ -86,6 +87,8 @@ export interface LookupContext<Adapters, Settings extends SettingsSection> {
   repo: LookupRepo;
   /** The other repositories' settings, read from the file when called: Jenkins' server while this one has no job. */
   others: () => readonly Settings[];
+  /** Keeps what its server answered until Reload, for every repository: Jenkins' jobs, each ranking them its own way. */
+  keep: KeepAnswer;
 }
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */

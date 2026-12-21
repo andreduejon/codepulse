@@ -1,4 +1,10 @@
-import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
+import {
+  type BoxRenderable,
+  MouseButton,
+  type MouseEvent,
+  type Renderable,
+  type ScrollBoxRenderable,
+} from "@opentui/core";
 import { batch, createEffect, createSignal, For, on, Show, untrack } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
@@ -374,6 +380,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   // ── Scrollbox ref and auto-scroll into view ──────────────────────
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  let dialogRef: BoxRenderable | undefined;
   const scrollMore = useScrollMore();
   const itemRefs = new Map<SettingItem, Renderable>();
   const selectedRef = () => {
@@ -443,7 +450,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     cancelEdit,
     showRows,
     listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),
-    listTop: () => scrollboxRef?.screenY,
+    // Its title and tabs too: a small screen's list covers them before it cuts its values (or its server's line).
+    listTop: () => (dialogRef ? dialogRef.screenY + 1 : undefined),
     // None while a row is edited: it would cover the field's list or editor.
     hoverTip: (target, text, note) =>
       hoverTip(target, target && text && editingIdx() == null ? { text, hint: note } : null),
@@ -501,6 +509,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   return (
     <DialogOverlay>
       <box
+        ref={box => {
+          dialogRef = box;
+        }}
         width={dialogWidth}
         height={dialogHeight()}
         backgroundColor={t().background}

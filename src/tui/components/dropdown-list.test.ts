@@ -1,40 +1,41 @@
 import { describe, expect, test } from "bun:test";
-import { chosenIndex, dropdownList, followTop, LIST_LIMIT, stepFrom } from "./dropdown-list";
+import { chosenIndex, dropdownList, followTop, LIST_LIMIT, listRows, stepFrom, visibleLines } from "./dropdown-list";
 
 const values = (...names: string[]) => names.map(value => ({ value }));
 const shown = (lines: ReturnType<typeof dropdownList>["lines"]) =>
   lines.map(line => ("header" in line ? `# ${line.header}` : line.item.value));
 
 describe("dropdownList", () => {
-  test("its server's line first, each group's header before its first value, how many more after them", () => {
+  test("each group's header before its first value, how many more after them", () => {
     const all = [
       { value: "a", group: "Built from shop" },
       { value: "b", group: "Other repositories" },
       ...Array.from({ length: LIST_LIMIT }, (_, at) => ({ value: `x${at}`, group: "Other repositories" })),
       { value: "hidden", typedOnly: true },
     ];
-    const { items, lines } = dropdownList(all, "", "Loading from Jenkins…");
+    const { items, lines } = dropdownList(all, "");
     expect(items).toHaveLength(LIST_LIMIT);
-    expect(shown(lines).slice(0, 4)).toEqual([
-      "# Loading from Jenkins…",
-      "# Built from shop",
-      "a",
-      "# Other repositories",
-    ]);
+    expect(shown(lines).slice(0, 3)).toEqual(["# Built from shop", "a", "# Other repositories"]);
     expect(shown(lines).slice(-2)).toEqual(["# 100 of 102 · type to narrow", "# 1 more · type to find one"]);
     // Typing finds what was shown only to typing, and nothing is hidden then.
-    expect(shown(dropdownList(all, "hid", null).lines)).toEqual(["hidden"]);
+    expect(shown(dropdownList(all, "hid").lines)).toEqual(["hidden"]);
   });
 });
 
 describe("chosenIndex", () => {
-  const items = [{ value: "a", added: true }, ...values("b", "c")];
-  test("the chosen value wherever it is now, an added one never; none there, the first that can be while asked", () => {
-    expect(chosenIndex(items, "c", false)).toBe(2);
-    expect(chosenIndex([{ value: "new" }, ...items], "c", false)).toBe(3);
-    expect(chosenIndex(items, "a", false)).toBe(-1);
-    expect(chosenIndex(items, null, true)).toBe(1);
-    expect(chosenIndex(items, "gone", false)).toBe(-1);
+  const added = { value: "added", added: true };
+  const shared = { value: "shared" };
+  const server = values("job-1", "job-2");
+  test.each([
+    ["nothing held: the first that can be", [added, shared], null, 1],
+    ["nothing held, the server's values arriving above: the first of them", [...server, shared], null, 0],
+    ["held, the server's values arriving above: still held", [...server, shared], "shared", 2],
+    ["the field's value as it opened, listed once its server answers", [shared, ...server], "job-2", 2],
+    ["held but not listed (typed away): the first", [shared, ...server], "gone", 0],
+    ["an added one is never chosen", [added, shared], "added", 1],
+    ["none can be", [added], null, -1],
+  ] as const)("%s", (_, items, chosen, at) => {
+    expect(chosenIndex(items, chosen)).toBe(at);
   });
 });
 
@@ -49,6 +50,25 @@ describe("stepFrom", () => {
   });
 });
 
+describe("listRows", () => {
+  test.each([
+    ["short: all of it", 4, 3, 20, { rows: 4, gap: 0, scrolls: false }],
+    ["long: seven values and their headers, an empty line and ↓ more", 30, 25, 20, { rows: 12, gap: 1, scrolls: true }],
+    ["little room: what fits, an empty line and ↓ more", 30, 25, 6, { rows: 4, gap: 1, scrolls: true }],
+    ["no room: three lines at least, ↓ more without its empty line", 30, 25, 1, { rows: 2, gap: 0, scrolls: true }],
+  ] as const)("%s", (_, lines, items, room, layout) => {
+    expect(listRows(lines, items, room)).toEqual(layout);
+  });
+});
+
+describe("visibleLines", () => {
+  test("a header ending what shows while more follow is an empty line; at the end it stays", () => {
+    const { lines } = dropdownList([{ value: "a", group: "A" }, { value: "b", group: "B" }, ...values()], "");
+    expect(shown(visibleLines(lines, 0, 3))).toEqual(["# A", "a", "# "]);
+    expect(shown(visibleLines(lines, 1, 3))).toEqual(["a", "# B", "b"]);
+  });
+});
+
 describe("followTop", () => {
   const { lines } = dropdownList(
     [
@@ -57,7 +77,6 @@ describe("followTop", () => {
       ...Array.from({ length: LIST_LIMIT }, (_, at) => ({ value: `w${at}`, group: "Other repositories" })),
     ],
     "",
-    null,
   );
   const lineOf = (value: string) => lines.findIndex(line => "item" in line && line.item.value === value);
   test("the first that can be chosen brings back what can't be above it: its header, one added", () => {

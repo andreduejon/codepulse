@@ -19,7 +19,7 @@ export function tokenLookup(options: {
   settings: TokenSettings;
   /** What else the answer depends on: the server, the user, the repository it is matched to. */
   key: readonly string[];
-  ask: (token: string) => Promise<Suggestion[]>;
+  ask: (token: string, signal?: AbortSignal) => Promise<Suggestion[]>;
 }): SuggestionLookup | undefined {
   const { source, tokens, settings } = options;
   if (!tokens.isSet(settings)) return undefined;
@@ -27,7 +27,7 @@ export function tokenLookup(options: {
     key: [source, settings.tokenFrom ?? "variable", tokenSourceName(settings), ...options.key].join("\n"),
     source,
     empty: options.empty,
-    load: async () => {
+    load: async signal => {
       try {
         // Opening the list asks again, as Reload does: a command that gave none runs again (signed in since).
         tokens.retry(settings);
@@ -38,7 +38,7 @@ export function tokenLookup(options: {
             suggestions: [],
             failed: `No token from ${tokenSourceName(settings)}${failure ? `: ${failure}` : ""}.`,
           };
-        return { suggestions: await refusingToken(tokens, settings, options.ask(token)) };
+        return { suggestions: await refusingToken(tokens, settings, options.ask(token, signal)) };
       } catch (error) {
         return { suggestions: [], failed: firstSentence(error) };
       }
@@ -46,30 +46,56 @@ export function tokenLookup(options: {
   };
 }
 
+/**
+ * What a server answered, kept by `key` until Reload: what several lookups rank each their own way (Jenkins' jobs, for
+ * each repository) is asked once. One that fails, or whose field was left (`signal`) before it came, is asked again.
+ */
+export type KeepAnswer = <T>(key: string, ask: () => Promise<T>, signal?: AbortSignal) => Promise<T>;
+
 /** What each lookup answered, by its key: a field opened again asks no one. One an app; a failure is asked again. */
 export interface LookupCache {
-  load: (lookup: SuggestionLookup) => Promise<LookupResult>;
+  load: (lookup: SuggestionLookup, signal?: AbortSignal) => Promise<LookupResult>;
+  keep: KeepAnswer;
   /** Forgets every answer: codepulse reloaded, and what the servers hold may have changed. */
   clear: () => void;
 }
 
 export function createLookupCache(): LookupCache {
-  const answered = new Map<string, Promise<LookupResult>>();
+  const answered = new Map<string, Promise<unknown>>();
+  const remember = <T>(key: string, ask: () => Promise<T>, failed: (answer: T) => boolean, signal?: AbortSignal) => {
+    const known = answered.get(key);
+    if (known) return known as Promise<T>;
+    // Only its own: an answer asked since a clear is kept.
+    const forget = () => {
+      if (answered.get(key) === answer) answered.delete(key);
+    };
+    const answer = ask().then(
+      result => {
+        if (failed(result)) forget();
+        return result;
+      },
+      (error: unknown) => {
+        forget();
+        throw error;
+      },
+    );
+    answered.set(key, answer);
+    if (signal?.aborted) forget();
+    else signal?.addEventListener("abort", forget, { once: true });
+    return answer;
+  };
   return {
-    load: lookup => {
-      const known = answered.get(lookup.key);
-      if (known) return known;
-      const answer = lookup
-        .load()
-        .catch((error: unknown): LookupResult => ({ suggestions: [], failed: firstSentence(error) }))
-        .then(result => {
-          // Only its own: an answer asked since a clear is kept.
-          if (result.failed && answered.get(lookup.key) === answer) answered.delete(lookup.key);
-          return result;
-        });
-      answered.set(lookup.key, answer);
-      return answer;
-    },
+    load: (lookup, signal) =>
+      remember(
+        lookup.key,
+        () =>
+          lookup
+            .load(signal)
+            .catch((error: unknown): LookupResult => ({ suggestions: [], failed: firstSentence(error) })),
+        result => !!result.failed,
+        signal,
+      ),
+    keep: (key, ask, signal) => remember(key, ask, () => false, signal),
     clear: () => answered.clear(),
   };
 }

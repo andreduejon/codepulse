@@ -72,8 +72,8 @@ export function sonarProjectLookup(
           tokens: adapters.token,
           settings,
           key: [server, repo.path, name],
-          ask: async token =>
-            (await adapters.api.searchProjects(server, token, name)).map(project => ({
+          ask: async (token, signal) =>
+            (await adapters.api.searchProjects(server, token, name, signal)).map(project => ({
               value: project.key,
               group: ON_THE_SERVER,
               about: `${project.name} on Sonar.`,
@@ -84,9 +84,9 @@ export function sonarProjectLookup(
     key: search?.key ?? ["Sonar", repo.path].join("\n"),
     source: "Sonar",
     empty: search ? NO_SONAR_KEY(name) : "No project key in this repository's files.",
-    load: async () => {
+    load: async signal => {
       const own = sonarKeysIn(adapters.keyFiles(repo.path));
-      const found = (await search?.load()) ?? { suggestions: [] };
+      const found = (await search?.load(signal)) ?? { suggestions: [] };
       const written = new Set(own.map(key => key.value));
       return { ...found, suggestions: [...own, ...found.suggestions.filter(key => !written.has(key.value))] };
     },

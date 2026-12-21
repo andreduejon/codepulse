@@ -24,14 +24,17 @@ export function useFieldList(opts: {
     setStatus(asked ? `Loading from ${asked.source}…` : null);
     if (!asked) return;
     let shown = true;
+    // Leaving the field stops what it asked: a large server's answer is not waited for, nor kept.
+    const leaving = new AbortController();
     onCleanup(() => {
       shown = false;
+      leaving.abort();
     });
     // Each time the list opens: an answer kept is at hand at once, a failure is asked again, its line saying so.
     createEffect(() => {
       if (!opts.listOpen()) return;
       if (untrack(looked).length === 0) setStatus(`Loading from ${asked.source}…`);
-      void untrack(asked.load).then(result => {
+      void untrack(() => asked.load(leaving.signal)).then(result => {
         if (!shown) return;
         setLooked(result.suggestions);
         setStatus(result.failed ?? (result.suggestions.length === 0 ? asked.empty : null));

@@ -1,7 +1,6 @@
 import { isAbortError } from "../../core/abort";
 import { bannerOrFallback, debugError } from "../../core/banner";
 import { JENKINS_BANNER } from "../../core/jenkins/banner";
-import type { ListedJenkinsJob } from "../../core/jenkins/job-list";
 import {
   JENKINS_MULTIBRANCH_JOB_LIMIT,
   type JenkinsArtifact,
@@ -53,7 +52,7 @@ interface JenkinsWfapiDescribe {
 }
 
 const JENKINS_CONCURRENCY = 6;
-const JENKINS_HTTP_POLICY = {
+export const JENKINS_HTTP_POLICY = {
   timeoutMs: 20_000,
   attempts: 2,
   retryDelayMs: 500,
@@ -65,10 +64,10 @@ const MULTIBRANCH_TREE =
   "_class,jobs[_class,name,displayName,url,buildable,disabled,lastBuild[number,timestamp,building]]";
 const LAST_BUILD_TREE = "lastBuild[number,building]";
 const shallowGraphTree = (limit: number) => `${LAST_BUILD_TREE},builds[${BUILD_DETAIL_FIELDS}]{0,${limit}}`;
-const treeApiSuffix = (tree: string) => `api/json?tree=${encodeURIComponent(tree)}`;
+export const treeApiSuffix = (tree: string) => `api/json?tree=${encodeURIComponent(tree)}`;
 
-const fetchWithRetry = (url: string, init: RequestInit = {}) =>
-  fetchWithRetryPolicy(url, init, JENKINS_HTTP_POLICY, "Jenkins");
+const fetchWithRetry = (url: string, init: RequestInit = {}, policy = JENKINS_HTTP_POLICY) =>
+  fetchWithRetryPolicy(url, init, policy, "Jenkins");
 export const normalizeJenkinsJobUrl = (url: string) => url.trim().replace(/\/+$/, "");
 export const jenkinsApiUrl = (jobUrl: string, suffix = "api/json") =>
   `${normalizeJenkinsJobUrl(jobUrl)}/${suffix.replace(/^\/+/, "")}`;
@@ -90,7 +89,7 @@ function authHeaders(username: string | undefined, token: string): Record<string
 }
 
 /** Move Jenkins URLs onto the configured origin so credentials never leave it. */
-function onOrigin(url: string, base: string): string {
+export function onOrigin(url: string, base: string): string {
   const parsed = new URL(url);
   const origin = new URL(base).origin;
   return parsed.origin === origin
@@ -109,13 +108,14 @@ async function jenkinsFetch(
   token: string,
   signal: AbortSignal | undefined,
   errorBanner: string,
+  policy = JENKINS_HTTP_POLICY,
 ): Promise<Response> {
   if (!isSafeJenkinsRequestUrl(url)) {
     debugError("Jenkins", url);
     throw new Error(JENKINS_BANNER.invalidJobUrl);
   }
   // A login page (a redirect to it, or HTML in the answer's place) is an expired token, not the answer.
-  const res = await fetchWithRetry(url, { headers: authHeaders(username, token), signal, redirect: "manual" });
+  const res = await fetchWithRetry(url, { headers: authHeaders(username, token), signal, redirect: "manual" }, policy);
   if (res.status >= 300 && res.status < 400 && /securityRealm\/commenceLogin/i.test(res.headers.get("location") ?? ""))
     throw jenkinsAuthError(`login redirect ${url}`);
   if (res.status === 401) throw new ProviderAuthError(JENKINS_BANNER.authFailed);
@@ -127,79 +127,21 @@ async function jenkinsFetch(
   return res;
 }
 
-const fetchJson = async <T>(url: string, username: string | undefined, token: string, signal?: AbortSignal) =>
-  (await (await jenkinsFetch(url, username, token, signal, JENKINS_BANNER.fetchFailed)).json()) as T;
+export const fetchJson = async <T>(
+  url: string,
+  username: string | undefined,
+  token: string,
+  signal?: AbortSignal,
+  policy = JENKINS_HTTP_POLICY,
+) => (await (await jenkinsFetch(url, username, token, signal, JENKINS_BANNER.fetchFailed, policy)).json()) as T;
 
-const safeDecode = (value: string) => {
+export const safeDecode = (value: string) => {
   try {
     return decodeURIComponent(value);
   } catch {
     return value;
   }
 };
-
-interface JenkinsListedJobApi {
-  _class?: string;
-  name?: string;
-  url?: string;
-  lastBuild?: { actions?: { remoteUrls?: unknown }[] } | null;
-  jobs?: JenkinsListedJobApi[];
-}
-
-/** A job's fields in the setup's list, and its children's this many levels down (folders, a multibranch's branches). */
-const listTree = (depth: number): string =>
-  `_class,name,url,lastBuild[actions[remoteUrls]]${depth > 0 ? `,jobs[${listTree(depth - 1)}]` : ""}`;
-/** The levels read under the server's own jobs: folders four deep, a multibranch job in the last, its branches. */
-const LIST_DEPTH = 5;
-
-const remotesOf = (job: JenkinsListedJobApi): string[] =>
-  (job.lastBuild?.actions ?? []).flatMap(action =>
-    Array.isArray(action?.remoteUrls) ? action.remoteUrls.filter((url): url is string => typeof url === "string") : [],
-  );
-
-/**
- * Every job on the server, for the setup's list, in one request: its folders opened (not listed, nor one deeper than the
- * request reads), a multibranch job listed once with the remotes its branches last read. Each address on the server's
- * own origin: one that isn't an address is left out.
- */
-export async function listJenkinsJobs(
-  server: string,
-  username: string | undefined,
-  token: string,
-  signal?: AbortSignal,
-): Promise<ListedJenkinsJob[]> {
-  const base = normalizeJenkinsJobUrl(server);
-  const body = await fetchJson<{ jobs?: JenkinsListedJobApi[] }>(
-    `${base}/${treeApiSuffix(`jobs[${listTree(LIST_DEPTH)}]`)}`,
-    username,
-    token,
-    signal,
-  );
-  const listed: ListedJenkinsJob[] = [];
-  const walk = (jobs: readonly JenkinsListedJobApi[], parents: readonly string[]) => {
-    for (const job of jobs) {
-      if (!job.name || !job.url) continue;
-      const path = [...parents, safeDecode(job.name)];
-      const multibranch = /MultiBranchProject/.test(job._class ?? "");
-      if (job.jobs && !multibranch) walk(job.jobs, path);
-      else if (multibranch || !/Folder$/.test(job._class ?? "")) {
-        let url: string;
-        try {
-          url = normalizeJenkinsJobUrl(onOrigin(job.url, base));
-        } catch {
-          continue;
-        }
-        listed.push({
-          url,
-          path: path.join("/"),
-          remotes: [...new Set([...remotesOf(job), ...(job.jobs ?? []).flatMap(remotesOf)])],
-        });
-      }
-    }
-  };
-  walk(body.jobs ?? [], []);
-  return listed;
-}
 
 export async function resolveJenkinsJobs(
   jobs: JenkinsJobConfig[],
@@ -334,7 +276,7 @@ export async function resolveJenkinsJobs(
   };
 }
 
-const SHA_RE = /^[0-9a-f]{7,40}$/i;
+const SHA_RE = /^[0-9a-f]{7,64}$/i;
 const readSha = (v: unknown): string | null => (typeof v === "string" && SHA_RE.test(v) ? v : null);
 
 function collectShasByKeys(

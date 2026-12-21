@@ -1,4 +1,4 @@
-import { type BoxRenderable, MouseButton, type MouseEvent } from "@opentui/core";
+import type { BoxRenderable, MouseEvent } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from "solid-js";
 import type { Suggestion } from "../../core/settings/suggestions";
 import { MORE_WIDTH, moreLabel } from "../hooks/use-scroll-more";
@@ -8,16 +8,20 @@ import { onClick } from "../utils/click";
 import { cutValue } from "../utils/cut-value";
 import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
-import { chosenIndex, dropdownList, followTop, type ListState, stepFrom, within } from "./dropdown-list";
+import {
+  chosenIndex,
+  dropdownList,
+  followTop,
+  type ListState,
+  listRows,
+  stepFrom,
+  visibleLines,
+  within,
+} from "./dropdown-list";
 import { anchorOf, type TooltipAnchor, TooltipBox } from "./tooltip";
 
 /** The ▾ badge after the input: a column of space on each side of the arrow. */
 export const DROPDOWN_BADGE_WIDTH = 3;
-/**
- * The open list's most values: ↑/↓ moves it through the rest, the last line then saying which way there is more, an
- * empty line above it. Its headers and muted lines besides.
- */
-const LIST_ROWS = 7;
 /** The ✓ at the right of a value already added, as its note. */
 const ADDED_MARK = "✓";
 
@@ -79,54 +83,49 @@ export interface DropdownFieldProps {
  * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from (what was typed matching
  * one). Both take the edited row's colour, as the Menu's input does: only the arrow stands out, in the accent while the
  * list is open. It opens with the list closed. ↓ or a click on ▾ opens it, all of it, values only, under each group's
- * header, and typing narrows it to what holds the typed text, its first chosen. What a value is (who uses it) is for
- * the caller to say, as `onChosen` hands it over. ↑/↓ choose in it, Enter or a click puts the chosen one in the field to
- * be edited (a field taking only what its list has takes it at once), Enter on a closed list (or one with nothing to
- * choose) takes what the field holds, Tab takes the chosen one or what was typed, and Esc closes the list, then leaves
- * the field as it was. Opening, the list chooses the value the field holds, else its first, and keeps it as its
- * server's values come. It has the keys while it is open: what isn't its own (a letter) reaches the input.
+ * header, its server's line pinned atop, and typing narrows it to what holds the typed text. What a value is (who uses
+ * it) is for the caller to say, as `onChosen` hands it over. ↑/↓ choose in it, Enter or a click puts the chosen one in
+ * the field to be edited (a field taking only what its list has takes it at once), Enter on a closed list (or one with
+ * nothing to choose) takes what the field holds, Tab takes the chosen one or what was typed, and Esc closes the list,
+ * then leaves the field as it was. Which value is chosen is `chosenIndex`'s: the field's value as it opened, else the
+ * first, following what its server sends until ↑/↓ or typing; the chosen line always shows. It has the keys while it
+ * is open: what isn't its own (a letter) reaches the input.
  */
 export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const t = useT();
-  /** Where the field is on the screen, once laid out (its size set): the list hangs under it. */
+  /** Where the field is on the screen, once laid out (its size set), and as the list opens: the list hangs under it. */
   const [anchor, setAnchor] = createSignal<TooltipAnchor | null>(null);
+  let field: BoxRenderable | undefined;
   // Read once: a caller's draft that follows the typing must not read as nothing typed.
   const initial = untrack(() => props.initial);
   const [value, setValue] = createSignal(initial);
   /** Values to pick from at all: the ▾'s room is kept for them, so typing never moves the field. */
   const hasList = () => (props.suggestions.length > 0 || !!props.status) && !props.readOnly;
   /** What the field held: all of it. Typed since: what holds it. */
-  const list = createMemo(() => dropdownList(props.suggestions, value() === initial ? "" : value(), props.status));
+  const list = createMemo(() => dropdownList(props.suggestions, value() === initial ? "" : value()));
   const items = () => list().items;
   const lines = () => list().lines;
   /** Something to pick now: the ▾ shows, as the footer's `↓ open list` does, only then. */
   const listable = () => items().length > 0 || !!props.status;
-  /** Opening, the value it holds where the list has it: else its first, chosen as it comes. */
-  const held = () => items().find(item => item.value === value() && !item.added)?.value ?? null;
   const [open, setOpen] = createSignal(untrack(() => props.listFirst === true && props.suggestions.length > 0));
   /** Open with values to show: typing that narrows it to none closes what shows, not what was asked for. */
   const shown = () => open() && listable();
-  /** The value chosen, by its value: a server's answer arriving above it moves its line, not the choice. */
-  const [chosen, setChosen] = createSignal<string | null>(untrack(held));
-  /** None chosen yet, the first that can be once there is one: just opened (its server still asked), or typed. */
-  const [chooseFirst, setChooseFirst] = createSignal(untrack(() => props.listFirst === true));
+  /** The value held chosen (`chosenIndex`): the field's as it opened, then what ↑/↓ or a click chose. None: typed. */
+  const [chosen, setChosen] = createSignal<string | null>(initial);
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
 
   /** The chosen one's place in the list. -1: none, and Enter takes what the field holds. */
-  const index = createMemo(() => chosenIndex(items(), chosen(), chooseFirst()));
-  /** Chooses the value at `at` in the list, none for -1. */
-  const chooseAt = (at: number) => {
-    setChosen(items()[at]?.value ?? null);
-    setChooseFirst(false);
-  };
+  const index = createMemo(() => chosenIndex(items(), chosen()));
+  /** Chooses the value at `at` in the list. */
+  const chooseAt = (at: number) => setChosen(items()[at]?.value ?? null);
   /** The chosen one's line: none chosen, the first. */
   const chosenLine = () =>
     Math.max(
       0,
       lines().findIndex(line => "item" in line && line.at === index()),
     );
-  /** The lines the list has room for below the field, or above it within its card (a small screen): none placed yet, all. */
+  /** The lines the list has room for below the field, or above it up to `listTop` (a small screen): none placed yet, all. */
   const room = () => {
     const at = anchor();
     if (!at) return Number.POSITIVE_INFINITY;
@@ -134,40 +133,17 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     const above = at.y - (props.listTop?.() ?? 0) - 2;
     return Math.max(below, above);
   };
+  /** Its server's line, pinned atop the list: never scrolled away, so a failure never reads as an empty server. */
+  const statusLines = () => (props.status ? 1 : 0);
   /** The chosen value's `about` under the list, its line kept while any value has one so the list doesn't jump. */
   const aboutLines = () => (props.showAbout && room() > 4 && props.suggestions.some(item => item.about) ? 1 : 0);
-  /**
-   * The lines the list has room for: at most `LIST_ROWS` values, its headers, muted lines and `↓ more` besides, at
-   * least three lines (two values and `↓ more`: one value alone reads as no list).
-   */
-  const listLines = () => {
-    const wanted = LIST_ROWS + lines().length - items().length;
-    const most = lines().length > wanted ? wanted + 2 : wanted;
-    return Math.max(3, Math.min(most, room() - aboutLines()));
-  };
-  /**
-   * Longer than the list: its last line says which way there is more, as under the setup's steps, after an empty one.
-   * Short of room (a small screen), the empty line goes first, so two values still show.
-   */
-  const scrolls = () => lines().length > listLines();
-  const moreGap = () => (scrolls() && listLines() > 3 ? 1 : 0);
-  const moreLines = () => (scrolls() ? 1 + moreGap() : 0);
-  const rows = () => listLines() - moreLines();
+  const layout = createMemo(() => listRows(lines().length, items().length, room() - aboutLines() - statusLines()));
+  const rows = () => layout().rows;
+  const moreLines = () => (layout().scrolls ? 1 + layout().gap : 0);
   /** The first line shown: the wheel scrolls it, ↑/↓ move it as little as keeps the chosen in view. */
   const [view, setView] = createSignal(0);
   const top = () => within(lines().length, rows(), view());
-  const follow = () => {
-    if (index() >= 0) setView(followTop(lines(), chosenLine(), top(), rows()));
-  };
-  /** A header that would still end it (the chosen at the top) is an empty line: its values are below, `↓ more` says so. */
-  const visible = () =>
-    lines()
-      .slice(top(), top() + rows())
-      .map((line, at, vis) =>
-        at === vis.length - 1 && "header" in line && !line.muted && top() + rows() < lines().length
-          ? { header: "" }
-          : line,
-      );
+  const visible = () => visibleLines(lines(), top(), rows());
   const more = () => moreLabel(top() > 0, top() + rows() < lines().length);
   const inputWidth = () => Math.max(1, props.width - (hasList() ? DROPDOWN_BADGE_WIDTH : 0));
   /** The field's own room for the list's content: its width less the list's frame and padding. */
@@ -177,9 +153,10 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
    * up to its room. Measured on all it offers, so narrowing it by typing doesn't change it.
    */
   const inner = createMemo(() => {
-    const whole = dropdownList(props.suggestions, "", props.status).lines;
+    const whole = dropdownList(props.suggestions, "").lines;
     const longest = Math.max(
       MORE_WIDTH,
+      props.status?.length ?? 0,
       ...whole.map(line => ("header" in line ? line.header.length : 0)),
       ...props.suggestions.map(s => Math.max(shownOf(s).length + noteWidth(s), s.group?.length ?? 0)),
     );
@@ -191,33 +168,21 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   createEffect(() => props.onListChange?.(listState()));
   createEffect(() => props.onChosen?.(shown() ? (items()[index()] ?? null) : null));
   onCleanup(() => props.onChosen?.(null));
-  // The first that can be chosen, once there is one, stays chosen: its server's values coming above it move it not.
-  createEffect(() => {
-    if (!shown() || !chooseFirst() || index() < 0) return;
-    setChosen(items()[index()]?.value ?? null);
-    setChooseFirst(false);
-  });
+  // The chosen line stays in view: as ↑/↓ or typing choose, as a server's values arrive, as the room changes.
+  createEffect(
+    on([shown, chosenLine, rows, lines], () => {
+      if (shown() && index() >= 0) setView(followTop(lines(), chosenLine(), top(), rows()));
+    }),
+  );
 
   const setOpenList = (next: boolean) => {
     const opening = next && listable();
+    // Where the field is now: the screen resized, or the rows around it scrolled, without resizing it.
+    if (opening && field && !field.isDestroyed) setAnchor(anchorOf(field));
     setView(0);
     setOpen(opening);
-    // The value the field holds, else the first that can be chosen, once its server's values come if none yet.
-    setChosen(opening ? held() : null);
-    setChooseFirst(opening);
-    if (opening) follow();
+    setChosen(opening ? value() : null);
   };
-  // The field placed, the list knows its room: on a small screen fewer lines, the chosen one still among them. Its
-  // server's values coming above the chosen one keep it in view too.
-  createEffect(
-    on(
-      [anchor, lines],
-      () => {
-        if (shown()) follow();
-      },
-      { defer: true },
-    ),
-  );
   const pick = (picked: string) => {
     setValue(picked);
     props.onInput?.(picked);
@@ -261,7 +226,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       // Every value added already: ↑/↓ scroll the list to show them.
       if (next < 0) return setView(within(lines().length, rows(), top() + (down ? 1 : -1)));
       chooseAt(next);
-      follow();
     } else if (event.name === "return" || event.name === "tab") {
       // Enter on a value in the open list puts it in the field. Tab leaves the field: what is typed, or the value
       // chosen in the list, is taken.
@@ -279,6 +243,9 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
         width={props.width}
         height={1}
         flexShrink={0}
+        ref={box => {
+          field = box;
+        }}
         onSizeChange={function (this: BoxRenderable) {
           setAnchor(anchorOf(this));
         }}
@@ -310,8 +277,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                 if (next === value()) return;
                 setValue(next);
                 // The first match is chosen, Enter putting it in the field: with nothing matching, Enter takes what was typed.
-                chooseAt(-1);
-                setChooseFirst(true);
+                setChosen(null);
                 setView(0);
                 props.onInput?.(next);
               }}
@@ -333,12 +299,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             }
             onMouseOver={() => setBadgeHovered(true)}
             onMouseOut={() => setBadgeHovered(false)}
-            onMouseDown={(event: MouseEvent) => {
-              if (event.button !== MouseButton.LEFT || !listable()) return;
-              event.preventDefault();
-              event.stopPropagation();
-              setOpenList(!shown());
-            }}
+            {...onClick(() => listable() && setOpenList(!shown()), { stop: true })}
           >
             <text
               selectable={false}
@@ -357,7 +318,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             // Its right edge the field's (and its mark's): wider, it grows to the left.
             anchor={{ ...at(), x: at().x + props.width + (props.listOverhang ?? 0) - (inner() + 4) }}
             width={inner()}
-            height={visible().length + moreLines() + aboutLines()}
+            height={statusLines() + visible().length + moreLines() + aboutLines()}
             bottom={props.listBottom?.()}
             ceiling={props.listTop?.()}
             // The screen resized: the field moved, and the list closes.
@@ -374,6 +335,13 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                 setView(within(lines().length, rows(), top() + (direction === "down" ? 1 : -1)));
               }}
             >
+              <Show when={props.status}>
+                {status => (
+                  <text wrapMode="none" fg={t().foregroundMuted}>
+                    {truncateCells(status(), inner())}
+                  </text>
+                )}
+              </Show>
               <For each={visible()}>
                 {line => {
                   if ("header" in line)
@@ -416,8 +384,8 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                   );
                 }}
               </For>
-              <Show when={scrolls()}>
-                <Show when={moreGap()}>
+              <Show when={layout().scrolls}>
+                <Show when={layout().gap}>
                   <text wrapMode="none"> </text>
                 </Show>
                 <text wrapMode="none" fg={t().foregroundMuted}>

@@ -1,7 +1,8 @@
-import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { For, type JSX, Match, Show, Switch } from "solid-js";
 import type { Suggestion } from "../../../core/settings/suggestions";
 import { useT } from "../../hooks/use-t";
+import { onClick } from "../../utils/click";
 import { clipLeft, clipRight } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
 import { ThemeSwatch } from "../dialogs/theme-dialog";
@@ -135,6 +136,15 @@ export function SetupRowView(
     return !edited() && value.length > room ? value : null;
   };
   const labelColor = () => (isSelected() ? t().accent : t().foreground);
+  // As the mouse is let go, and not after a drag over the row: that copies its text. Kept here, as the Menu's rows keep
+  // theirs. A click on the selected row changes it, as Enter does. Another's selects it.
+  const click = onClick(
+    () => {
+      if (isSelected()) ctx.activate(row);
+      else ctx.select(row);
+    },
+    { stop: true },
+  );
   return (
     <box
       ref={(el: Renderable) => ctx.rowRefs.set(row, el)}
@@ -160,14 +170,10 @@ export function SetupRowView(
         hoverTip(null);
       }}
       onMouseDown={(event: MouseEvent) => {
-        if (event.button !== MouseButton.LEFT || edited()) return;
-        // Kept here, as the Menu's rows keep theirs: a click changes the row, it selects no text.
-        event.stopPropagation();
-        event.preventDefault();
-        // A click on the selected row changes it, as Enter does. Another's selects it.
-        if (isSelected()) ctx.activate(row);
-        else ctx.select(row);
+        if (!edited()) click.onMouseDown(event);
       }}
+      onMouseDrag={click.onMouseDrag}
+      onMouseUp={click.onMouseUp}
     >
       <Switch>
         <Match when={row.kind === "info" && !row.labelled && row}>
