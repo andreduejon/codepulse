@@ -170,12 +170,20 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [view, setView] = createSignal(0);
   const within = (at: number) => Math.max(0, Math.min(at, lines().length - rows()));
   const top = () => within(view());
-  /** The chosen in view, its group's header with it when it is the group's first. */
+  /**
+   * The chosen in view, with what can't be chosen right above it (its group's header, values added already) as far as
+   * the list has room: ↑/↓ skip those, so the first value that can be chosen brings the list's top back.
+   */
   const follow = () => {
     if (index() < 0) return;
     const at = chosenLine();
-    const header = at > 0 && "header" in (lines()[at - 1] ?? {}) ? at - 1 : at;
-    if (header < top()) setView(within(header));
+    let above = at;
+    while (above > 0) {
+      const line = lines()[above - 1];
+      if (line && "item" in line && !line.item.added) break;
+      above--;
+    }
+    if (above < top()) setView(within(Math.max(above, at - rows() + 1)));
     else if (at >= top() + rows()) setView(within(at - rows() + 1));
   };
   /** A header that would still end it (the chosen at the top) is an empty line: its values are below, `↓ more` says so. */

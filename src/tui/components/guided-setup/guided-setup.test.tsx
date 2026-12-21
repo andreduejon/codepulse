@@ -1469,3 +1469,33 @@ test("a list holds the first 100 of what matches, its last line saying how many 
     },
   );
 });
+
+test("↑ back to the first job that can be chosen brings back the list's top: its header and the jobs added already above it", async () => {
+  const url = (name: string) => `https://ci.example.com/job/${name}`;
+  const names = ["added-a", "added-b", ...Array.from({ length: 10 }, (_, at) => `free-${at}`)];
+  await withSetup(
+    await open({
+      providers: [
+        jenkins(
+          { enabled: true, jobs: [{ url: url("added-a") }, { url: url("added-b") }] },
+          { suggestions: { "New job": names.map(name => ({ value: url(name), group: "Builds this repository" })) } },
+        ),
+      ],
+    }),
+    async d => {
+      await d.tabTo(3, "next to each commit");
+      await d.arrow("down", 4);
+      await d.wait("The address of a Jenkins job");
+      d.enter();
+      await d.wait("↓ open list");
+      await d.arrow("down");
+      expect(await d.wait("job/free-0")).toContain("│ Builds this repository");
+      await d.arrow("down", 8);
+      expect(await d.wait("job/free-8")).not.toContain("│ Builds this repository");
+      await d.arrow("up", 8);
+      const frame = await d.wait("│ Builds this repository");
+      expect(frame).toContain("job/added-a");
+      expect(frame).toContain("job/free-0");
+    },
+  );
+});
