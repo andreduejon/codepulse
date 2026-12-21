@@ -1,5 +1,6 @@
+import { RendererContext } from "@opentui/solid";
 import type { Accessor } from "solid-js";
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, useContext } from "solid-js";
 
 /** Scrolling speed: shift 1 char every N ms. */
 const BANNER_TICK_MS = 200;
@@ -22,6 +23,9 @@ export const BANNER_PASSES = 2;
  * Returns `bannerOffset()` — the current character offset to apply
  * when rendering (e.g. `text.substring(offset, offset + visibleWidth)`).
  *
+ * It holds still while text on the screen is selected (a drag, and its copy's mark after): the mark stays on the
+ * columns it was dragged over, so the text under them is what was dragged over, and what is copied.
+ *
  * After `BANNER_PASSES` passes it rests at the start. It starts again when the overflow value changes (another row, a
  * resize), and cleans up timers on unmount.
  */
@@ -38,6 +42,8 @@ export function useBannerScroll(
   } = {},
 ): Accessor<number> {
   const timing = options.timing ?? { tickMs: BANNER_TICK_MS, pauseMs: BANNER_PAUSE_MS };
+  /** Read at each step, not followed: a selection is OpenTUI's, not a signal. None in a plain test. */
+  const renderer = useContext(RendererContext);
   const [bannerOffset, setBannerOffset] = createSignal(0);
   const [bannerDirection, setBannerDirection] = createSignal<1 | -1>(1);
   let bannerTimer: ReturnType<typeof setInterval> | undefined;
@@ -63,6 +69,7 @@ export function useBannerScroll(
     if (maxOverflow <= 0) return;
     bannerTimer = setInterval(() => {
       setBannerOffset(prev => {
+        if (renderer?.hasSelection) return prev;
         const dir = bannerDirection();
         const next = prev + dir;
         if (next >= maxOverflow) {

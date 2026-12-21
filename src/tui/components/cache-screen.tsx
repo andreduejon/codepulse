@@ -15,6 +15,7 @@ import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../keyboard/dispatcher";
+import { onClick } from "../utils/click";
 import { formatGraphDate } from "../utils/date";
 import { repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
@@ -425,12 +426,15 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                                 selectable
                                 wrapMode="none"
                                 fg={t().foregroundMuted}
-                                onMouseDown={event => {
-                                  if (event.button !== MouseButton.LEFT || blocked()) return;
-                                  event.stopPropagation();
-                                  setCursor(index);
-                                  copyToClipboard(file().path, row().id);
-                                }}
+                                {...onClick(
+                                  up => {
+                                    if (blocked()) return;
+                                    up.stopPropagation();
+                                    setCursor(index);
+                                    copyToClipboard(file().path, row().id);
+                                  },
+                                  { stop: true },
+                                )}
                               >
                                 {pathWidth() > 0 ? middleTruncateCells(file().path, pathWidth()) : file().path}
                               </text>

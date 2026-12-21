@@ -33,6 +33,7 @@ import { useT } from "../hooks/use-t";
 import { badgeOf, useGraphColumns, useGraphColumnsFor } from "../providers/graph-columns-context";
 import type { ColumnOpens, RefOpens } from "../providers/module";
 import { nodeClickHint, nodeOverview, overviewHeight, overviewStatus, overviewWidth } from "../providers/node-overview";
+import { onClick } from "../utils/click";
 import { formatDateTime, formatRelativeDate } from "../utils/date";
 import { hoverFill } from "../utils/hover-fill";
 import { truncateCells } from "../utils/terminal-text";
@@ -82,10 +83,10 @@ export function GraphLine(
     /** Below 90 columns: no Author and Date, no provider's columns. */
     noColumns: () => boolean;
     /**
-     * With what the badge or column under the mouse opens on a click, if it is on one, and whether the click is on the
-     * commit's node.
+     * A click, as the mouse is let go (a drag over the row's text copies it): with what the badge or column under the
+     * press opens, if it is on one, and whether the press is on the commit's node.
      */
-    onMouseDown: (event: MouseEvent, opens: RefOpens | undefined, onNode: boolean) => void;
+    onClick: (event: MouseEvent, opens: RefOpens | undefined, onNode: boolean) => void;
     mouseEnabled?: () => boolean;
     viewportOffset: () => number;
     /** Whether ancestry highlighting is currently active (any commit selected).
@@ -420,6 +421,15 @@ export function GraphLine(
     const tab = event.x - cellsBox.x < columnWidths().first ? tabs[0] : tabs[1];
     if (tab) point({ tab });
   };
+  /** What the press pointed at (a badge, a column, the node), for the click as the mouse is let go. */
+  let pressed: { opens: RefOpens | undefined; node: boolean } = { opens: undefined, node: false };
+  const click = onClick(event => {
+    props.onClick(event, pressed.opens, pressed.node);
+    // The click may move the rows under the mouse (the cursor's row scrolled into view): the node is checked again.
+    if (!onNode) return;
+    if (nodeUnder(event)) showOverview(graphTextRef ?? null);
+    else leaveNode();
+  });
   const activeText = (v: string) =>
     props.active ? (
       <strong>
@@ -437,16 +447,13 @@ export function GraphLine(
         props.active || (hovered() && props.mouseEnabled?.() !== false) ? t().backgroundElement : undefined
       }
       onMouseDown={(event: MouseEvent) => {
-        const opens = pointed;
-        const node = pointedNode;
+        pressed = { opens: pointed, node: pointedNode };
         pointed = undefined;
         pointedNode = false;
-        props.onMouseDown(event, opens, node);
-        // The click may move the rows under the mouse (the cursor's row scrolled into view): the node is checked again.
-        if (!onNode) return;
-        if (nodeUnder(event)) showOverview(graphTextRef ?? null);
-        else leaveNode();
+        click.onMouseDown(event);
       }}
+      onMouseDrag={click.onMouseDrag}
+      onMouseUp={click.onMouseUp}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
     >

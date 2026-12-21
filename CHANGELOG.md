@@ -7,10 +7,15 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - Text dragged over with the mouse is copied as the mouse is let go: a
-  commit's subject, its details, a provider's rows, a log. It stays marked for
-  a moment in the colour of `✓ copied`, or in the error colour when the
-  clipboard couldn't be reached, then clears. A click or a double click leaves
-  no highlight behind.
+  commit's subject, its details, a provider's rows, a log. While dragged, the
+  text keeps its colours on a background tinted toward the colour of
+  `✓ copied`. Let go, the mark turns a little greyer and lighter for a
+  moment (tinted toward the error colour when the clipboard couldn't be
+  reached), then clears. A long text
+  that scrolls holds still while it is dragged over, so what is copied is what
+  was marked. A row's text can be dragged over from anywhere: a click on a
+  row, a badge or the graph acts as the mouse is let go, and a drag opens
+  nothing. A click or a double click leaves no highlight behind.
   The terminal's own selection still works with Shift held (Option in iTerm2).
 - Menu → Repository → Preferences → Tall blocks, off by default: a commit
   that starts several branches draws its block on each line where one of them

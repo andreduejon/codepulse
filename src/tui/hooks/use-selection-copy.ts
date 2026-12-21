@@ -4,20 +4,15 @@
  */
 import type { Selection } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
-import { onCleanup } from "solid-js";
+import { createEffect, onCleanup } from "solid-js";
 import { useSystem } from "../context/ports";
+import { isDragSelection } from "../utils/click";
+import { copySelectionColours, dragSelectionBg } from "../utils/selection-colours";
 import { clipboardCopy } from "./use-clipboard";
 import { useT } from "./use-t";
 
 /** How long a copied selection stays marked in the copy's colour before it clears. */
 export const SELECTION_COPY_FLASH_MS = 500;
-
-/**
- * A drag: the mouse moved between press and release (OpenTUI's selection is no longer at its start). A click, a double
- * click's word, a triple click's line are not, nor a click whose row was drawn again under it: its anchor moved with
- * the text it was on, the mouse didn't.
- */
-const isDrag = (selection: Selection) => selection.behavior === "cell" && !selection.isStart;
 
 /** What `endSelections` needs of the renderer: its selections as they end, and a way to clear one. */
 type SelectionSource = Pick<ReturnType<typeof useRenderer>, "on" | "off" | "clearSelection">;
@@ -33,8 +28,8 @@ export function endSelections(
   onDrag?: (text: string, selection: Selection) => void,
 ): () => void {
   const onSelection = (selection: Selection) => {
-    if (onDrag === undefined && isDrag(selection)) return;
-    const text = isDrag(selection) ? selection.getSelectedText() : "";
+    if (onDrag === undefined && isDragSelection(selection)) return;
+    const text = isDragSelection(selection) ? selection.getSelectedText() : "";
     if (text.trim() && onDrag) onDrag(text, selection);
     else renderer.clearSelection();
   };
@@ -43,9 +38,10 @@ export function endSelections(
 }
 
 /**
- * Copies each drag's text as the mouse is let go. The text stays marked a moment in the colour of `✓ copied` (the
- * error's when the clipboard couldn't be reached), then clears: where it was dragged, in a dialog too, nothing else
- * shows. A click on text marks none.
+ * Copies each drag's text as the mouse is let go. While dragged, the text keeps its colours on a background tinted
+ * toward the colour of `✓ copied`. Let go, the mark turns a little greyer and lighter a moment (tinted toward the
+ * error's colour when the clipboard couldn't be reached), then clears: where it was dragged, in a dialog too, nothing else shows. A click on text marks
+ * none.
  */
 export function useSelectionCopy(): void {
   const renderer = useRenderer();
@@ -53,17 +49,22 @@ export function useSelectionCopy(): void {
   const copy = clipboardCopy(renderer, useSystem());
   let timer: ReturnType<typeof setTimeout> | undefined;
   let alive = true;
-  /** Back to OpenTUI's own selection colours (inverted cells), for the next drag. */
-  const plain = () => renderer.setSelectionColors(undefined, undefined);
+  /** A drag's mark: tinted toward the copy's colour (a theme whose background isn't a colour: inverted cells). */
+  const dragging = () => renderer.setSelectionColors(dragSelectionBg(t()), undefined);
+  // Set again with the theme, unless a copy is marked now: it goes back to it once it clears.
+  createEffect(() => {
+    if (timer === undefined) dragging();
+  });
   const flash = (selection: Selection, copied: boolean) => {
     if (!alive || renderer.getSelection() !== selection) return;
-    renderer.setSelectionColors(copied ? t().primary : t().error, t().background);
+    renderer.setSelectionColors(...copySelectionColours(t(), copied));
     renderer.requestRender();
     clearTimeout(timer);
     timer = setTimeout(() => {
+      timer = undefined;
       // A drag started meanwhile is the next one's: only this one clears.
       if (renderer.getSelection() === selection) renderer.clearSelection();
-      plain();
+      dragging();
       renderer.requestRender();
     }, SELECTION_COPY_FLASH_MS);
   };
@@ -76,6 +77,6 @@ export function useSelectionCopy(): void {
     alive = false;
     clearTimeout(timer);
     stop();
-    plain();
+    renderer.setSelectionColors(undefined, undefined);
   });
 }

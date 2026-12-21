@@ -454,6 +454,8 @@ test("stash and working-tree rows focus before their existing activation", async
       expect(load).toHaveBeenCalledTimes(1);
       expect(d.frame()).toContain("file-002.ts");
       d.actions.setDetailFocused(false);
+      // A click acts as the mouse is let go: on the rows as they are drawn now.
+      await d.flush();
       await d.click("file-002.ts");
       expect(d.openDiff).toHaveBeenCalledTimes(1);
       expect(d.openDiff.mock.calls[0][0].source).toBe("stash");
@@ -509,6 +511,23 @@ test("an open dialog blocks sidebar and graph clicks, hover and native wheel", a
     await d.click("file-003.ts");
     expect(d.state.detailFocused()).toBe(true);
     expect(d.openDiff).toHaveBeenCalledTimes(2);
+  });
+});
+
+test("a drag over a tree row's text opens nothing: it is text to copy, and a click still opens it", async () => {
+  await withSetup(await renderSidebar("jenkins"), async d => {
+    await d.click(jenkinsRun.name);
+    expect(d.frame()).toContain(job.name);
+    d.actions.setDetailFocused(false);
+    await d.flush();
+    const from = d.point(job.name, 0);
+    await d.mockMouse.drag(from.x, from.y, from.x + job.name.length, from.y);
+    await d.flush();
+    expect(d.renderer.getSelection()?.getSelectedText()).toBe(job.name);
+    expect(d.openJob).not.toHaveBeenCalled();
+    expect(d.state.detailFocused()).toBe(false);
+    await d.click(job.name);
+    expect(d.openJob).toHaveBeenCalledTimes(1);
   });
 });
 

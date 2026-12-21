@@ -3,6 +3,7 @@ import { createSignal, Show } from "solid-js";
 import { BADGE_NAME_MAX } from "../constants";
 import type { CopyableField, InteractiveItem } from "../hooks/use-detail-cursor";
 import { useT } from "../hooks/use-t";
+import { onClick } from "../utils/click";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
 import { SHORT_HASH_LEN } from "./detail-types";
@@ -53,7 +54,7 @@ export function CopyableRow(
       }
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={event => props.view.activate(event, itemIdx())}
+      {...onClick(event => props.view.activate(event, itemIdx()), { stop: true })}
     >
       <Show
         when={props.wrapMode === "word"}
@@ -100,7 +101,7 @@ export function InteractiveSectionHeader(
       }
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={event => props.view.activate(event, itemIdx())}
+      {...onClick(event => props.view.activate(event, itemIdx()), { stop: true })}
     >
       <text fg={t().accent} wrapMode="none">
         <strong>
@@ -160,7 +161,7 @@ export function InteractiveCommitEntry(
       }
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={event => props.view.activate(event, itemIdx())}
+      {...onClick(event => props.view.activate(event, itemIdx()), { stop: true })}
     >
       <text fg={cursored() ? t().accent : t().foreground} wrapMode="none">
         {props.hash.substring(0, SHORT_HASH_LEN)}

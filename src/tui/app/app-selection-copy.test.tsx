@@ -2,8 +2,9 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mountApp } from "../../testing/app-harness";
 import { testClipboard } from "../../testing/clipboard";
 import { makeCommit } from "../../testing/fixtures";
-import { withSetup } from "../../testing/ui-harness";
+import { rgba, withSetup } from "../../testing/ui-harness";
 import { eventually, settle, waitFor, waitForFrame } from "../../testing/wait";
+import { copySelectionColours, dragSelectionBg } from "../utils/selection-colours";
 
 const hash = (c: string) => c.repeat(40);
 const commits = [
@@ -29,17 +30,20 @@ test("text dragged over is copied as the mouse is let go, flashes in the copy's 
     const from = at(a, "Branch A work");
     const to = at(a, "Base commit here");
     const { renderer } = a.setup;
+    const theme = a.themeState.theme();
+    // While dragged, the text keeps its colours on a background tinted toward the copy's colour.
+    const tint = dragSelectionBg(theme) ?? "";
+    expect(renderer.selectionBg).toEqual(rgba(tint));
+    expect(renderer.selectionFg).toBeUndefined();
     const colours = spyOn(renderer, "setSelectionColors");
     await a.setup.mockMouse.drag(from.x, from.y, to.end + 1, to.y);
     await eventually(() => expect(copy).toHaveBeenCalledWith("Branch A work\nBase commit here"));
-    const theme = a.themeState.theme();
-    expect(colours.mock.calls[0]).toEqual([theme.primary, theme.background]);
+    expect(colours.mock.calls[0]).toEqual(copySelectionColours(theme, true));
     // Nothing else says so: no notice over the screen.
     expect(a.rows().join("\n")).not.toContain("Copied");
     await waitFor(() => !renderer.hasSelection);
-    // The next drag is marked as any selection is.
-    expect(colours.mock.calls.at(-1)).toEqual([undefined, undefined]);
-    expect(renderer.selectionBg).toBeUndefined();
+    // The next drag is tinted again.
+    expect(colours.mock.calls.at(-1)).toEqual([tint, undefined]);
   });
 });
 
@@ -67,7 +71,7 @@ test("a copy the clipboard refused flashes in the error's colour", async () => {
     const word = at(a, "Base commit here");
     await a.setup.mockMouse.drag(word.x, word.y, word.end + 1, word.y);
     const theme = a.themeState.theme();
-    await eventually(() => expect(colours.mock.calls[0]).toEqual([theme.error, theme.background]));
+    await eventually(() => expect(colours.mock.calls[0]).toEqual(copySelectionColours(theme, false)));
     await waitFor(() => !a.setup.renderer.hasSelection);
   });
 });

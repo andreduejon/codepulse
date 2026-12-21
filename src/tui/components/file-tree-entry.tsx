@@ -1,6 +1,7 @@
-import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import { useT } from "../hooks/use-t";
+import { onClick } from "../utils/click";
 import type { FileTreeRow } from "../utils/file-tree";
 import { cutTo, FitText } from "./fit-text";
 import { useCutTip } from "./hover-tip";
@@ -56,13 +57,15 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
         if (props.mouseEnabled) setHovered(true);
       }}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={event => {
-        const index = props.itemIndex ?? -1;
-        if (!props.mouseEnabled || event.button !== MouseButton.LEFT || index < 0 || !props.onActivate) return;
-        event.preventDefault();
-        event.stopPropagation();
-        props.onActivate(index);
-      }}
+      {...onClick(
+        event => {
+          const index = props.itemIndex ?? -1;
+          if (!props.mouseEnabled || index < 0 || !props.onActivate) return;
+          event.stopPropagation();
+          props.onActivate(index);
+        },
+        { stop: true },
+      )}
     >
       {/* Tree connector prefix */}
       <box flexShrink={0}>

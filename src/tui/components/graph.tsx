@@ -1,4 +1,4 @@
-import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
+import type { ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Show, untrack } from "solid-js";
 import { computeBrightColumns, computeSingleViewportOffset } from "../../core/git/graph";
@@ -180,9 +180,8 @@ export default function GraphView(
                   terminalWidth={() => dimensions().width}
                   noColumns={() => !hasGraphColumns(dimensions().width)}
                   mouseEnabled={props.mouseEnabled}
-                  onMouseDown={(event, opens, onNode) => {
-                    if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                    event.preventDefault();
+                  onClick={(_event, opens, onNode) => {
+                    if (props.mouseEnabled?.() === false) return;
                     if (onNode && props.onClickNode) {
                       // The second click of a double-click opens the commit, as on the row: ancestry stays as the
                       // first click set it.

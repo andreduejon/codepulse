@@ -1,10 +1,11 @@
-import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import type { Renderable } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import { useT } from "../../hooks/use-t";
+import { onClick } from "../../utils/click";
 
 /**
  * Hover and left-click handling shared by provider detail rows (CI runs/jobs, OpenShift namespaces/resources, action
- * rows). A click focuses the sidebar, moves the cursor to the row and activates it. Rows outside the cursor order
+ * rows). A click focuses the sidebar, moves the cursor to the row and activates it, as the mouse is let go (a drag copies). Rows outside the cursor order
  * (index < 0) and inert rows (a disabled or busy action) neither react nor highlight.
  */
 export function useDetailRowMouse(opts: {
@@ -20,15 +21,17 @@ export function useDetailRowMouse(opts: {
   const mouseRow = (key: string, index: () => number) => ({
     onMouseOver: () => setHoveredKey(key),
     onMouseOut: () => setHoveredKey(null),
-    onMouseDown: (event: MouseEvent) => {
-      if (!opts.mouseEnabled() || event.button !== MouseButton.LEFT) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (index() < 0 || opts.inert?.(key)) return;
-      opts.onMouseFocus?.();
-      opts.setDetailCursorIndex(index());
-      opts.activate();
-    },
+    ...onClick(
+      event => {
+        if (!opts.mouseEnabled()) return;
+        event.stopPropagation();
+        if (index() < 0 || opts.inert?.(key)) return;
+        opts.onMouseFocus?.();
+        opts.setDetailCursorIndex(index());
+        opts.activate();
+      },
+      { stop: true },
+    ),
   });
   const hoverBg = (key: string) =>
     opts.mouseEnabled() && hoveredKey() === key && !opts.inert?.(key) ? t().backgroundElement : undefined;

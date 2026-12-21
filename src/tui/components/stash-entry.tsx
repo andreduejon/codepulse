@@ -1,7 +1,8 @@
-import { MouseButton, type Renderable } from "@opentui/core";
+import type { Renderable } from "@opentui/core";
 import { createSignal, For, Show } from "solid-js";
 import type { Commit } from "../../core/git/types";
 import { useT } from "../hooks/use-t";
+import { onClick } from "../utils/click";
 import type { FileTreeRow } from "../utils/file-tree";
 import { ENTRY_PADDING_LEFT } from "./detail-types";
 import { FileTreeEntry } from "./file-tree-entry";
@@ -78,13 +79,15 @@ export function StashEntry(props: Readonly<StashEntryProps>) {
           if (props.mouseEnabled) setHovered(true);
         }}
         onMouseOut={() => setHovered(false)}
-        onMouseDown={event => {
-          const index = props.headerItemIndex ?? -1;
-          if (!props.mouseEnabled || event.button !== MouseButton.LEFT || index < 0 || !props.onActivate) return;
-          event.preventDefault();
-          event.stopPropagation();
-          props.onActivate(index);
-        }}
+        {...onClick(
+          event => {
+            const index = props.headerItemIndex ?? -1;
+            if (!props.mouseEnabled || index < 0 || !props.onActivate) return;
+            event.stopPropagation();
+            props.onActivate(index);
+          },
+          { stop: true },
+        )}
       >
         <FitText fg={t().accent}>
           {width => (

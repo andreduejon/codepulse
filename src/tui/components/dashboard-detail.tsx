@@ -10,6 +10,7 @@ import { markLegend } from "../dashboard/legend";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import type { TabNotice } from "../types/tab-notice";
+import { onClick } from "../utils/click";
 import { formatDateTime } from "../utils/date";
 import { sameList } from "../utils/same-list";
 import { DashboardEventText } from "./dashboard-event-text";
@@ -218,11 +219,9 @@ export function DashboardDetail(
                   }
                   onMouseOver={() => setActionHovered(true)}
                   onMouseOut={() => setActionHovered(false)}
-                  onMouseDown={mouse => {
-                    if (mouse.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                    mouse.preventDefault();
-                    props.onShowInGraph?.();
-                  }}
+                  {...onClick(() => {
+                    if (props.mouseEnabled?.() !== false) props.onShowInGraph?.();
+                  })}
                 >
                   <text flexGrow={1} fg={t().foreground} wrapMode="none">
                     {`Show in ${providers.displayName(event().source)}`}

@@ -1,4 +1,4 @@
-import { MouseButton, type MouseEvent } from "@opentui/core";
+import type { MouseEvent } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
 import { type DashboardEvent, isDashboardProblem } from "../../core/dashboard/events";
@@ -12,6 +12,7 @@ import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { providerColors } from "../providers/colors";
+import { onClick } from "../utils/click";
 import { clockNow } from "../utils/clock";
 import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
@@ -69,10 +70,17 @@ export function DashboardView(
   const days = () => d.settings().windowDays;
 
   /** A badge's click: it selects its event, then does its own thing (one click, not the row's double click). */
-  const badgeClick = (down: MouseEvent, index: number, then?: () => void) => {
-    if (down.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-    down.preventDefault();
-    down.stopPropagation();
+  /** A badge's click, as the mouse is let go (a drag over it copies): selects its row and opens what it names. */
+  const badgeClick = (index: () => number, then?: () => void, when: () => unknown = () => true) =>
+    onClick(
+      up => {
+        if (props.mouseEnabled?.() === false || !when()) return;
+        up.stopPropagation();
+        badgeAct(index(), then);
+      },
+      { stop: true },
+    );
+  const badgeAct = (index: number, then?: () => void) => {
     d.select(index);
     props.onRowClick?.();
     hoverTip(null);
@@ -198,9 +206,8 @@ export function DashboardView(
                   backgroundColor={selectable() && lit() ? t().backgroundElement : undefined}
                   onMouseOver={() => setHovered(selectable() ? index() : null)}
                   onMouseOut={() => setHovered(null)}
-                  onMouseDown={event => {
-                    if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false || !selectable()) return;
-                    event.preventDefault();
+                  {...onClick(() => {
+                    if (props.mouseEnabled?.() === false || !selectable()) return;
                     // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
                     // double click opens it, as Enter.
                     d.select(index());
@@ -211,7 +218,7 @@ export function DashboardView(
                       props.onRowOpen?.();
                     }
                     dropRepeatSelection(renderer);
-                  }}
+                  })}
                 >
                   <Switch>
                     <Match when={row.kind === "date" && row}>
@@ -273,7 +280,7 @@ export function DashboardView(
                                   setProviderHovered(null);
                                   hoverTip(null);
                                 }}
-                                onMouseDown={(down: MouseEvent) => badgeClick(down, index(), props.onShowIn)}
+                                {...badgeClick(index, props.onShowIn)}
                               >
                                 {` ${sourceLabel()} `}
                               </text>
@@ -313,9 +320,7 @@ export function DashboardView(
                                   setBranchHovered(null);
                                   hoverTip(null);
                                 }}
-                                onMouseDown={(down: MouseEvent) => {
-                                  if (eventRow().event.branch) badgeClick(down, index(), props.onBranchClick);
-                                }}
+                                {...badgeClick(index, props.onBranchClick, () => eventRow().event.branch)}
                               >
                                 {eventRow().event.branch
                                   ? ` ${cutBranch(eventRow().event.branch ?? "", longestBranch())} `

@@ -369,9 +369,10 @@ test("General shows only Cache data, selectable and copyable even when its path 
       await setup.mockMouse.drag(path.x + 1, path.y, path.x + 8, path.y);
       await setup.flush();
       expect(setup.renderer.getSelection()?.getSelectedText().length).toBeGreaterThan(0);
-      expect(copy).toHaveBeenCalledTimes(3);
+      // A drag copies the text it went over (the app's own copy), not the whole path as a click does.
+      expect(copy).toHaveBeenCalledTimes(2);
       await setup.click("enter copy");
-      expect(copy).toHaveBeenCalledTimes(4);
+      expect(copy).toHaveBeenCalledTimes(3);
       expect(copy).toHaveBeenLastCalledWith(join(root, "cache.sqlite"), "cache-file-cache.sqlite");
     });
   } finally {

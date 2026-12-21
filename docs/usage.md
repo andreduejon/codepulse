@@ -320,8 +320,11 @@ and **Tooltip delay** sets how long the mouse rests first: 250ms, 500ms (the def
 `tooltipDelayMs`. Both apply at once.
 
 Text dragged over with the mouse is copied as the mouse is let go, wherever it shows: a commit's subject, the details,
-a provider's rows, a log. It stays marked for half a second in the colour of `✓ copied` (the error colour when the
-clipboard couldn't be reached), then clears. A click or a double click copies nothing and leaves no highlight. The terminal's own selection still works with Shift held while dragging (Option in iTerm2).
+a provider's rows, a log. While dragged, the text keeps its colours on a background tinted toward the colour of
+`✓ copied`. Let go, the mark turns a little greyer and lighter for half a second (tinted toward the error
+colour when the clipboard couldn't be reached), then clears. A long text that scrolls (the selected row's) holds still while it is dragged over: what is
+copied is what was marked, the part on screen. A click on a row, a badge or the graph acts as the mouse is let go, so
+a drag that starts on a row (a build's step, a file) copies its text and opens nothing. A click or a double click copies nothing and leaves no highlight. The terminal's own selection still works with Shift held while dragging (Option in iTerm2).
 
 A copy (Enter on a copyable value, or a drag) uses the platform's tool: `pbcopy` on macOS, `clip.exe` on Windows, `wl-copy` or
 `xclip` on Linux. Over SSH it goes through the terminal instead (OSC 52), so it lands in the clipboard of the machine
