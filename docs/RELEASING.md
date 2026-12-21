@@ -53,11 +53,11 @@ patch releases fix what it finds: [bug-hunt.md](bug-hunt.md).
    Manually check wide/compact resizing, mouse and keyboard navigation, dialog
    return paths, and repository switching before tagging.
 3. Before the pull requests, run the flake hunt on the release's feature branch, pushed, once CI passed on its last
-   commit (the version bump included): the whole suite five times on Windows ARM64, then every test that failed at
-   least once, with how often (`scripts/flake-hunt.ts`, in the run's summary). It must list none. A test it lists is
-   fixed on the feature branch, not re-run, and the hunt runs again; a later commit that changes a test or the code
-   it tests runs it again too. A flake found here costs a commit on the branch, not a fix pull request into
-   `develop` and another into `main`.
+   commit (the version bump included): the whole suite and the golden plays five times on Windows ARM64, then every
+   test or play that failed at least once, with how often (`scripts/flake-hunt.ts`, in the run's summary). It must
+   list none. A test or play it lists is fixed on the feature branch, not re-run, and the hunt runs again; a later
+   commit that changes a test or the code it tests runs it again too. A flake found here costs a commit on the
+   branch, not a fix pull request into `develop` and another into `main`.
 
    ```sh
    gh workflow run flake-hunt.yml --ref "$(git branch --show-current)"  # -f runner=ubuntu-24.04-arm -f runs=10

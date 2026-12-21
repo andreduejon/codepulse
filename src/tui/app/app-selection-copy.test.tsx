@@ -77,6 +77,21 @@ test("a click that slips one cell selects the row and copies nothing", async () 
   });
 });
 
+test("a drag over the graph's column headers leaves the focus on the details; a click focuses the graph", async () => {
+  copy = spyOn(testClipboard, "copy");
+  // Wide enough for the details beside the graph, not over it.
+  await withSetup(await mountApp({ commits, width: 200, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Base commit here");
+    a.actions.setDetailFocused(true);
+    const header = at(a, "Description");
+    await a.setup.mockMouse.drag(header.x, header.y, header.end + 1, header.y);
+    await eventually(() => expect(copy).toHaveBeenCalled());
+    expect(a.state.detailFocused()).toBe(true);
+    await a.click({ x: header.x, y: header.y });
+    await eventually(() => expect(a.state.detailFocused()).toBe(false));
+  });
+});
+
 test("a theme changed while a copy is marked is still followed after", async () => {
   copy = spyOn(testClipboard, "copy");
   await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {

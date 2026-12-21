@@ -30,9 +30,12 @@ All notable changes to this project will be documented in this file.
   of what matches (typing narrows them all), then how many more typing finds
   (`3 more · type to find one`). It chooses the value the field holds, else
   the first it has, following it as the server's values come until ↑/↓ or a
-  click chooses; typing chooses the first match, Enter putting it in the
-  field. The chosen value always shows: on a small screen the Menu's list
-  covers its title and tabs rather than shrinking. The Menu's provider fields
+  click chooses; typing chooses the one it names whole, else the first match.
+  Enter puts the chosen value in the field to edit, Tab saves it. The chosen
+  value always shows: the wheel scrolling it away chooses one in view, on a
+  small screen the Menu's list covers its title and tabs rather than
+  shrinking, and scrolling the Menu closes it. Other repositories' values show
+  under `Used by other repositories`. The Menu's provider fields
   offer what the other repositories use, as the guided setup's do, its footer
   says `↓ open list`, and under the list where the chosen value comes from
   (`Last built from github.com/demo/shop.`).
@@ -68,8 +71,10 @@ All notable changes to this project will be documented in this file.
 - Menu → Providers → Snyk → Rescan stale, on by default: a configured
   branch's tip whose scan is older than Stale after is scanned again when
   Snyk opens or on `:reload` (or the Dashboard's `r`), once a session, so its
-  badge says what is known today. Each scan is a Snyk test per project it
-  finds. Auto refresh and the graph's own settings never rescan, and other
+  badge says what is known today. A scan runs `snyk test --all-projects`, and
+  may run it again for the dependency graph: each can count towards your Snyk
+  test allowance. A queued rescan of a branch taken out of the setting, moved
+  or deleted doesn't run. Auto refresh and the graph's own settings never rescan, and other
   commits only show as stale. A partial rescan keeps the last complete scan,
   and that commit's Vulnerabilities tab says so.
 
@@ -84,14 +89,29 @@ All notable changes to this project will be documented in this file.
 - Git's background reads no longer take the index lock. Before, a commit or
   rebase in another terminal could fail on it.
 - `:reload` applies Page size, Show all branches, Auto refresh and Auto fetch
-  as saved, and a Menu change writes only that setting. Before, Reload kept
-  the old values and the next change wrote them over the file.
+  as saved, and a Menu or Dashboard change writes only that setting. Before,
+  Reload kept the old values and the next change wrote them over the file.
+- Two codepulse windows saving settings at once keep each other's changes.
+  Before, one could write over the other's.
+- `:reload` reloads every provider even when the graph can't be read, and Help
+  says it does. Page size and Show all branches only read the graph again.
+- A Git command stopped at its time limit stops with everything it started,
+  and one still running when codepulse quits stops too (macOS, Linux).
+- Fast-forward checks the worktrees again before moving each branch. Before, a
+  branch checked out while it ran could still move.
+- A token or password in a remote's https address is no longer shown or
+  copied in Menu → Repository or the guided setup.
+- Snyk's cleanup of a scan that a closed codepulse left removes only its own
+  folders, and keeps a worktree Git refuses to remove. Before, it could delete
+  that worktree's files.
 - A Snyk scan that ends after another stored a newer one leaves the newer.
   Before, the older could replace it.
 - Blame and the Dashboard's commit details work in SHA-256 repositories.
 - An OpenShift watch that hears nothing for 150 s (a VPN down, a laptop that
-  slept) starts again. Before, the views could show old data as live.
+  slept), or whose server never answers, starts again from where it was, alone.
+  Before, the views could show old data as live.
 - Logs lose C1 terminal control characters too.
+- Help scrolls a page with pgup/pgdn.
 - The Dashboard keeps the branches it read for the last 10 repositories.
   Before, memory grew with each repository opened.
 

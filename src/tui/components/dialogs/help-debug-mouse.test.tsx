@@ -182,6 +182,20 @@ test("Help's next tab starts at its top, whatever was scrolled on the last one",
   }
 });
 
+test("Help pages with page down and page up, and its footer says so", async () => {
+  const d = await mountDialog("help");
+  try {
+    const scrollbox = d.findNode(ScrollBoxRenderable);
+    expect(d.line(`codepulse v${packageJson.version}`)).toContain("↑/↓ pgup/pgdn scroll");
+    await d.key("\u001b[6~");
+    expect(scrollbox.scrollTop).toBe(scrollbox.viewport.height);
+    await d.key("\u001b[5~");
+    expect(scrollbox.scrollTop).toBe(0);
+  } finally {
+    await d.dispose();
+  }
+});
+
 test("Debug colours an error red whatever its source", async () => {
   clearDebugEvents();
   addDebugEvent({ source: "GitHub", message: "provider request failed", status: "error" });

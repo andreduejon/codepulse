@@ -44,11 +44,17 @@ those of this repository's group first. Jenkins' **New job** and Sonar's **New
 project** also offer what the server has. OpenShift's **New namespace** offers
 only the namespaces the token can see on the server. A server is asked as the
 list first opens (↓): its token command runs only then. Its answer is kept
-until Reload, and a muted line atop the list, never scrolled away, says
-`Loading from Jenkins…` meanwhile, why it couldn't answer, or that it has none.
-The value the field holds is chosen as the list opens, else its first; until
-↑/↓ choose another, the first stays chosen as the server's values arrive above
-it, and typing chooses the first match. The chosen value always shows. The
+until Reload, the field left and opened again too (left while it is still
+asked, it is asked again), and a muted line atop the list, never scrolled away,
+says `Loading from Jenkins…` meanwhile, why it couldn't answer, or that it has
+none. The other repositories' values outside this repository's group, or that
+the server didn't name, are under `Used by other repositories`. The value the field holds is chosen as the list opens,
+else its first; until ↑/↓ choose another, the first stays chosen as the
+server's values arrive above it, and typing chooses the value typed whole (a
+job's whole address or path), else the first match. The chosen value always
+shows: the wheel scrolling it away chooses the nearest one shown, and the wheel
+over the rows around the field closes the list. Enter puts the chosen value in
+the field to edit; Tab saves it. The
 Menu's provider fields have the same list, its footer saying `↓ open list`, and
 a muted line under it saying where the chosen value comes from. It shows 7
 values at a time, its headers (bold, in the theme's accent) besides, as the
@@ -190,7 +196,7 @@ build's Git ref), else the branch the commit was made on.
 | `→` / `l` | Give the event's provider tab the keyboard (wide layout); `←` on its first tab gives it back |
 | `o` | Open the run's or build's page in the browser |
 | `p` | Next mode: `most recent`, `problems first`, `problems only` |
-| `r` | Fetch every provider again and read the events |
+| `r` | Reload every provider (Snyk rescans stale branch tips) and read the events |
 | `/` | Filter the events: Enter applies, `esc` cancels, and `esc` again clears the filter |
 
 - While the Dashboard is shown, each provider fetches and auto refreshes as on its own tab. `f` and `:reload` fetch
@@ -207,7 +213,8 @@ build's Git ref), else the branch the commit was made on.
 - What came in since you last left the Dashboard (another view, another repository, or quitting while it showed) is
   above a line in the theme's main colour, `── ↑ new since you last looked · 16:40 ──`, with the day when it wasn't
   today (`Fri 16:40` within a week, else the date as the day rows write it). New is newer than the newest event it
-  showed when you left, so a build that ended just before you left but was read after it still counts. The count says
+  showed when you left, so a build that ended just before you left but was read after it still counts, and so does one
+  your filter, mode or a hidden provider kept out. Left before its events were read, it keeps the time it had. The count says
   how many: `61 events · 3 new, 1 failed`, the failed in the error colour; it drops that part only where it would
   hide or cut the open project's name in the command bar. Short of room, the line's dashes give way, never its time.
   The line stays where it is while the Dashboard shows (`:reload` too) and moves on once you leave it. The time is
@@ -256,7 +263,7 @@ Theme controls and custom configuration are in the [theme guide](themes.md).
 | `:providers` | Open menu dialog on Providers tab |
 | `:pull` | Fetch and fast-forward |
 | `:quit` | Quit application |
-| `:reload` | Reload repository data from disk |
+| `:reload` | Read the settings and the repository again, and reload every provider (Snyk rescans stale branch tips) |
 | `:repo` | Open menu dialog on Repository tab |
 | `:search` | Switch to search mode |
 | `:setup` | Open the guided setup |
@@ -330,7 +337,10 @@ out and back twice, then rests.
 A Git command that hangs says `still running` in Debug after 10 seconds and stops
 at a time limit, as a failure: 5 minutes for a fetch and for reading the history
 (`log`, `rev-list`, `blame`), 1 minute for the rest. What it started (an `ssh`, a credential
-helper) stops with it.
+helper) stops with it, and outside Windows so does a Git still running when codepulse quits.
+Git never asks for a password, a passphrase or a new host's key over the app:
+such a fetch fails. Load the key into `ssh-agent` or use a credential helper,
+then fetch again. On Windows an ssh passphrase prompt can still appear.
 
 By default a fetch moves only the remote branches (`origin/main`), not your local
 ones (Auto fast-forward, below, changes that).

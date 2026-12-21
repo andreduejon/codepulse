@@ -1,10 +1,10 @@
 /** The graph's column headers, as wide as the rows below them (the geometry both ask). */
-import { MouseButton, type MouseEvent } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH, HASH_COL_WIDTH, hasGraphColumns } from "../constants";
 import { useAppState } from "../context/state";
 import { useT } from "../hooks/use-t";
 import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
+import { onClick } from "../utils/click";
 import { truncateCells } from "../utils/terminal-text";
 import { cutTo, FitText } from "./fit-text";
 import { useGraphGeometry } from "./graph-geometry";
@@ -35,11 +35,9 @@ export function ColumnHeader(props: Readonly<{ mouseEnabled?: () => boolean; onF
       flexShrink={0}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={(event: MouseEvent) => {
-        if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-        event.preventDefault();
-        props.onFocus?.();
-      }}
+      {...onClick(() => {
+        if (props.mouseEnabled?.() !== false) props.onFocus?.();
+      })}
     >
       <box flexDirection="row" width="100%" border={["top"]} borderStyle="single" borderColor={color()}>
         {/* Graph header */}

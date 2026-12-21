@@ -239,11 +239,15 @@ so two apps in one process share it.
 A few more are the process's, each kept small:
 
 - The token store (`terminalTokens`, `adapters/system/token.ts`): a token command (a password manager that asks) runs
-  once for every provider and repository that names it; Reload and Retry run it again. One answer per command the
-  settings name.
+  once for every provider and repository that names it. A token it gave is kept until a server refuses it; a command
+  that gave none runs again on Reload, Retry or opening a server's list. One answer per command the settings name.
 - The relative dates (`dateFormatCache`, `tui/utils/date.ts`): a date reads the same in any app; at most 1,000, the
   oldest half dropped when full.
 - OpenShift's namespaces read by label (`labelledBuildNamespaces`, `adapters/openshift/api.ts`): only those read in
   the last 10 minutes, after which each is read in full again anyway.
 - The pull requests whose commits were fetched (`fetchedPulls`, `tui/providers/github-actions/detail-entry.tsx`):
   the newest 500; an older one is only fetched once more.
+- Each repository's Git folders (`folders`, `adapters/git/repo-watch.ts`) and its identity in the cache
+  (`identities`, `adapters/cache/registry.ts`): the last `RECENT_APPS` repositories'; an older one's are read again.
+- The Git commands running (`runningGroups`, `adapters/git/repo-git.ts`), as process groups: what is still running
+  when the app exits is stopped.

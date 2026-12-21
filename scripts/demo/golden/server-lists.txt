@@ -29,7 +29,7 @@
     │ │ │ █         9d1b     Enabled            │ shop                                  ✓ │            2d ago
     │ │ │ │                  Last refresh       │ Named after demo                        │
     │ │ │ █         cce9     Server             │ demo/shop-web                           │            4d ago
-    │ │ │ │                  Console            │ Other repositories                      │
+    │ │ │ │                  Console            │ Used by other repositories              │
     │ │ │ █─╮       ae57     Token from         │ shop-web                                │            6d ago
     │ │ │ │ │                Token variable     │ 2 more · type to find one               │
     │ │ │ █ │       a89a     Cache count        │ Last built from github.com/demo/shop.   │            6d ago

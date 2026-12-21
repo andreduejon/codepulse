@@ -188,7 +188,7 @@ Everything lives in `scripts/demo/`:
 | File | Role |
 |------|------|
 | `run.ts` | The launcher: reads the options, builds the folder, starts the app, removes the folder. |
-| `world.ts` | The folder: both repositories and their remotes, the config, the fake tools, and the app's environment (home, config, cache and temp all inside the folder, on every OS). |
+| `world.ts` | The folder: the repositories and their remotes, the config, the fake tools, and the app's environment (home, config, cache and temp all inside the folder, on every OS). |
 | `repositories.ts`, `history.ts` | The repositories' histories, and the importer that builds them in one `git fast-import`. |
 | `codebase.ts`, `logs.ts`, `random.ts` | The shop's files, the CI and cluster logs, and the seeded randomness they use. |
 | `scenario.ts` | The made-up GitHub, Jenkins and OpenShift data, per phase. |

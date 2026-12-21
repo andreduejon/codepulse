@@ -9,6 +9,7 @@ import { CopiedBadge } from "../../components/copied-badge";
 import { ScrollingLabel } from "../../components/scrolling-label";
 import { useT } from "../../hooks/use-t";
 import type { DetailNavRef } from "../../types/detail-nav-ref";
+import { onClick } from "../../utils/click";
 import { useDetailRowMouse } from "./detail-rows";
 
 /** What the controls read from their tab. */
@@ -186,6 +187,14 @@ export function TabFilterRow(props: {
 }) {
   const t = useT();
   const [hovered, setHovered] = createSignal(false);
+  // Editing starts as the mouse is let go, so a drag over the placeholder copies it; once editing, the press is the
+  // input's (its caret).
+  const click = onClick(
+    () => {
+      if (props.mouseEnabled && !props.filter.editing()) props.filter.start();
+    },
+    { stop: true },
+  );
   const background = () =>
     props.filter.editing() || props.selected || (props.mouseEnabled && hovered())
       ? t().backgroundElement
@@ -202,12 +211,11 @@ export function TabFilterRow(props: {
       onMouseOut={() => setHovered(false)}
       onMouseDown={event => {
         if (!props.mouseEnabled || event.button !== MouseButton.LEFT) return;
-        event.stopPropagation();
-        if (!props.filter.editing()) {
-          event.preventDefault();
-          props.filter.start();
-        }
+        if (props.filter.editing()) event.stopPropagation();
+        else click.onMouseDown(event);
       }}
+      onMouseDrag={click.onMouseDrag}
+      onMouseUp={click.onMouseUp}
     >
       <input
         focused={props.filter.editing() && props.mouseEnabled !== false}

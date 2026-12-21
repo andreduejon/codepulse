@@ -1,8 +1,8 @@
 name: Flake hunt
 
-# Run by hand on a release's feature branch before its pull requests (docs/RELEASING.md): the whole suite several
-# times on one runner (Windows ARM64, the slowest, by default), then every test that failed at least once, with how
-# often (scripts/flake-hunt.ts). Before a release it lists none.
+# Run by hand on a release's feature branch before its pull requests (docs/RELEASING.md): the whole suite and the
+# golden plays several times on one runner (Windows ARM64, the slowest, by default), then every test or play that
+# failed at least once, with how often (scripts/flake-hunt.ts). Before a release it lists none.
 on:
   workflow_dispatch:
     inputs:
@@ -42,7 +42,7 @@ jobs:
     name: Run ${{ matrix.run }} on ${{ inputs.runner }}
     needs: plan
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -71,6 +71,18 @@ jobs:
           status=0
           bun run test > "run-${{ matrix.run }}.txt" 2>&1 || status=$?
           echo "flake-hunt: bun exited with $status" >> "run-${{ matrix.run }}.txt"
+
+      # The golden plays race the app on a slow runner as tests do: they go into the same output, after the suite, and
+      # the report counts each play that failed. A suite cut at its time limit still leaves them their run.
+      - name: Run golden plays
+        if: ${{ !cancelled() }}
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          status=0
+          echo "flake-hunt: golden plays" >> "run-${{ matrix.run }}.txt"
+          bun run demo:golden >> "run-${{ matrix.run }}.txt" 2>&1 || status=$?
+          echo "flake-hunt: golden exited with $status" >> "run-${{ matrix.run }}.txt"
 
       - name: Keep the output
         if: ${{ always() }}

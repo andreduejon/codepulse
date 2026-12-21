@@ -1,10 +1,12 @@
 /**
- * The flake hunt (.github/workflows/flake-hunt.yml, run by hand): the suite several times on one runner, each run's
- * output kept, then every test that failed at least once listed with how often. Before a release it lists none.
+ * The flake hunt (.github/workflows/flake-hunt.yml, run by hand): the suite and the golden plays several times on one
+ * runner, each run's output kept, then every test or play that failed at least once listed with how often. Before a
+ * release it lists none.
  *
  *   bun scripts/flake-hunt.ts <runner> <output>...    prints the report as Markdown; exits with 1 if a test failed
  *
- * Each output ends with the line `flake-hunt: bun exited with <status>`, which the workflow adds.
+ * Each output ends the suite with the line `flake-hunt: bun exited with <status>`, which the workflow adds; then come
+ * `flake-hunt: golden plays`, the plays' output and `flake-hunt: golden exited with <status>`.
  */
 
 /** A file's header: `path.test.ts:`, inside `::group::` on GitHub Actions. */
@@ -17,15 +19,23 @@ const SUMMARY = /^Ran \d+ tests? across \d+ files?\./m;
 const CUT = "the run ended before Bun's summary (cut or crashed)";
 /** The workflow's last line for each run: Bun's exit status, which its output alone may not show. */
 const EXIT = /^flake-hunt: bun exited with (\d+)\r?$/m;
+/** The workflow's line before the golden plays' output, which follows the suite's. */
+const GOLDEN = /^flake-hunt: golden plays\r?$/m;
+/** A play that failed: `✗ name (what it covers)` or `✗ name: why`. */
+const GOLDEN_FAILED = /^✗ ([\w-]+)/;
+const GOLDEN_EXIT = /^flake-hunt: golden exited with (\d+)\r?$/m;
 
 /**
  * The tests one run of `bun test` failed, each as `file > test`; an error between tests counts for its file. A run
- * that exited nonzero, or whose exit status wasn't kept, fails even when no test is named.
+ * that exited nonzero, or whose exit status wasn't kept, fails even when no test is named. The golden plays after it
+ * count as `demo:golden > play`.
  */
 export function failuresOf(output: string): string[] {
+  const golden = GOLDEN.exec(output);
+  const suite = golden ? output.slice(0, golden.index) : output;
   const failures: string[] = [];
   let file = "";
-  for (const line of output.split(/\r?\n/)) {
+  for (const line of suite.split(/\r?\n/)) {
     if (SUMMARY_FAILURES.test(line.trim())) break;
     const header = FILE.exec(line);
     if (header) file = header[1] as string;
@@ -33,14 +43,29 @@ export function failuresOf(output: string): string[] {
     if (failed) failures.push(`${file} > ${failed[1]}`);
     if (BETWEEN_TESTS.test(line)) failures.push(`${file} > an error between tests`);
   }
-  if (!SUMMARY.test(output)) failures.push(CUT);
-  const status = EXIT.exec(output)?.[1];
+  if (!SUMMARY.test(suite)) failures.push(CUT);
+  const status = EXIT.exec(suite)?.[1];
   if (failures.length === 0 && status !== "0") {
     failures.push(
       status === undefined
         ? "the run's exit status was not kept"
         : `Bun exited with ${status} though no test failed by name`,
     );
+  }
+  if (golden) failures.push(...goldenFailuresOf(output.slice(golden.index)));
+  return failures;
+}
+
+/** The golden plays that failed; plays cut before their exit status, or failing without a name, fail too. */
+function goldenFailuresOf(output: string): string[] {
+  const failures = output.split(/\r?\n/).flatMap(line => {
+    const failed = GOLDEN_FAILED.exec(line);
+    return failed ? [`demo:golden > ${failed[1]}`] : [];
+  });
+  const status = GOLDEN_EXIT.exec(output)?.[1];
+  if (status === undefined) failures.push("the golden plays ended before their exit status (cut or crashed)");
+  else if (failures.length === 0 && status !== "0") {
+    failures.push(`demo:golden exited with ${status} though no play failed by name`);
   }
   return failures;
 }

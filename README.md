@@ -65,7 +65,7 @@ codepulse [path]
 If no path is given, the current directory is used.
 
 Navigate commits with `↑`/`↓` or `j`/`k`, inspect details with `→` (or `enter`
-in narrow terminals, where details open as a dialog), and press `?` for help. Drag over any text to copy it. Use `codepulse --help` for CLI help or `--version` for the version.
+in narrow terminals, where details open as a dialog), and press `?` for help. Drag over text to copy it: a commit's subject, its details, a provider's rows, a log. Use `codepulse --help` for CLI help or `--version` for the version.
 
 A repository Codepulse doesn't know yet opens in a guided setup, a step at a
 time, with a Summary before anything is saved. Settings are saved per

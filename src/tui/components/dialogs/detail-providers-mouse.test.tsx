@@ -1,5 +1,5 @@
 import { expect, mock, spyOn, test } from "bun:test";
-import { type Renderable, TextAttributes } from "@opentui/core";
+import { InputRenderable, type Renderable, TextAttributes } from "@opentui/core";
 import { createSignal } from "solid-js";
 import type { GitHubJob, GitHubWorkflowRun } from "../../../core/github/types";
 import type { JenkinsJob, JenkinsRun } from "../../../core/jenkins/types";
@@ -549,6 +549,23 @@ test("Snyk filter keeps severity rows and expansion choices, filtering only find
     expect(d.frame()).toContain("CVE-2026-0002");
     expect(d.frame()).toContain("high vulnerability metadata");
     expect(d.line("MEDIUM")).not.toContain("/1");
+  });
+});
+
+test("a drag over the filter's placeholder starts no filter; a click starts it as the mouse is let go", async () => {
+  await withSetup(await renderProvider("snyk"), async d => {
+    const input = () => d.findNode(InputRenderable);
+    const at = d.point("Enter vulnerability filter…");
+    const half = Math.floor("Enter vulnerability filter…".length / 2);
+    await d.mockMouse.drag(at.x - half, at.y, at.x + half, at.y);
+    await d.flush();
+    expect(input().focused).toBe(false);
+    await d.mockMouse.pressDown(at.x, at.y);
+    await d.flush();
+    expect(input().focused).toBe(false);
+    await d.mockMouse.release(at.x, at.y);
+    await d.flush();
+    expect(input().focused).toBe(true);
   });
 });
 

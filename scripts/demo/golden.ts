@@ -34,9 +34,9 @@ export const END_TO_END_PLAY = [
   "j j enter",
   'tab wait:"CI #812" wait:"attempt 2" shot:actions',
   "tab wait:Unit wait:aborted shot:jenkins",
-  "esc g tab enter wait:pull9 advance sleep:400 shot:openshift",
+  'esc g tab enter wait:pull9 advance wait:"✗2   ✓2         2   2" shot:openshift',
   // A followed log: its lines are dated by their number, so they come out the same every run too.
-  "click:shop-api-7d9f8-r2m4p shot:log",
+  'click:shop-api-7d9f8-r2m4p wait:"213  2026-03-02T09:30:00.720" shot:log',
 ].join("\n");
 
 export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
@@ -53,13 +53,14 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      'shot:start j j shot:selected right shot:files down*3 enter wait:"esc close" shot:diff esc shot:back right shot:info left left shot:graph',
+      'wait:"M +35 -2" shot:start j j wait:"+267 -5" shot:selected right shot:files down*3 enter wait:"esc close" ' +
+        'wait:"const waits: number[]" shot:diff esc wait:"▾ src/payments/" shot:back right wait:"Parents (1)" shot:info left left shot:graph',
     ],
   },
   {
     name: "graph-compact",
     covers: "the compact details dialog: open, its tabs, close",
-    args: [...COMPACT, "--play", "j j enter shot:dialog right shot:info esc shot:closed"],
+    args: [...COMPACT, "--play", 'j j enter wait:"+267 -5" shot:dialog right shot:info esc shot:closed'],
   },
   {
     name: "views-compact",
@@ -67,7 +68,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...COMPACT,
       "--play",
-      'j j enter shot:details tab tab tab tab tab tab wait:"shop-cache-0" shot:dashboard tab shot:back j shot:after-j',
+      'j j enter wait:"+267 -5" shot:details tab tab tab tab tab tab wait:"58 events" shot:dashboard tab wait:"+267 -5" shot:back j shot:after-j',
     ],
   },
   {
@@ -76,8 +77,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      "/ type:retry enter shot:search esc shot:search-cleared j a shot:ancestry esc p type:src/payments enter " +
-        'wait:"path" shot:path esc shot:normal',
+      '/ type:retry enter wait:"2 / 86 commits" wait:"retry-policy-with-exponential-backoff.ts" shot:search esc ' +
+        'shot:search-cleared j a wait:"23 / 86 commits" wait:"+267 -5" shot:ancestry esc p type:src/payments enter ' +
+        'wait:"4 / 86 commits" shot:path esc shot:normal',
     ],
   },
   {
@@ -87,8 +89,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      'tab wait:"✗1" hover:█#4 wait:"click to enable ancestry" shot:tooltip click:█#4 ' +
-        'wait:"click to disable ancestry" shot:ancestry',
+      'tab wait:"✗1" wait:"▸ CI #813" hover:█#4 wait:"click to enable ancestry" wait:"Jenkins    ✗1" wait:"M28   H2" ' +
+        'shot:tooltip click:█#4 wait:"click to disable ancestry" wait:"▸ CI #815" shot:ancestry',
     ],
   },
   {
@@ -102,7 +104,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--snyk",
       "error:no-cli",
       "--play",
-      'wait:"86 commits" wait:"CLI not found" hover:█ wait:"unavailable" wait:"GitHub    failed" shot:tooltip',
+      'wait:"86 commits" wait:"CLI not found" hover:█ wait:"unavailable" wait:"GitHub    failed" wait:"●1  running" ' +
+        'wait:"OpenShift  ✓1" wait:"Sonar     queued" shot:tooltip',
     ],
   },
   {
@@ -113,7 +116,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      'wait:"86 commits" type::prompts enter wait:"GitHub · run" shot:tab down down enter ' +
+      'wait:"86 commits" wait:"M +35 -2" type::prompts enter wait:"GitHub · run" shot:tab down down enter ' +
         'wait:"Jenkins · build" shot:list esc down enter type:" Answer in English." ' +
         'wait:"English." shot:editing enter wait:"enter edit" shot:saved',
     ],
@@ -127,7 +130,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--dirty",
       "--play",
-      'click:Snyk wait:"just now" gone:"Snyk scanning" g wait:"Scan working tree" shot:before l enter wait:"Rescan working tree" shot:scanned',
+      'click:Snyk wait:"metrics          C1" wait:"new…   C1" g wait:"Scan working tree" shot:before l enter ' +
+        'wait:"Rescan working tree" wait:"M1   L0" wait:"FIXED  against parent" shot:scanned',
     ],
   },
   {
@@ -140,7 +144,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--dirty",
       "--colors",
       "--play",
-      'click:Snyk wait:"just now" gone:"Snyk scanning" g wait:"Scan working tree" l enter wait:"Rescan working tree" shot:scanned',
+      'click:Snyk wait:"metrics          C1" wait:"new…   C1" g wait:"Scan working tree" l enter ' +
+        'wait:"Rescan working tree" wait:"M1   L0" wait:"FIXED  against parent" shot:scanned',
     ],
   },
   {
@@ -152,9 +157,11 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--play",
       [
-        'click:GitHub wait:"PR #124" shot:chips click:bf08113 click:"Pull requests" wait:"total pull requests" shot:pulls',
-        'click:"PR #124 release" wait:"metrics.ts" shot:files',
-        'click:"metrics.ts" wait:"esc close" shot:diff right shot:next-file esc shot:back',
+        'click:GitHub wait:"PR #124" wait:"▸ CI #813" shot:chips click:bf08113 click:"Pull requests" wait:"total pull requests" ' +
+          'wait:"▸ PR #125 release" shot:pulls',
+        'click:"PR #124 release" wait:"metrics.ts" wait:"█◀╯" shot:files',
+        'click:"metrics.ts" wait:"esc close" wait:"x-exporter" shot:diff right wait:"cartRoutes(request)" shot:next-file ' +
+          'esc wait:"▾ api/" shot:back',
       ].join("\n"),
     ],
   },
@@ -168,11 +175,11 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "240x100",
       "--play",
       [
-        'click:Dashboard wait:"PR #23 merged" shot:log',
-        'click:"PR #23 merged" wait:"total pull requests" shot:merged',
-        'click:"PR #119 opened" wait:"total pull requests" shot:draft',
+        'click:Dashboard wait:"58 events" wait:"CVE-2024-4068" shot:log',
+        'click:"PR #23 merged" wait:"total pull requests" wait:"PR #23 feat(i18n)" shot:merged',
+        'click:"PR #119 opened" wait:"▸ PR #119 feat(theme)" shot:draft',
         // Show in GitHub: the graph's details on the event's own tab.
-        'click:"PR #124 opened" enter wait:"Last run" shot:show-in-github',
+        'click:"PR #124 opened" enter wait:"Last run" wait:"▸ PR #125 release" shot:show-in-github',
       ].join("\n"),
     ],
   },
@@ -183,8 +190,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...COMPACT,
       "--play",
       [
-        'click:Dashboard wait:"PR #124 opened" click:"PR #124 opened" enter wait:"total pull requests" shot:details',
-        'enter wait:"metrics.ts" click:"metrics.ts" wait:"esc close" shot:diff esc wait:"Details" shot:back',
+        'click:Dashboard wait:"58 events" click:"PR #124 opened" enter wait:"total pull requests" wait:"▸ PR #125 release" ' +
+          "shot:details",
+        'enter wait:"metrics.ts" click:"metrics.ts" wait:"x-exporter" shot:diff esc wait:"Details" wait:"▾ api/" shot:back',
       ].join("\n"),
     ],
   },
@@ -196,8 +204,10 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--colors",
       "--play",
       [
-        'click:Dashboard wait:"PR #125 opened" click:"PR #125 opened" enter wait:"total pull requests" up up shot:moved',
-        'click:Dashboard wait:"PR #125 opened" click:"PR #125 opened" enter wait:"total pull requests" shot:again',
+        'click:Dashboard wait:"58 events" click:"PR #125 opened" enter wait:"total pull requests" wait:"▸ PR #125 release" ' +
+          "up up shot:moved",
+        'click:Dashboard wait:"58 events" click:"PR #125 opened" enter wait:"total pull requests" wait:"█─────────────────╮" ' +
+          "shot:again",
       ].join("\n"),
     ],
   },
@@ -210,9 +220,12 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--play",
       [
-        'click:GitHub wait:"PR #124" click:bf08113 click:Actions wait:"total workflow runs" shot:left-on-actions',
-        'click:Dashboard wait:"PR #124 opened" click:"PR #124 opened" enter wait:"total pull requests" shot:back',
-        'click:Dashboard wait:"CI #814" click:"CI #814 running" enter wait:"total workflow runs" shot:run-back',
+        'click:GitHub wait:"PR #124" click:bf08113 click:Actions wait:"total workflow runs" wait:"▸ Deploy preview #78" ' +
+          "shot:left-on-actions",
+        'click:Dashboard wait:"58 events" click:"PR #124 opened" enter wait:"total pull requests" wait:"▸ PR #125 release" ' +
+          "shot:back",
+        'click:Dashboard wait:"58 events" click:"CI #814 running" enter wait:"total workflow runs" wait:"Run tests" ' +
+          'wait:"click to open the Info tab" shot:run-back',
       ].join("\n"),
     ],
   },
@@ -227,12 +240,13 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "200x100",
       "--play",
       [
-        'click:GitHub wait:"PR #124" click:6adc455 click:"Pull requests" wait:"total pull requests" shot:none',
-        'hover:"PR #123 feat" shot:target-above',
-        'click:bf08113 click:"Pull requests" wait:"PR #124 release" hover:"PR #124 release" shot:target-below',
+        'click:GitHub wait:"PR #124" click:6adc455 click:"Pull requests" wait:"total pull requests" ' +
+          'wait:"▸ PR #123 feat(payments)" shot:none',
+        'hover:"PR #123 feat" wait:"█◀╮" shot:target-above',
+        'click:bf08113 click:"Pull requests" wait:"PR #124 release" hover:"PR #124 release" wait:"█◀╯" shot:target-below',
         // The cursor, not the mouse: Enter (a click) on it.
-        'click:"PR #125 release" wait:"dev → release/1.x" shot:crossing-lanes',
-        'click:69ddc1f click:"Pull requests" wait:"PR #119" hover:"PR #119 feat" shot:draft',
+        'click:"PR #125 release" wait:"dev → release/1.x" wait:"README.md" wait:"█─────────────────╮" shot:crossing-lanes',
+        'click:69ddc1f click:"Pull requests" wait:"PR #119" hover:"PR #119 feat" wait:"█◀──────────────╮" shot:draft',
         'click:e37842a click:"Pull requests" wait:"PR #127 feat" click:"PR #127 feat" wait:"SalesDashboard.tsx" shot:fetched-on-open',
       ].join("\n"),
     ],
@@ -245,12 +259,13 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       [
         "j j",
-        'tab wait:"CI #812" right shot:github',
-        'esc tab wait:"main #41" right shot:jenkins',
-        "esc g tab wait:pull9 right shot:openshift",
+        'tab wait:"CI #812" right wait:"Process completed with exit code 1." wait:"▸ attempt 1" shot:github',
+        'esc tab wait:"main #41" right wait:"CartTest › roundsDiscountsToCents" wait:"Branch jobs · 25 of 30 read" shot:jenkins',
+        'esc g tab wait:pull9 wait:"8   8   5" right shot:openshift',
         // The first commit has no warnings yet; the one shop-test runs has several.
-        'right wait:"total events" esc j j j j right right wait:"BackOff" j shot:openshift-events',
-        'esc tab wait:"Vulnerabilities" shot:snyk',
+        'right wait:"total events" esc j j j j right right wait:"BackOff" wait:"No permission to list events" j ' +
+          "shot:openshift-events",
+        'esc tab wait:"Vulnerabilities" wait:"metrics          C1" wait:"new…   C1" shot:snyk',
       ].join("\n"),
     ],
   },
@@ -264,12 +279,12 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--play",
       [
-        'click:Sonar wait:"queued" shot:view',
+        'click:Sonar wait:"queued" wait:"Duplication" shot:view',
         // A scan Sonar runs, then one waiting its turn: no analysis yet.
-        'click:917f7b3 enter wait:"running" shot:running',
-        'esc click:bf08113 enter wait:"queued" shot:queued',
-        'esc click:64ddc8a enter wait:"Conditions" shot:quality-gate',
-        'right wait:"Group by" shot:issues',
+        'click:917f7b3 enter wait:"running 1m ago" shot:running',
+        'esc click:bf08113 enter wait:"queued 1m ago" shot:queued',
+        'esc click:64ddc8a enter wait:"Conditions" wait:"76.4%" shot:quality-gate',
+        'right wait:"Group by" wait:"Remove this unused import" shot:issues',
         // main's analysis before: Sonar keeps no issues of it.
         'esc click:3447db9 enter right wait:"only for the newest" shot:older',
         // Sonar's rows come last, before the requirements: down to them, and to the project added below the last.
@@ -291,8 +306,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'wait:"86 commits" type::providers enter wait:"Token from" click:"[variable]" wait:"Command" hover:"Last refresh"',
         // A program the demo doesn't have: it runs once entered, and its mark turns to ✗.
         'click:"Enter command…" type:"codepulse-test-vault read --field=token secret/ci/github" enter',
-        'wait:"--field… " wait:"✗" shot:command',
-        'down*60 wait:"not on PATH" shot:requirements',
+        'wait:"--field… " wait:"✗" wait:"The token is never saved" shot:command',
+        'down*60 wait:"not on PATH" wait:"snyk 1.1300.0" wait:"pnpm 10.0.0" wait:"npm 11.0.0" shot:requirements',
         'esc click:GitHub wait:"No token from" shot:banner',
       ].join("\n"),
     ],
@@ -353,15 +368,16 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       [
         // The next phase has no BuildFailed event any more: only the cache keeps it.
-        'click:OpenShift wait:"64ddc8a" advance type::reload enter',
-        'click:64ddc8a enter right wait:"shop-api-41 (cached)" shot:events',
+        'click:OpenShift wait:"8   8   5" advance type::reload enter',
+        'wait:"5   5   3   7" click:64ddc8a enter right wait:"shop-api-41 (cached)" wait:"No permission to list events" shot:events',
         'click:"shop-api-41 (cached)" enter wait:"Cached (no longer" shot:dialog',
         // Nobody opened 41's log before OpenShift pruned it: the cache has none.
         'c wait:"No saved log" shot:no-saved-log',
         // No commit holds a ReplicaSet: its warning opens it all the same.
         'esc click:"30m ago" enter wait:"exceeded quota" shot:replicaset',
         // shop-cache-0 is recreated once more: a (cached) row for each earlier one, then today's.
-        'esc advance type::reload enter click:64ddc8a enter right wait:"5m ago" shot:recreated',
+        'esc advance type::reload enter wait:"5   5   3   8" click:64ddc8a enter right wait:"5m ago" ' +
+          'wait:"No permission to list events" shot:recreated',
       ].join("\n"),
     ],
   },
@@ -374,9 +390,10 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "200x60",
       "--play",
       [
-        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" shot:tab',
+        'click:OpenShift wait:"8   8   5" click:64ddc8a enter right wait:"OOMKilling" wait:"No permission to list events" ' +
+          "shot:tab",
         // Why the pod is ✗ (its status, red), then its events.
-        'click:waiting enter wait:"LAST SEEN" shot:failing-pod',
+        'click:waiting enter wait:"LAST SEEN" wait:"Successfully assigned" shot:failing-pod',
         // The pod 41 ran in: its steps that passed plain, the one that failed red, then its warning.
         'esc click:"ended docker-build" enter wait:"step 7/9" shot:build-pod',
       ].join("\n"),
@@ -391,7 +408,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--openshift",
       "error:events",
       "--play",
-      'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" click:"just now" enter wait:"Saved warnings" shot:saved',
+      'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" click:"just now" enter wait:"Saved warnings" ' +
+        'wait:"Readiness probe failed" wait:"The token needs list on events" shot:saved',
     ],
   },
   {
@@ -402,10 +420,10 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--play",
       [
         'j j tab wait:"CI #812" right',
-        'down enter wait:"esc close" shot:log',
+        'down enter wait:"esc close" wait:"(fail) retry > charges once after a timeout" shot:log',
         "c shot:issues c c c",
         "/ type:retry enter shot:search esc esc",
-        'gone:"esc close" shot:back',
+        'wait:"▸ attempt 1" shot:back',
       ].join("\n"),
     ],
   },
@@ -419,11 +437,11 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "120x45",
       "--play",
       [
-        'click:Dashboard wait:"events" absent:"since you last looked" tab',
+        'click:Dashboard wait:"58 events" absent:"since you last looked" tab',
         // The world moves on while another view shows: the running work ends, a refresh reads it.
-        'later:20m advance click:Dashboard r wait:"3 new, 1 failed"',
+        'later:20m advance click:Dashboard r wait:"61 events · 3 new, 1 failed"',
         // A reload is no leaving: the line and the count stay once its fetches are done.
-        "type::reload enter gone:fetching shot:back",
+        'type::reload enter wait:"61 events · 3 new, 1 failed" shot:back',
       ].join("\n"),
     ],
   },
@@ -434,7 +452,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--play",
       [
-        'click:Dashboard wait:"events" shot:dashboard',
+        'click:Dashboard wait:"58 events" wait:"CVE-2024-4068" shot:dashboard',
         'j j wait:"deploy" shot:selected',
         "right shot:panel-focused down shot:panel-down left shot:back",
         "enter shot:shown-in-provider",
@@ -449,7 +467,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...COMPACT,
       "--play",
       [
-        'click:Dashboard wait:"scan" click:"scan" enter wait:"Enter vulnerability filter…" click:"Enter vulnerability filter…" type:mqfs wait:"mqfs" shot:compact',
+        'click:Dashboard wait:"58 events" click:"scan" enter wait:"Enter vulnerability filter…" click:"Enter vulnerability filter…" type:mqfs wait:"mqfs" shot:compact',
         // Wide: the side panel's filter, the same keys.
         'esc esc esc size:230x50 click:"scan" wait:"Enter vulnerability filter…" click:"Enter vulnerability filter…" type:mqfs wait:"mqfs" shot:wide',
       ].join("\n"),
@@ -464,7 +482,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...COMPACT,
       "--play",
       [
-        'wait:"86 commits" shift+tab wait:"events" shot:shift-tab',
+        'wait:"86 commits" shift+tab wait:"58 events" shot:shift-tab',
         '/ type:"github fail" wait:"github fail" shot:typing enter wait:"filter · github" shot:filtered',
         'esc wait:"58 events" shot:cleared',
         '/ type:pmq enter wait:"No event matches" shot:nothing',
@@ -486,8 +504,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'wait:"health endpoint" shot:graph',
         'click:▴ wait:"commits" shot:opened',
         'tab wait:"PR #124" shot:github',
-        'click:Dashboard wait:"events" shot:dashboard',
-        'click:▾ gone:"events" shot:dashboard-closed',
+        'click:Dashboard wait:"58 events" shot:dashboard',
+        'click:▾ wait:▴ wait:"02. Mar 2026 09:00" shot:dashboard-closed',
         'tab wait:"health endpoint" size:120x24 wait:"Author" shot:low-wide',
         // The cache screen's sizes change from run to run: checked, not kept.
         'size:80x20 : type:cache enter wait:"a reset all" absent:"██████▌"',
@@ -505,7 +523,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--size",
       "80x20",
       "--play",
-      'j j enter tab wait:"CI #812" wait:"Set up job" shot:details size:80x24 wait:"Install dependencies" shot:taller',
+      'wait:"health endpoint" j j enter tab wait:"CI #812" wait:"Set up job" shot:details size:80x24 wait:"Install dependencies" shot:taller',
     ],
   },
   {
@@ -571,7 +589,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...COMPACT,
       "--play",
-      'click:Dashboard wait:"events" j j enter shot:dialog esc shot:closed j enter s shot:shown-in-provider',
+      'click:Dashboard wait:"58 events" j j enter wait:"Copy run as JSON" shot:dialog esc shot:closed j enter s wait:"Run tests" ' +
+        "shot:shown-in-provider",
     ],
   },
   {
@@ -580,7 +599,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      "m shot:menu right shot:branches right shot:providers down*60 shot:requirements esc ? shot:help esc : type:theme enter shot:theme esc shot:closed",
+      'wait:"M +35 -2" m shot:menu right wait:"↑0 ↓2" shot:branches right shot:providers down*60 wait:"snyk 1.1300.0" ' +
+        'wait:"pnpm 10.0.0" wait:"npm 11.0.0" shot:requirements esc ? shot:help esc : type:theme enter shot:theme esc shot:closed',
     ],
   },
   {
@@ -593,7 +613,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--jenkins",
       "error:offline",
       "--play",
-      'tab wait:"GitHub" shot:github-error click:Dashboard wait:"Errors from" shot:dashboard-errors',
+      'tab wait:"Refused the token · GitHub" shot:github-error click:Dashboard wait:"Errors from GitHub and Jenkins" ' +
+        'wait:"36 events" wait:"CVE-2024-4068" shot:dashboard-errors',
     ],
   },
   {
@@ -602,7 +623,8 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     args: [
       ...WIDE,
       "--play",
-      'shift+right wait:shop-web shot:shop-web ctrl+f wait:"not fast-forwarded" shot:fast-forward shift+left wait:"86 commits" shot:shop',
+      'shift+right wait:"7 commits" wait:"price.ts" shot:shop-web ctrl+f wait:"not fast-forwarded" ' +
+        'wait:"main is checked out" shot:fast-forward shift+left wait:"86 commits" wait:"M +35 -2" wait:"Stashes (1)" shot:shop',
     ],
   },
   {
@@ -615,10 +637,11 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       "--colors",
       "--play",
       [
-        'click:Snyk wait:"just now" m wait:Menu click:Providers wait:"Cache count" scroll:down*40@"Cache count"',
-        'click:"[7d]" click:"[10d]" click:"[14d]" wait:"[1d]" shot:setting esc',
-        'later:2d click:Git click:Snyk wait:"2d ago" hover:"2d ago" shot:snyk',
-        'click:Dashboard wait:"events" hover:"09:30" shot:dashboard',
+        'click:Snyk wait:"metrics                                    C1" wait:"flow …    C1" m wait:Menu click:Providers ' +
+          'wait:"Cache count" scroll:down*40@"Cache count"',
+        'click:"[7d]" wait:"[10d]" click:"[10d]" wait:"[14d]" click:"[14d]" wait:"[1d]" wait:"Scans older than this" shot:setting esc',
+        'later:2d click:Git click:Snyk wait:"2d ago" hover:"2d ago" wait:"Rescan commit." shot:snyk',
+        'click:Dashboard wait:"54 events" hover:"09:30" wait:"Rescan commit." shot:dashboard',
       ].join("\n"),
     ],
   },
@@ -629,8 +652,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
       ...WIDE,
       "--colors",
       "--play",
-      'j j click:Dashboard wait:"events" j shot:dashboard tab tab wait:"CI #812" shot:github ' +
-        'click:OpenShift wait:"64ddc8a" click:64ddc8a enter right wait:"OOMKilling" shot:openshift-events',
+      'j j click:Dashboard wait:"58 events" j wait:"CVE-2024-4068" shot:dashboard tab tab wait:"CI #812" shot:github ' +
+        'click:OpenShift wait:"8   8   5" click:64ddc8a enter right wait:"OOMKilling" wait:"No permission to list events" ' +
+        "shot:openshift-events",
     ],
   },
 ];

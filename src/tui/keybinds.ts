@@ -89,7 +89,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
       ["→  or  l", "Focus the event's details (wide layout)"],
       ["o", "Open the run or build in the browser"],
       ["p", "Next mode: most recent, problems first, problems only"],
-      ["r", "Fetch every provider again"],
+      ["r", "Reload every provider (Snyk rescans stale branch tips)"],
       ["s", "Show the event in its provider's view (compact details)"],
       ["↑/↓  or  j/k", "Navigate events"],
     ]),
@@ -126,6 +126,7 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
       ["G", "Bottom"],
       ["↑/↓  or  j/k", "Scroll help"],
       ["shift ↑/↓", "Scroll 10 rows"],
+      ["page up/page down", "Page up / down"],
       ["←/→  or  h/l", "Switch tabs"],
     ]),
     ...section("Diff + Blame", [
@@ -189,7 +190,10 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     [":providers", "Open menu on Providers tab"],
     [":pull", "Fetch and fast-forward"],
     [":quit", "Quit application"],
-    [":reload", "Reload repository data from disk"],
+    [
+      ":reload",
+      "Read the settings and the repository again, and reload every provider (Snyk rescans stale branch tips)",
+    ],
     [":repo", "Open menu on Repository tab"],
     [":search", "Switch to search mode"],
     [":setup", "Open the guided setup"],

@@ -27,7 +27,7 @@
                    │     Fetch size       │ Built from shop                 │
                    │     Auto refresh     │ demo/shop-nightly               │
                    │                      │ shop                            │
-                   │                      │ Other repositories              │
+                   │                      │ Used by other repositories      │
                    │                      │ shop-web                        │
                    │                      │ 3 more · type to find one       │
                    │                      └─────────────────────────────────┘
