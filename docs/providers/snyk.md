@@ -33,7 +33,9 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
 - Configured local branch tips scan automatically, on every view from when
   the repository loads, when their exact commit has no cached result. Each new
   tip scans once. A tip whose scan is stale is scanned again when codepulse
-  opens or reloads ([Stale scans](#stale-scans)).
+  opens or reloads ([Stale scans](#stale-scans)). A tip's automatic scan that
+  waits in the queue doesn't run once its branch is taken out of the setting,
+  moves or is deleted.
   Manual **Scan commit** / **Rescan commit** still run from details.
 - Scans include development dependencies (`--dev`) and run sequentially in
   detached temporary Git worktrees. Current checkout remains unchanged.
@@ -142,8 +144,9 @@ when codepulse opens, and when it reloads (`:reload`, or `r` on the Dashboard).
 Each stale scan is rescanned at most once a session, so a reload while the new
 scan is fresh, or after a rescan that failed, scans nothing. Only a rescan that
 got no token (its command not signed in) is tried again: sign in, then `:reload`.
-Each scan runs `snyk test --all-projects`, a Snyk test per project it finds,
-which counts towards your Snyk test limit. Auto refresh never rescans,
+A scan runs `snyk test --all-projects` for its findings, and may run it again
+for the dependency graph. Each can count towards your Snyk test allowance.
+Auto refresh never rescans,
 not even when a branch moves to a commit with a stale scan: that waits for the
 next reload. Older commits and other branches only show as stale. The old scan
 shows until the new one is in, and a complete one stays when the new one comes

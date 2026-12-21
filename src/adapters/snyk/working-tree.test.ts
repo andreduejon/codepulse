@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { UNCOMMITTED_HASH } from "../../core/git/types";
 import { removeFolder } from "../../testing/remove-folder";
 import { closeProviderCaches } from "../cache/sha-sqlite-cache";
-import { getCachedSnykScan, type SnykCommandRunner, scanSnykWorkingTree } from "./scanner";
+import { getCachedSnykScan, runSnykCommand, type SnykCommandRunner, scanSnykWorkingTree } from "./scanner";
 import { dependencyFingerprint, snapshotWorkingTree } from "./working-tree";
 
 const folders: string[] = [];
@@ -166,4 +166,27 @@ test("hundreds of changed manifests are fingerprinted in batches: no command lin
   const print = await dependencyFingerprint(repo);
   expect(print.split("\n").filter(line => line.endsWith("deleted"))).toEqual([]);
   expect(print.split("\n")).toHaveLength(251);
+});
+
+test("Git runs without its optional index lock and never asks on the terminal: the fingerprint, the snapshot and a scan's", async () => {
+  const repo = await repository();
+  await writeFile(join(repo, "package.json"), '{"dependencies":{"left-pad":"1.3.0"}}\n');
+  const envs: (Record<string, string | undefined> | undefined)[] = [];
+  const run = async (command: string[], options: { cwd: string; env?: Record<string, string | undefined> }) => {
+    envs.push(options.env);
+    const child = Bun.spawnSync(command, { cwd: options.cwd, env: options.env, stdout: "pipe", stderr: "pipe" });
+    return { stdout: child.stdout.toString(), stderr: child.stderr.toString(), exitCode: child.exitCode };
+  };
+
+  await dependencyFingerprint(repo, undefined, process.env, run);
+  await snapshotWorkingTree(repo, undefined, process.env, run);
+
+  expect(envs.length).toBeGreaterThan(4);
+  for (const env of envs) expect(env).toMatchObject({ GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0" });
+  // The scanner's own Git commands: its runner hands Git the same environment.
+  const printed = await runSnykCommand(
+    ["git", "-c", "alias.vars=!echo $GIT_OPTIONAL_LOCKS,$GIT_TERMINAL_PROMPT", "vars"],
+    { cwd: repo, env: { ...process.env, GIT_OPTIONAL_LOCKS: undefined, GIT_TERMINAL_PROMPT: undefined } },
+  );
+  expect(printed.stdout.trim()).toBe("0,0");
 });

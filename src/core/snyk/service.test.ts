@@ -643,6 +643,66 @@ describe("Rescan stale", () => {
     expect(h.readCache).toHaveBeenCalledTimes(2);
   });
 
+  test("an automatic scan queued behind another doesn't run once its branch is taken out or deleted", async () => {
+    const other = "d".repeat(40);
+    for (const change of ["setting", "deleted"] as const) {
+      const settings: Partial<SnykSettings> = { autoScanBranches: ["main"] };
+      const h = harness("snyk", fixedTokens(), { config: settings });
+      // A scan the user asked for runs first: the tip's scan waits behind it.
+      const manual = h.service.scanCommit(other);
+      await settleSoon();
+      h.service.autoScanTips("/repo", branches);
+      await settleSoon();
+      expect(h.service.isScanning(SHA)).toBe(true);
+      if (change === "setting") {
+        settings.autoScanBranches = [];
+        h.service.autoScanTips("/repo", [...branches]);
+      } else h.service.autoScanTips("/repo", []);
+      h.finish({ ...result(), sha: other });
+      await manual;
+      await settleSoon();
+      expect(h.scan.mock.calls.map(([call]) => call.sha)).toEqual([other]);
+      expect(h.service.isScanning(SHA)).toBe(false);
+      expect(h.app.status.kind).toBe("idle");
+      // Back, its tip is read again.
+      settings.autoScanBranches = ["main"];
+      h.service.autoScanTips("/repo", branches);
+      expect(h.readCache).toHaveBeenCalledTimes(2);
+    }
+  });
+
+  test("a branch Git deletes while its tip's cached scan is read starts nothing", async () => {
+    const h = harness("snyk", fixedTokens(), { config: { autoScanBranches: ["main"] } });
+    let read!: (scan: SnykScanResult | null) => void;
+    h.readCache.mockImplementation(
+      (() =>
+        new Promise<SnykScanResult | null>(resolve => {
+          read = resolve;
+        })) as never,
+    );
+    h.service.autoScanTips("/repo", branches);
+    h.service.autoScanTips("/repo", []);
+    read(null);
+    await settleSoon();
+    expect(h.scan).not.toHaveBeenCalled();
+  });
+
+  test("a scan the user asked for runs though its commit is no longer a configured tip", async () => {
+    const h = harness("snyk", fixedTokens(), { config: { autoScanBranches: ["main"] } });
+    const other = "d".repeat(40);
+    const first = h.service.scanCommit(other);
+    await settleSoon();
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    // Asked for while the automatic scan of it waits: it is the user's now.
+    void h.service.scanCommit(SHA);
+    h.service.autoScanTips("/repo", []);
+    h.finish({ ...result(), sha: other });
+    await first;
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => call.sha)).toEqual([other, SHA]);
+  });
+
   test("a stale rescan the token command gave no token for is asked again on Reload, once signed in", async () => {
     const signedIn = { now: false };
     const tokens = { ...fixedTokens(), get: async () => (signedIn.now ? "token" : null) };

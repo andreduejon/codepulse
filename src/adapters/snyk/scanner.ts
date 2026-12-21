@@ -21,6 +21,7 @@ import type {
   SnykScanResult,
 } from "../../core/snyk/types";
 import { type ProviderCacheRegistry, repositoryIdentity } from "../cache/sha-sqlite-cache";
+import { gitEnvironment } from "../git/repo-git";
 import { NODE_TOOLS, nodeToolCommand } from "../system/launch";
 import { removeFolder } from "../system/remove-folder";
 import { SnykCache } from "./cache";
@@ -150,13 +151,14 @@ export const runSnykCommand: SnykCommandRunner = async (command, options) => {
   const source = command[0] === "git" ? "Git" : "Snyk";
   const message = command.map(redactDebugValue).join(" ");
   const isolateGroup = command[0] !== "git";
+  const env = isolateGroup ? options.env : gitEnvironment(options.env ?? process.env);
   const spawnCommand = await snykSpawnCommand(command, options);
   throwIfAborted(options.signal);
   const child = (() => {
     try {
       return Bun.spawn(spawnCommand, {
         cwd: options.cwd,
-        env: options.env,
+        env,
         stdout: "pipe",
         stderr: "pipe",
         detached: isolateGroup && process.platform !== "win32",
@@ -257,7 +259,8 @@ function isProcessAlive(pid: number): boolean {
 
 /**
  * Remove scan worktrees left by codepulse processes that died before their cleanup ran
- * (killed, terminal closed). Only `worktree` folders inside `codepulse-snyk-<pid>-…` roots of dead PIDs are touched.
+ * (killed, terminal closed). Only `worktree` folders inside `codepulse-snyk-<pid>-…` roots of dead PIDs directly in the
+ * temporary folder are touched, and only once Git has removed the worktree: one it refuses stays as it is.
  */
 export async function removeOrphanedScanWorktrees(
   repoPath: string,
@@ -267,13 +270,21 @@ export async function removeOrphanedScanWorktrees(
   try {
     const listed = await runCommand(["git", "worktree", "list", "--porcelain"], { cwd: repoPath, signal });
     if (listed.exitCode !== 0) return;
+    const temporary = await realpath(tmpdir());
     for (const line of listed.stdout.split("\n")) {
       if (!line.startsWith("worktree ")) continue;
       const path = line.slice("worktree ".length).trim();
-      const pid = Number(SCAN_ROOT_PATTERN.exec(basename(dirname(path)))?.[1]);
+      const root = dirname(path);
+      const pid = Number(SCAN_ROOT_PATTERN.exec(basename(root))?.[1]);
       if (basename(path) !== "worktree" || !pid || pid === process.pid || isProcessAlive(pid)) continue;
-      await runCommand(["git", "worktree", "remove", "--force", path], { cwd: repoPath, signal });
-      await removeFolder(dirname(path));
+      // Only a root the scanner made: Git may print the real path of the temporary folder, so both sides are real.
+      if ((await realpath(dirname(root)).catch(() => null)) !== temporary) continue;
+      const removed = await runCommand(["git", "worktree", "remove", "--force", path], { cwd: repoPath, signal });
+      if (removed.exitCode !== 0) {
+        addDebugEvent({ source: "Git", message: `Kept scan worktree ${path}: Git refused to remove it.` });
+        continue;
+      }
+      await removeFolder(root);
     }
   } catch {
     // Best effort: housekeeping must never block a scan.
@@ -515,13 +526,15 @@ export async function scanSnykCommit(
   const result = await scanCommitFiles(options, sha, dependencies);
   throwIfAborted(options.signal);
   // Checked against the stored scan in the write's own transaction: another scan may have stored one while this ran.
-  let kept = false;
+  let kept = null as SnykScanResult | null;
   await cache.mergeMany(options.repoPath, [{ sha, incoming: [result] }], (_sha, existing) => {
-    kept = !shouldReplaceSnykResult(existing ?? undefined, result, options.replace);
-    return existing && kept ? existing : result;
+    kept = existing && !shouldReplaceSnykResult(existing, result, options.replace) ? existing : null;
+    return kept ?? result;
   });
-  if (kept) throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
-  return result;
+  if (!kept) return result;
+  // A newer scan stored meanwhile (another window's) is what shows; only a partial result losing says so.
+  if (result.partial) throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
+  return kept;
 }
 
 /**
