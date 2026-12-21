@@ -4,6 +4,7 @@ import type { JenkinsSettings } from "./definition";
 import {
   BUILDS_THIS_REPOSITORY,
   jenkinsJobLookup,
+  jenkinsJobPath,
   jenkinsJobSuggestions,
   jenkinsServerOf,
   type ListedJenkinsJob,
@@ -47,6 +48,12 @@ test("Jenkins' address is what comes before a job's first /job/, its context pat
   expect(jenkinsServerOf("https://ci.example.com/view/all")).toBeNull();
 });
 
+test("a job's path is its folders and name from its address, decoded: no job in it, the address", () => {
+  expect(jenkinsJobPath("https://ci.example.com/ci/job/e-ant/job/backend%20api/")).toBe("e-ant/backend api");
+  expect(jenkinsJobPath("https://ci.example.com/job/bad%zz")).toBe("bad%zz");
+  expect(jenkinsJobPath("https://ci.example.com/view/all")).toBe("https://ci.example.com/view/all");
+});
+
 describe("jenkinsJobSuggestions", () => {
   test("those building this repository first, then the group's (the name's first), each by path, not the rest", () => {
     const listed = jenkinsJobSuggestions(
@@ -64,7 +71,10 @@ describe("jenkinsJobSuggestions", () => {
       ["For e-ant", "job/e-ant/job/e-ant-backend-release"],
       ["For e-ant", "job/e-ant/job/frontend"],
     ]);
-    expect(listed[0]?.about).toBe("e-ant/backend-nightly, last built from https://github.com/lht/e-ant-backend.");
+    expect(listed[0]).toMatchObject({
+      label: "e-ant/backend-nightly",
+      about: "Last built from https://github.com/lht/e-ant-backend.",
+    });
   });
   test("none matching: every job, under Other jobs", () => {
     expect(jenkinsJobSuggestions([job("platform/gateway"), job("arcos/backend")], repo).map(s => s.group)).toEqual([

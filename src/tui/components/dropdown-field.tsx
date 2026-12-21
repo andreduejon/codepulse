@@ -26,8 +26,13 @@ const noteOf = (item: Suggestion) => (item.added ? ADDED_MARK : item.note);
 /** The room its note takes, a gap of two before it. */
 const noteWidth = (item: Suggestion) => (noteOf(item)?.length ?? -2) + 2;
 
-/** A line of the open list: a group's header, or a value at its place among the values. */
-type ListLine = { header: string } | { item: Suggestion; at: number };
+/**
+ * A line of the open list: a group's header (bold, in the accent, as the Menu's), a muted line ending it (`100 of 640`,
+ * a server's), or a value at its place among the values.
+ */
+type ListLine = { header: string; muted?: boolean } | { item: Suggestion; at: number };
+/** What the list shows for a value: its label (a job's path), else the value itself. */
+const shownOf = (item: Suggestion) => item.label ?? item.value;
 
 export interface DropdownFieldProps {
   /** What the field held when it opened. */
@@ -75,7 +80,7 @@ export interface DropdownFieldProps {
  * A row's value being edited: `[input][ ▾ ]`, the ▾ only when there are values to pick from (what was typed matching
  * one). Both take the edited row's colour, as the Menu's input does: only the arrow stands out, in the accent while the
  * list is open. It opens with the list closed. ↓ or a click on ▾ opens it, all of it, values only, under each group's
- * muted header, and typing narrows it to what holds the typed text. What a value is (who uses it) is for the caller to
+ * header, and typing narrows it to what holds the typed text. What a value is (who uses it) is for the caller to
  * say, as `onChosen` hands it over. ↑/↓ choose in it, Enter or a click puts the chosen one in the field to be edited
  * (a field taking only what its list has takes it at once), Enter on a closed list takes what the field holds, Tab
  * takes the chosen one or what was typed, and Esc closes the list, then leaves the field as it was. Opening, the list chooses the value the field
@@ -125,14 +130,14 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     }
     return -1;
   };
-  /** The list's lines: each group's muted header (`In your group demo`, `Other repositories`) before its first value. */
+  /** The list's lines: each group's header (`In your group demo`, `Other repositories`) before its first value. */
   const lines = createMemo(() => [
     ...items().flatMap((item, at): ListLine[] => [
       ...(item.group !== undefined && item.group !== items()[at - 1]?.group ? [{ header: item.group ?? "" }] : []),
       { item, at },
     ]),
-    ...(cut() ? [{ header: cut() ?? "" }] : []),
-    ...(props.status ? [{ header: props.status }] : []),
+    ...(cut() ? [{ header: cut() ?? "", muted: true }] : []),
+    ...(props.status ? [{ header: props.status, muted: true }] : []),
   ]);
   /** The chosen one's line: none chosen, the first. */
   const chosenLine = () =>
@@ -192,7 +197,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     const longest = Math.max(
       MORE_WIDTH,
       props.status?.length ?? 0,
-      ...props.suggestions.map(s => Math.max(s.value.length + noteWidth(s), s.group?.length ?? 0)),
+      ...props.suggestions.map(s => Math.max(shownOf(s).length + noteWidth(s), s.group?.length ?? 0)),
     );
     return Math.max(fieldInner(), Math.min(longest, props.listRoom ?? fieldInner()));
   });
@@ -373,9 +378,13 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
               <For each={visible()}>
                 {line => {
                   if ("header" in line)
-                    return (
+                    return line.muted ? (
                       <text wrapMode="none" fg={t().foregroundMuted}>
                         {truncateCells(line.header, inner())}
+                      </text>
+                    ) : (
+                      <text wrapMode="none" fg={t().accent}>
+                        <strong>{truncateCells(line.header, inner())}</strong>
                       </text>
                     );
                   const { item } = line;
@@ -401,7 +410,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                       {/* Cut only when longer than its room: an address keeps its end, its note or ✓ always shows. */}
                       <box width={inner()} flexDirection="row" justifyContent="space-between">
                         <text wrapMode="none" fg={item.added ? t().foregroundMuted : t().foreground}>
-                          {cutValue(item.value, inner() - noteWidth(item))}
+                          {cutValue(shownOf(item), inner() - noteWidth(item))}
                         </text>
                         {noteOf(item) ? (
                           <text wrapMode="none" fg={item.added ? t().success : t().foregroundMuted}>

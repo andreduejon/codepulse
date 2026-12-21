@@ -21,6 +21,23 @@ export function jenkinsServerOf(jobUrl: string): string | null {
   return at > 0 ? url.slice(0, at) : null;
 }
 
+/** A job's folders and name from its address (`https://ci/job/e-ant/job/backend/` is `e-ant/backend`); else the address. */
+export function jenkinsJobPath(jobUrl: string): string {
+  const server = jenkinsServerOf(jobUrl);
+  if (!server) return jobUrl;
+  const names = jobUrl
+    .trim()
+    .slice(server.length)
+    .split("/job/")
+    .map(name => name.replace(/\/+$/, ""))
+    .filter(Boolean);
+  try {
+    return names.map(decodeURIComponent).join("/");
+  } catch {
+    return names.join("/");
+  }
+}
+
 /**
  * A Git remote's address without how it is reached: `git@github.com:org/shop.git`, `ssh://git@github.com:22/org/shop`
  * and `https://user@github.com/org/shop/` are all `github.com/org/shop`.
@@ -55,8 +72,10 @@ export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: L
     .sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
     .map(job => ({
       value: job.url,
+      label: job.path,
       group: rank(job) === 0 ? BUILDS_THIS_REPOSITORY : rank(job) === 3 ? OTHER_JOBS : named,
-      about: job.remotes[0] ? `${job.path}, last built from ${job.remotes[0]}.` : `${job.path}.`,
+      // The setup's help shows its address above this.
+      ...(job.remotes[0] ? { about: `Last built from ${job.remotes[0]}.` } : {}),
     }));
 }
 

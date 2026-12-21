@@ -17,7 +17,8 @@ export function sharedSuggestions(
   group: string,
 ): Suggestion[] {
   const suggest = module.setup?.suggest?.[label];
-  return suggest
+  const shown = module.setup?.labels?.[label];
+  const shared = suggest
     ? sharedValueSuggestions(
         others.list,
         repoPath,
@@ -25,6 +26,7 @@ export function sharedSuggestions(
         group,
       )
     : [];
+  return shown ? shared.map(suggestion => ({ ...suggestion, label: shown(suggestion.value) })) : shared;
 }
 
 /** What a module's row, by its label, reads from its server for these settings and this repository: none if it can't ask. */

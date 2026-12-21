@@ -165,3 +165,8 @@ describe("withLooked", () => {
     expect(withLooked([], [{ value: "b" }])).toEqual([{ value: "b" }]);
   });
 });
+
+test("typing matches what a value shows (a job's path) as well as the value", () => {
+  const job = { value: "https://ci/job/e-ant/job/backend", label: "e-ant/backend" };
+  expect(matchingSuggestions([job, { value: "https://ci/job/arcos" }], "e-ant/back")).toEqual([job]);
+});

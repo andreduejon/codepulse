@@ -23,15 +23,15 @@
     │ █ │           4848     Fetch size                                       [20]              ien    3d ago
     │ │ │                    Auto refresh                                     [2m]
     │ █ │           3ad1     New job             Enter job address…                      ▴      ien    3d ago
-    │ │ │                    · ht┌────────────────────────────────────────────────────────┐
-    █─┼─┼─╮         fe7d         │ Builds this repository                                 │            2d ago
-    │ │ │ │                  Open│ https://jenkins.demo.invalid/job/demo/job/shop-nightly │
-    │ │ │ █         9d1b     Enab│ https://jenkins.demo.invalid/job/shop                ✓ │            2d ago
-    │ │ │ │                  Last│ For demo                                               │
-    │ │ │ █         cce9     Serv│ https://jenkins.demo.invalid/job/demo/job/shop-web     │            4d ago
-    │ │ │ │                  Cons│ Other repositories                                     │
-    │ │ │ █─╮       ae57     Toke│ https://jenkins.demo.invalid/job/shop-web              │            6d ago
-    │ │ │ │ │                Toke└────────────────────────────────────────────────────────┘
+    │ │ │                    · https://jenkins.d┌─────────────────────────────────────────┐
+    █─┼─┼─╮         fe7d                        │ Builds this repository                  │            2d ago
+    │ │ │ │                  OpenShift          │ demo/shop-nightly                       │
+    │ │ │ █         9d1b     Enabled            │ shop                                  ✓ │            2d ago
+    │ │ │ │                  Last refresh       │ For demo                                │
+    │ │ │ █         cce9     Server             │ demo/shop-web                           │            4d ago
+    │ │ │ │                  Console            │ Other repositories                      │
+    │ │ │ █─╮       ae57     Token from         │ shop-web                                │            6d ago
+    │ │ │ │ │                Token variable     └─────────────────────────────────────────┘
     │ │ │ █ │       a89a     Cache count                                     [200]                     6d ago
                              Fetch size                                       [20]
   │

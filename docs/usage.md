@@ -26,7 +26,8 @@ project** also offer what the server has. OpenShift's **New namespace** offers
 only the namespaces the token can see on the server. A server is read once a
 session as the field opens, with a muted `Loading from Jenkins…` line
 meanwhile, or why it couldn't answer. The Menu's provider fields have the same
-list. It shows 7 values at a time, its headers besides, as the screen has room.
+list. It shows 7 values at a time, its headers (bold, in the theme's accent)
+besides, as the screen has room.
 A value already added (a job listed) is muted with `✓` at its right and can't
 be picked. The list holds the first 100 of what matches, a last line saying how
 many there are (`100 of 640 · type to narrow`): typing narrows all of them.

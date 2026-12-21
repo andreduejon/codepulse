@@ -3,6 +3,8 @@ import type { KnownRepoInfo } from "./config";
 /** A value a field can take, offered in its list: what other repositories use, or what this one is called. */
 export interface Suggestion {
   value: string;
+  /** What the list shows for it, when shorter than the value: a job's path (`e-ant/backend`) for its address. */
+  label?: string;
   /**
    * The list's muted header it is under, saying what it groups: `In your group demo`, `Other repositories`. None: the
    * list has no headers.
@@ -188,16 +190,17 @@ export function offeredBy(
 }
 
 /**
- * The suggestions holding what was typed, ignoring case, those starting with it first, each group kept together in
- * its place. Nothing typed: all of them.
+ * The suggestions holding what was typed in their value or label, ignoring case, those starting with it first, each
+ * group kept together in its place. Nothing typed: all of them.
  */
 export function matchingSuggestions(all: readonly Suggestion[], typed: string): Suggestion[] {
   const needle = typed.trim().toLowerCase();
   if (!needle) return [...all];
-  const holding = all.filter(suggestion => suggestion.value.toLowerCase().includes(needle));
+  const texts = (suggestion: Suggestion) => [suggestion.value, suggestion.label ?? ""].map(text => text.toLowerCase());
+  const holding = all.filter(suggestion => texts(suggestion).some(text => text.includes(needle)));
+  const starts = (suggestion: Suggestion) => texts(suggestion).some(text => text.startsWith(needle));
   const groups = [...new Set(all.map(suggestion => suggestion.group))];
-  return [
-    ...holding.filter(suggestion => suggestion.value.toLowerCase().startsWith(needle)),
-    ...holding.filter(suggestion => !suggestion.value.toLowerCase().startsWith(needle)),
-  ].sort((a, b) => groups.indexOf(a.group) - groups.indexOf(b.group));
+  return [...holding.filter(starts), ...holding.filter(suggestion => !starts(suggestion))].sort(
+    (a, b) => groups.indexOf(a.group) - groups.indexOf(b.group),
+  );
 }

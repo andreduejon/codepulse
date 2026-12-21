@@ -75,6 +75,8 @@ export interface ProviderSetup<Settings extends SettingsSection> {
    * A list's new entry (New job) is offered their entries to pick one at a time: Copy from never takes them.
    */
   suggest?: Readonly<Record<string, (other: Partial<Settings>) => string | readonly string[] | undefined>>;
+  /** What a row's list shows for those values, by its label, when shorter: a job's path for its address. */
+  labels?: Readonly<Record<string, (value: string) => string>>;
 }
 
 /** What a provider's lookups get: its settings as the field's form has them now, its adapters, the repository. */

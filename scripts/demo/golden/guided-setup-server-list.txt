@@ -11,8 +11,8 @@
 
                    │
                    │     jenkins.demo.invalid/job/demo/job/shop-nightly
-                   │     demo/shop-nightly, last built from
-                   │     https://github.com/demo/shop.git.
+                   │     Last built from https://github.com/demo/shop.git.
+                   │
                    │
 
                    │
@@ -23,15 +23,15 @@
                    │     Token from                              [variable]
                    │     Token variable                       JENKINS_TOKEN ✓
                    │     New job           Enter job address…            ▴
-                   │     ┌──────────────────────────────────────────────────┐
-                   │     │ Builds this repository                           │
-                   │     │ jenkins.demo.invalid/job/demo/job/shop-nightly   │
-                   │     │ https://jenkins.demo.invalid/job/shop            │
-                   │     │ For shop                                         │
-                   │     │ jenkins.demo.invalid/job/demo/job/shop-web       │
-                   │     │ Other repositories                               │
-                   │     │ https://jenkins.demo.invalid/job/shop-web        │
-                   │     └──────────────────────────────────────────────────┘
+                   │     Cache count      ┌─────────────────────────────────┐
+                   │     Fetch size       │ Builds this repository          │
+                   │     Auto refresh     │ demo/shop-nightly               │
+                   │                      │ shop                            │
+                   │                      │ For shop                        │
+                   │                      │ demo/shop-web                   │
+                   │                      │ Other repositories              │
+                   │                      │ shop-web                        │
+                   │                      └─────────────────────────────────┘
                    │
                    │                                                  v0.26.2
                    │

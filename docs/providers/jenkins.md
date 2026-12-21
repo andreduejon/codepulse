@@ -21,7 +21,9 @@ Configure the provider per repository from `:providers`:
   the other repositories': first those whose last build read this repository's
   remote (`Builds this repository`, however the address is written), then those
   whose path holds the repository's group or name (`For e-ant`). The other jobs
-  are listed only when none matches (`Other jobs`). Any address can be typed.
+  are listed only when none matches (`Other jobs`). The list shows each job by
+  its path (`e-ant/backend`), and a pick puts its address in the field. Typing
+  narrows by either. Any address can be typed.
 - Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried, and how
   many recent builds to inspect per job.
