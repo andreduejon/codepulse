@@ -9,7 +9,7 @@ import { dashboardSettings } from "../../core/dashboard-settings";
 import type { ProviderView } from "../../core/provider-model";
 import type { CodepulseConfig, ProviderSection } from "../../core/settings/config";
 import { type SettingsSection, settingsChanges } from "../../core/settings/provider-section";
-import { copySources, repositoryName } from "../../core/settings/suggestions";
+import { copySources } from "../../core/settings/suggestions";
 import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup/model";
 import type { AppActions, AppState } from "../context/state";
@@ -200,10 +200,11 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
           requirements: draft => requirements(module, draft),
           suggestions,
           lookup: (label, draft, repo) =>
-            lookupOf(module, ports.providers, label, {
-              settings: draft,
-              repo: { path, remoteUrl: state.remoteUrl(), group: repo.group, name: repositoryName(path, repo.appName) },
-              known: other => suggestions(other, "").map(suggestion => suggestion.value),
+            lookupOf(module, ports.providers, label, draft, {
+              path,
+              remoteUrl: state.remoteUrl(),
+              ...repo,
+              others: () => ({ list, configs }),
             }),
         };
       });

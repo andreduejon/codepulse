@@ -7,6 +7,7 @@ import {
   jenkinsJobSuggestions,
   jenkinsServerOf,
   type ListedJenkinsJob,
+  NO_JENKINS_SERVER,
   OTHER_JOBS,
   remoteKey,
 } from "./job-list";
@@ -40,6 +41,17 @@ describe("remoteKey", () => {
     expect(remoteKey("git@github.com:lht/e-ant-frontend.git")).not.toBe(remoteKey(repo.remoteUrl));
     expect(remoteKey("git@gitlab.com:lht/e-ant-backend.git")).not.toBe(remoteKey(repo.remoteUrl));
   });
+  test("a number after an scp address's colon is its group, not a port: only an address with a scheme has one", () => {
+    expect(remoteKey("git@code.example:2598/shop.git")).toBe("code.example/2598/shop");
+    expect(remoteKey("https://code.example/2598/shop.git")).toBe("code.example/2598/shop");
+    expect(remoteKey("git@code.example:3127/shop.git")).not.toBe(remoteKey("git@code.example:2598/shop.git"));
+    expect(remoteKey("https://code.example:8443/2598/shop")).toBe("code.example/2598/shop");
+  });
+  test("Bitbucket's /scm/ over https is the same repository as over ssh", () => {
+    expect(remoteKey("https://bitbucket.example/scm/proj/shop.git")).toBe(
+      remoteKey("ssh://git@bitbucket.example:7999/proj/shop.git"),
+    );
+  });
 });
 
 test("Jenkins' address is what comes before a job's first /job/, its context path kept", () => {
@@ -54,7 +66,7 @@ test("a job's path is its folders and name from its address, decoded: no job in 
 });
 
 describe("jenkinsJobSuggestions", () => {
-  test("those building this repository first, then the group's (the name's first), each by path, not the rest", () => {
+  test("those building this repository first, then the name's, then the group's, each by path, the rest to typing", () => {
     const listed = jenkinsJobSuggestions(
       [
         job("platform/gateway", ["https://github.com/lht/gateway.git"]),
@@ -65,10 +77,12 @@ describe("jenkinsJobSuggestions", () => {
       ],
       repo,
     );
-    expect(listed.map(s => [s.group, s.value.replace("https://ci.example.com/", "")])).toEqual([
-      ["Built from e-ant-backend", "job/e-ant/job/backend-nightly"],
-      ["Named after e-ant", "job/e-ant/job/e-ant-backend-release"],
-      ["Named after e-ant", "job/e-ant/job/frontend"],
+    expect(listed.map(s => [s.group, s.value.replace("https://ci.example.com/", ""), !!s.typedOnly])).toEqual([
+      ["Built from e-ant-backend", "job/e-ant/job/backend-nightly", false],
+      ["Named after e-ant-backend", "job/e-ant/job/e-ant-backend-release", false],
+      ["Named after e-ant", "job/e-ant/job/frontend", false],
+      [OTHER_JOBS, "job/arcos/job/backend", true],
+      [OTHER_JOBS, "job/platform/job/gateway", true],
     ]);
     expect(listed[0]).toMatchObject({
       label: "e-ant/backend-nightly",
@@ -77,16 +91,27 @@ describe("jenkinsJobSuggestions", () => {
   });
   test("a group or name matches a path however its words are joined: e/ant is e-ant, e ant and e_ant", () => {
     const jobs = [job("e-ant/jobs/prepare-release"), job("E_ANT_tools"), job("e ant/docs"), job("eant/other")];
-    expect(jenkinsJobSuggestions(jobs, { ...repo, remoteUrl: "", group: "e/ant" }).map(s => s.label)).toEqual([
-      "e ant/docs",
-      "E_ANT_tools",
-      "e-ant/jobs/prepare-release",
-    ]);
+    expect(
+      jenkinsJobSuggestions(jobs, { ...repo, remoteUrl: "", group: "e/ant" })
+        .filter(s => !s.typedOnly)
+        .map(s => s.label),
+    ).toEqual(["e ant/docs", "E_ANT_tools", "e-ant/jobs/prepare-release"]);
   });
-  test("none matching: every job, under Other jobs", () => {
-    expect(jenkinsJobSuggestions([job("platform/gateway"), job("arcos/backend")], repo).map(s => s.group)).toEqual([
-      OTHER_JOBS,
-      OTHER_JOBS,
+  test("a name matches whole words only: api is not rapid, shop is not workshop", () => {
+    const jobs = [job("team/rapid"), job("workshop-tools"), job("team/api-deploy"), job("shop")];
+    const shown = (name: string) =>
+      jenkinsJobSuggestions(jobs, { ...repo, remoteUrl: "", group: "", name })
+        .filter(s => !s.typedOnly)
+        .map(s => s.label);
+    expect(shown("api")).toEqual(["team/api-deploy"]);
+    expect(shown("shop")).toEqual(["shop"]);
+  });
+  test("none matching: every job, under Other jobs, shown before typing", () => {
+    expect(
+      jenkinsJobSuggestions([job("platform/gateway"), job("arcos/backend")], repo).map(s => [s.group, !!s.typedOnly]),
+    ).toEqual([
+      [OTHER_JOBS, false],
+      [OTHER_JOBS, false],
     ]);
   });
   test("without a group, the name's jobs are under the name", () => {
@@ -108,24 +133,53 @@ describe("jenkinsJobLookup", () => {
     },
   } as unknown as Parameters<typeof jenkinsJobLookup>[0]["api"];
 
-  test("asks the server of this repository's jobs, else of the other repositories'", async () => {
+  const other =
+    (url: string, changes: Partial<JenkinsSettings> = {}) =>
+    () => [settings({ jobs: [{ url }], ...changes })];
+
+  test("asks the server of this repository's jobs, else of another repository's signing in alike", async () => {
+    asked.length = 0;
     const own = jenkinsJobLookup(
       { api, token: tokens("t") },
       settings({ jobs: [{ url: "https://own.example.com/job/x" }] }),
       repo,
-      ["https://other.example.com/job/y"],
+      other("https://other.example.com/job/y"),
     );
-    const others = jenkinsJobLookup({ api, token: tokens("t") }, settings(), repo, ["https://other.example.com/job/y"]);
+    const others = jenkinsJobLookup(
+      { api, token: tokens("t") },
+      settings(),
+      repo,
+      other("https://other.example.com/job/y"),
+    );
     await own?.load();
     await others?.load();
     expect(asked).toEqual(["https://own.example.com", "https://other.example.com"]);
     expect(own?.key).not.toBe(others?.key);
   });
-  test("none without a server or a username", () => {
-    expect(jenkinsJobLookup({ api, token: tokens("t") }, settings(), repo, [])).toBeUndefined();
+  test("never sends the token to the Jenkins of a repository signing in as someone else or with another token", async () => {
+    asked.length = 0;
+    for (const changes of [{ username: "partner" }, { tokenEnvVar: "PARTNER_TOKEN" }]) {
+      const lookup = jenkinsJobLookup(
+        { api, token: tokens("t") },
+        settings(),
+        repo,
+        other("https://partner.example.org/job/x", changes),
+      );
+      expect(await lookup?.load()).toEqual({ suggestions: [], failed: NO_JENKINS_SERVER });
+    }
+    expect(asked).toEqual([]);
+  });
+  test("none without a username; without a server, the list says to add a job first", async () => {
     expect(
-      jenkinsJobLookup({ api, token: tokens("t") }, settings({ username: "" }), repo, ["https://ci.example.com/job/y"]),
+      jenkinsJobLookup(
+        { api, token: tokens("t") },
+        settings({ username: "" }),
+        repo,
+        other("https://ci.example.com/job/y"),
+      ),
     ).toBeUndefined();
+    const none = jenkinsJobLookup({ api, token: tokens("t") }, settings(), repo, () => []);
+    expect(await none?.load()).toEqual({ suggestions: [], failed: NO_JENKINS_SERVER });
   });
   test("a failure is the list's line, its first sentence, never thrown", async () => {
     const failing = {
@@ -133,7 +187,7 @@ describe("jenkinsJobLookup", () => {
         throw new Error("Jenkins refused the token. Live data unavailable. Reload to retry.");
       },
     } as unknown as typeof api;
-    const known = ["https://ci.example.com/job/y"];
+    const known = other("https://ci.example.com/job/y");
     expect(await jenkinsJobLookup({ api: failing, token: tokens("t") }, settings(), repo, known)?.load()).toEqual({
       suggestions: [],
       failed: "Jenkins refused the token.",

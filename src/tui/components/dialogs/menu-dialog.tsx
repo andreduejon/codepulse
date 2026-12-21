@@ -155,6 +155,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   // ── Token edit mode (native OpenTUI input only while explicitly editing) ──
   const [editingIdx, setEditingIdx] = createSignal<number | null>(null);
+  /** The edited field's list: the footer says what ↓, Enter and Esc do with it. */
+  const [fieldList, setFieldList] = createSignal<"closed" | "open" | null>(null);
   const [editDraft, setEditDraft] = createSignal("");
   const [autoEditSuppressedIdx, setAutoEditSuppressedIdx] = createSignal<number | null>(null);
   const [pendingSelectionLabel, setPendingSelectionLabel] = createSignal<string | null>(null);
@@ -427,6 +429,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),
     listTop: () => scrollboxRef?.screenY,
     hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
+    setFieldList,
   };
 
   const footerHints = (): KeyHintItem[] => {
@@ -444,9 +447,17 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         { key: "ctrl+j", desc: " new line" },
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
+    // A field with a list: as the guided setup's, open ↑/↓ choose in it and Esc closes it, closed ↓ opens it.
+    if (editing != null && fieldList() === "open")
+      return [
+        { key: "enter", desc: " choose" },
+        { key: "↑/↓", desc: " navigate" },
+        { key: "esc", desc: " close list" },
+      ];
     if (editing != null)
       return [
         { key: "enter", desc: " save", onClick: saveEdit },
+        ...(fieldList() === "closed" ? [{ key: "↓", desc: " open list" }] : []),
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
     const idx = selectedItemIndex();

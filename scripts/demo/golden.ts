@@ -412,14 +412,18 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
   {
     name: "dashboard-since-last-looked",
     covers:
-      "what came in since the Dashboard was last left: a line under it and the count says how many, none the first time",
+      "what came in since the Dashboard was last left: a line under it and the count says how many, none the first time; through :reload",
+    // Narrow enough for no side panel, so the bar has room for the count's `3 new, 1 failed` beside every project.
     args: [
-      ...WIDE,
+      "--size",
+      "120x45",
       "--play",
       [
         'click:Dashboard wait:"events" absent:"since you last looked" tab',
         // The world moves on while another view shows: the running work ends, a refresh reads it.
-        'later:20m advance click:Dashboard r wait:"3 new, 1 failed" shot:back',
+        'later:20m advance click:Dashboard r wait:"3 new, 1 failed"',
+        // A reload is no leaving: the line and the count stay.
+        "type::reload enter sleep:1000 shot:back",
       ].join("\n"),
     ],
   },
@@ -508,7 +512,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
     name: "server-lists",
     covers:
       "Menu → Providers: New job's list as it opens reads Jenkins' jobs, those last built from this repository first, " +
-      "then its group's, not the other team's, the one listed left out; New namespace's, the projects OpenShift lets the token see",
+      "then its group's, not the other team's, the one listed shown with ✓; New namespace's, the projects OpenShift lets the token see",
     args: [
       "--size",
       "120x45",

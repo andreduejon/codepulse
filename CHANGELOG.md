@@ -10,21 +10,29 @@ All notable changes to this project will be documented in this file.
   the server has, in the guided setup and the Menu, so a value is picked
   instead of copied. Jenkins' jobs show by their path (`e-ant/backend`): first
   those whose last build checked out this repository (`Built from
-  e-ant-backend`), then those named after its group or name (`Named after
-  e-ant`, a group `e/ant` matching `e-ant` too), and the server's other jobs
-  only when none matches. Sonar's keys written in the repository's files come
+  e-ant-backend`), then those named after its name, then its group, as whole
+  words (`Named after e-ant`, a group `e/ant` matching `e-ant` too). The
+  server's other jobs show under `Other jobs` once something is typed, or at
+  once when none matches. Without a job of its own, a repository's list asks
+  the Jenkins of another repository signing in with the same username and
+  token, never another. Sonar's keys written in the repository's files come
   before the server's projects. New namespace offers only the namespaces the
-  token can see. The list reads the server once a session, says while it
-  loads, and why when it can't.
+  token can see. The server is asked as the list first opens (↓), so a token
+  command runs only then, and its answer is kept until Reload. A muted line
+  atop the list says while it loads, why it couldn't answer, or that the
+  server has none.
 - A text field's list shows a value already added with ✓ instead of leaving
   it out, 7 values besides its headers (bold, in the accent), and at most 100
   of what matches (typing narrows them all). The Menu's provider fields offer
-  what the other repositories use, as the guided setup's do.
+  what the other repositories use, as the guided setup's do, its footer says
+  `↓ open list`, and under the list where the chosen value comes from.
 - The Dashboard draws a line under what came in since you last left it
-  (another view, another app, or quitting while it showed):
-  `── since you last looked · 08:35 ──`. The count says how many and how many
-  failed (`61 events · 3 new, 1 failed`). The time is kept per repository, so
-  it outlasts a restart.
+  (another view, another repository, or quitting while it showed), in the
+  theme's main colour: `── ↑ new since you last looked · 16:40 ──`, with the
+  day when it wasn't today (`Fri 16:40` within a week, else the date). The
+  count says how many and how many failed (`61 events · 3 new, 1 failed`, the
+  failed in the error colour), where the bar has room. The time is kept per
+  repository, so it outlasts a restart and `:reload`.
 - Text dragged over with the mouse is copied as the mouse is let go: a
   commit's subject, its details, a provider's rows, a log. While dragged, the
   text keeps its colours on a background tinted toward the colour of

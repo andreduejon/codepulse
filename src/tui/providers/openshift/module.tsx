@@ -91,7 +91,7 @@ export const openShiftModule = providerModule({
   },
   colors: theme => ({ bg: theme.openShiftBg, fg: theme.openShiftFg }),
   setup: OPENSHIFT_SETUP,
-  lookups: ({ adapters, settings }) => ({ "New namespace": openShiftNamespaceLookup(adapters, settings) }),
+  lookups: { "New namespace": ({ adapters, settings }) => openShiftNamespaceLookup(adapters, settings) },
   menuItems: menu => buildOpenShiftProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [openShiftProvider.id]: openshiftDetail, [OPENSHIFT_EVENTS_TAB]: openshiftEventsDetail },
   help: OPENSHIFT_HELP,

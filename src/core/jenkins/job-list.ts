@@ -1,5 +1,6 @@
 import { tokenLookup } from "../settings/lookup";
 import type { LookupRepo, Suggestion, SuggestionLookup } from "../settings/suggestions";
+import { tokenSourceName } from "../token";
 import type { JenkinsSettings } from "./definition";
 import type { JenkinsAdapters } from "./service";
 
@@ -41,18 +42,18 @@ export function jenkinsJobPath(jobUrl: string): string {
   }
 }
 
+const SCHEME = /^[a-z][a-z0-9+.-]*:\/\//;
+
 /**
  * A Git remote's address without how it is reached: `git@github.com:org/shop.git`, `ssh://git@github.com:22/org/shop`
- * and `https://user@github.com/org/shop/` are all `github.com/org/shop`.
+ * and `https://user@github.com/org/shop/` are all `github.com/org/shop`. A number after the host's `:` is a port only
+ * in an address with a scheme: `git@host:2598/shop.git` is `host/2598/shop`. Bitbucket's `/scm/` is left out.
  */
 export function remoteKey(url: string): string {
-  return url
-    .trim()
-    .toLowerCase()
-    .replace(/^[a-z+]+:\/\//, "")
-    .replace(/^[^@/]+@/, "")
-    .replace(/^([^/:]+):(?!\d+\/)/, "$1/")
-    .replace(/:\d+\//, "/")
+  const address = url.trim().toLowerCase();
+  const reached = address.replace(SCHEME, "").replace(/^[^@/]+@/, "");
+  return (SCHEME.test(address) ? reached.replace(/^([^/:]+):\d+(?=\/)/, "$1") : reached.replace(/^([^/:]+):/, "$1/"))
+    .replace(/^([^/]+)\/scm\//, "$1/")
     .replace(/\/+$/, "")
     .replace(/\.git$/, "");
 }
@@ -66,48 +67,76 @@ const comparable = (text: string) =>
 
 /**
  * The jobs as a field's list offers them: those whose last build checked out this repository's remote under `Built
- * from <name>`, then those whose path has the repository's group or name in it under `Named after <group>` (the name's
- * first). The rest only when none of them matches: a server's hundreds of other jobs would bury them. Each group by
- * path.
+ * from <name>`, then those whose path has the repository's name, then its group, as whole words under `Named after
+ * <name>` and `Named after <group>`. The rest under `Other jobs`, shown only once something is typed while any
+ * matches: a server's hundreds of other jobs would bury them. Each group by path.
  */
 export function jenkinsJobSuggestions(jobs: readonly ListedJenkinsJob[], repo: LookupRepo): Suggestion[] {
   const own = repo.remoteUrl.trim() ? remoteKey(repo.remoteUrl) : null;
   const name = comparable(repo.name);
   const group = comparable(repo.group);
-  const holds = (job: ListedJenkinsJob, word: string) => !!word && comparable(job.path).includes(word);
+  const holds = (job: ListedJenkinsJob, word: string) => !!word && `-${comparable(job.path)}-`.includes(`-${word}-`);
   const builds = (job: ListedJenkinsJob) => !!own && job.remotes.some(remote => remoteKey(remote) === own);
   const rank = (job: ListedJenkinsJob) => (builds(job) ? 0 : holds(job, name) ? 1 : holds(job, group) ? 2 : 3);
-  const named = namedAfterHeader(repo.group.trim() || repo.name.trim());
-  const matching = jobs.filter(job => rank(job) < 3);
-  return [...(matching.length > 0 ? matching : jobs)]
+  const headers = [
+    builtFromHeader(repo.name.trim()),
+    namedAfterHeader(repo.name.trim()),
+    namedAfterHeader(repo.group.trim()),
+    OTHER_JOBS,
+  ];
+  const matches = jobs.some(job => rank(job) < 3);
+  /** The remote it was built from: this repository's, when one of its last build's is. */
+  const builtFrom = (job: ListedJenkinsJob) => job.remotes.find(remote => remoteKey(remote) === own) ?? job.remotes[0];
+  return [...jobs]
     .sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
     .map(job => ({
       value: job.url,
       label: job.path,
-      group: rank(job) === 0 ? builtFromHeader(repo.name.trim()) : rank(job) === 3 ? OTHER_JOBS : named,
+      group: headers[rank(job)],
+      ...(matches && rank(job) === 3 ? { typedOnly: true } : {}),
       // The setup's help shows its address above this.
-      ...(job.remotes[0] ? { about: `Last built from ${job.remotes[0]}.` } : {}),
+      ...(builtFrom(job) ? { about: `Last built from ${builtFrom(job)}.` } : {}),
     }));
 }
 
+/** Why New job's list can't ask Jenkins: no job gives its server, and no other repository signs in there alike. */
+export const NO_JENKINS_SERVER = "Add a job's address first: its Jenkins is asked then.";
+
+/** The Jenkins of the first job in these that names one. */
+const serverIn = (jobs: readonly { url: string }[] | undefined) =>
+  (jobs ?? []).map(job => jenkinsServerOf(job.url)).find(Boolean);
+
 /**
- * New job's list from Jenkins: the server of this repository's jobs, else of those the other repositories have
- * (`known`). None without a server, a username or a token.
+ * New job's list from Jenkins: the server of this repository's jobs, else of another repository's (`others`, read only
+ * then) signing in with the same username and token, so a token goes only where it is used already. None without a
+ * username or a token.
  */
 export function jenkinsJobLookup(
   adapters: Pick<JenkinsAdapters, "api" | "token">,
   settings: JenkinsSettings,
   repo: LookupRepo,
-  known: readonly string[],
+  others: () => readonly JenkinsSettings[],
 ): SuggestionLookup | undefined {
-  const server = [...settings.jobs.map(job => job.url), ...known].map(jenkinsServerOf).find(Boolean);
   const username = settings.username?.trim();
-  if (!server || !username) return undefined;
-  return tokenLookup({
+  if (!username) return undefined;
+  const sameLogin = (other: JenkinsSettings) =>
+    other.username?.trim() === username &&
+    (other.tokenFrom ?? "variable") === (settings.tokenFrom ?? "variable") &&
+    tokenSourceName(other) === tokenSourceName(settings);
+  const server =
+    serverIn(settings.jobs) ??
+    others()
+      .filter(sameLogin)
+      .map(other => serverIn(other.jobs))
+      .find(Boolean);
+  const lookup = tokenLookup({
     source: "Jenkins",
+    empty: "Jenkins lists no jobs.",
     tokens: adapters.token,
     settings,
-    key: [server, username, repo.remoteUrl, repo.group, repo.name],
-    ask: async token => jenkinsJobSuggestions(await adapters.api.listJobs(server, username, token), repo),
+    key: [server ?? "", username, repo.remoteUrl, repo.group, repo.name],
+    ask: async token => jenkinsJobSuggestions(await adapters.api.listJobs(server ?? "", username, token), repo),
   });
+  // Nowhere to ask: the list says so, no token is read.
+  return lookup && !server ? { ...lookup, load: async () => ({ suggestions: [], failed: NO_JENKINS_SERVER }) } : lookup;
 }

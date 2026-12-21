@@ -97,7 +97,7 @@ so a test's `spyOn` on such a function sees the app's calls.
 | `SettingsPort` | `core/settings/port.ts` | `adapters/settings/settings-file.ts` | hook parameters, `useSettings()` |
 | `CacheStorePort` | `core/cache-store.ts` | `adapters/cache/cache-store.ts` | hook parameters, `useCacheStore()` |
 | `SystemPort` | `core/system.ts` | `adapters/system/system-port.ts` | hook parameters, `useSystem()` |
-| `DashboardReader` | `core/dashboard/load.ts` | `src/ports.ts` over `adapters/dashboard/load.ts` | the Dashboard controller |
+| `DashboardReader` | `core/dashboard/load.ts` | `src/ports.ts` over `adapters/dashboard/load.ts`, and `adapters/dashboard/seen.ts` for when the Dashboard was last left (`readSeen`, `writeSeen`: `dashboard-seen.json` beside the cache folder) | the Dashboard controller |
 | the providers: their definitions and adapters (`ProviderSet`) | `core/provider-set.ts` | `src/providers.ts` | `state.providers.set`, `useProviderSet()` |
 | a provider's adapters (API, cache, token) | `core/<provider>/service.ts` | `adapters/<provider>/adapters.ts` | the provider's module |
 | the app's state, for a provider | `core/provider-ports.ts` | `tui/providers/shared/app-port.ts` | the provider's hook |
@@ -140,7 +140,7 @@ A provider is its own files, one folder per layer, joined by its id:
 |-------|--------|---------------|
 | core | `core/<provider>/` | `definition.ts`: its id (`id.ts`), settings key, names and tabs, its messages (`banner.ts`), its settings (defaults, how the file's section is read and checked, what a backfill writes), the Dashboard events it stored (`events.ts`) and its copies as JSON with the prompt each carries by default (`copies.ts`); its service and model |
 | adapters | `adapters/<provider>/` | `adapters.ts`: its API, cache (named by its id) and token |
-| terminal | `tui/providers/<provider>/` | `module.ts`: `start` (the provider itself, with its settings and adapters), its colors, Menu rows (`menu-items.ts`), help (`help.ts`), detail tabs, graph columns (and their line in a commit node's tooltip, `overview`), legend (`legend.ts`), the tools it needs on this machine (`requirements`, each checked through its own adapters, as Snyk's `core/snyk/requirements.ts` and `adapters/snyk/requirements.ts`) and what it does on its own (a background error, a tab notice, a dialog) |
+| terminal | `tui/providers/<provider>/` | `module.ts`: `start` (the provider itself, with its settings and adapters), its colors, Menu rows (`menu-items.ts`), help (`help.ts`), detail tabs, graph columns (and their line in a commit node's tooltip, `overview`), legend (`legend.ts`), the tools it needs on this machine (`requirements`, each checked through its own adapters, as Snyk's `core/snyk/requirements.ts` and `adapters/snyk/requirements.ts`), what it does on its own (a background error, a tab notice, a dialog, `onReload`) and what its rows' lists read from its server (`lookups`, below) |
 
 `src/providers.ts` lists them once: each provider's module (which carries its definition) and its adapters' factory,
 which the compiler checks fit together. The ports build a provider set from the list (`AppPorts.providers`: the
@@ -206,6 +206,15 @@ draws them as box-drawing characters and ✓ ✗ ● (`tui/graph`, `tui/utils/st
 (`tui/app/app-commands.ts`), and which step Esc takes back (`tui/keyboard/cascade.ts`) are the terminal's: its keys and
 commands call the core commands and the services.
 
+A text row's ▾ list, in the guided setup and the Menu alike, offers what the other repositories have for it (the
+setup's `suggest`, shown by `labels`) and what its server has (the module's `lookups`). Each is keyed by the row's
+label, and `src/tui/setting-explanations.test.ts` checks each label is a row the step shows. A lookup is core: it
+builds a `SuggestionLookup` (`core/settings/suggestions.ts`), mostly through `tokenLookup` (`core/settings/lookup.ts`),
+which reads the token and turns any failure into the list's line, over the provider's adapters (Jenkins' `listJobs`,
+Sonar's `searchProjects` and `keyFiles`, OpenShift's `listProjects`). `tui/settings/provider-suggestions.ts` gives it
+the repository and, read only when it asks, the other repositories' settings; `useFieldList` (`tui/hooks/use-lookup.ts`)
+asks it as the list first opens.
+
 The app's root (`tui/app/app-content.tsx`) builds the state and the controllers and provides the contexts;
 `tui/app/layout.tsx` draws the screens from them.
 
@@ -216,6 +225,10 @@ per folder, and what belongs to each: the writes an eviction drops, the cache sc
 a write. `terminalPorts({ cacheRoot, registry })` builds the providers' caches, the cache screen and the Dashboard on
 one folder and one registry; the terminal app uses the process's (`providerCacheRegistry`). `src/ports.test.ts` checks
 that ports built on a registry of their own write, evict and read through it alone.
+
+What the servers answered the lists (`ProviderSet.lookups`, a `LookupCache` from `core/settings/lookup.ts`) is the
+app's, not the process's: each provider set has its own, kept by each lookup's key until Reload clears it, a failure
+asked again.
 
 The debug log (`debugLog`, `core/debug-events.ts`) is the process's: the adapters and services write to it directly,
 so two apps in one process share it.

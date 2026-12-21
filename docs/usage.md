@@ -16,18 +16,22 @@ and the preferences, then a Summary of what changes. **Copy from** on its first
 step takes another repository's settings (its theme, preferences and each
 provider's sign-in and server, never its jobs, namespaces or projects). Every
 step can be skipped. Nothing is written before Enter on the Summary saves, and
-nothing is fetched but a field's list from its server (below). Esc keeps the
+nothing is fetched or run but a field's list asking its server as the list
+opens (its token command runs then, below). Esc keeps the
 defaults instead, so the setup doesn't open again. Menu → Repository → Guided
 setup, or `:setup`, opens it again later.
 
 A text field's ▾ list (↓ opens it) offers what the other repositories use,
 those of this repository's group first. Jenkins' **New job** and Sonar's **New
 project** also offer what the server has. OpenShift's **New namespace** offers
-only the namespaces the token can see on the server. A server is read once a
-session as the field opens, with a muted `Loading from Jenkins…` line
-meanwhile, or why it couldn't answer. The Menu's provider fields have the same
-list. It shows 7 values at a time, its headers (bold, in the theme's accent)
-besides, as the screen has room.
+only the namespaces the token can see on the server. A server is asked as the
+list first opens (↓): its token command runs only then. Its answer is kept
+until Reload, and a muted line atop the list says `Loading from Jenkins…`
+meanwhile, why it couldn't answer, or that it has none. The Menu's provider
+fields have the same list, its footer saying `↓ open list`, and a muted line
+under it saying where the chosen value comes from. It shows 7 values at a
+time, its headers (bold, in the theme's accent) besides, as the screen has
+room.
 A value already added (a job listed) is muted with `✓` at its right and can't
 be picked. The list holds the first 100 of what matches, a last line saying how
 many there are (`100 of 640 · type to narrow`): typing narrows all of them.
@@ -177,9 +181,11 @@ build's Git ref), else the branch the commit was made on.
   GitHub workflow, Jenkins job, OpenShift BuildConfig in its namespace, Sonar project, or Snyk's scans of the branch.
   A cancelled, queued, running or partial run fixes nothing, and neither does a Snyk scan past Stale after: that one
   reads `out of date`.
-- What came in since you last left the Dashboard (another view, another app, or quitting while it showed) is above a
-  line, `── since you last looked · 08:35 ──`, in the theme's main colour, and the count says how many: `61 events ·
-  3 new, 1 failed`. The line stays where it is while the Dashboard shows and moves on once you leave it. The time is
+- What came in since you last left the Dashboard (another view, another repository, or quitting while it showed) is
+  above a line in the theme's main colour, `── ↑ new since you last looked · 16:40 ──`, with the day when it wasn't
+  today (`Fri 16:40` within a week, else the date as the day rows write it). The count says how many: `61 events · 3
+  new, 1 failed`, the failed in the error colour; where the command bar is short of room, it drops that part first.
+  The line stays where it is while the Dashboard shows (`:reload` too) and moves on once you leave it. The time is
   kept per repository beside the cache, so it outlasts a restart; the first time there is no line. `problems first`
   isn't in time order, so it has no line, only the count.
 - Each provider has a badge in its color beside the event count. A click on it, or `:hide <provider>` and

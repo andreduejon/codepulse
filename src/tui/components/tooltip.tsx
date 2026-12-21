@@ -268,8 +268,12 @@ export function TooltipBox(
   const top = () => {
     const below = props.anchor.y + 1;
     const above = props.anchor.y - height();
-    if (below + height() <= Math.min(props.bottom ?? dimensions().height, dimensions().height)) return below;
-    if (above >= Math.max(0, props.ceiling ?? 0)) return above;
+    const bottom = Math.min(props.bottom ?? dimensions().height, dimensions().height);
+    const ceiling = Math.max(0, props.ceiling ?? 0);
+    if (below + height() <= bottom) return below;
+    if (above >= ceiling) return above;
+    // Room on neither side: the side with more, so it covers less of what is past its edge (a card's footer).
+    if (props.anchor.y - ceiling > bottom - below) return Math.max(0, above);
     return below + height() <= dimensions().height ? below : Math.max(0, above);
   };
   return (

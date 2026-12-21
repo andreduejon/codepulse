@@ -50,9 +50,9 @@ export const jenkinsModule = providerModule({
   },
   colors: theme => ({ bg: theme.jenkinsBg, fg: theme.jenkinsFg }),
   setup: JENKINS_SETUP,
-  lookups: ({ adapters, settings, repo, known }) => ({
-    "New job": jenkinsJobLookup(adapters, settings, repo, known("New job")),
-  }),
+  lookups: {
+    "New job": ({ adapters, settings, repo, others }) => jenkinsJobLookup(adapters, settings, repo, others),
+  },
   menuItems: menu => buildJenkinsProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [jenkinsProvider.id]: jenkinsDetail },
   help: JENKINS_HELP,

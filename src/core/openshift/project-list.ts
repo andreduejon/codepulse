@@ -13,6 +13,7 @@ export function openShiftNamespaceLookup(
   if (!isValidOpenShiftServerUrl(server)) return undefined;
   return tokenLookup({
     source: "OpenShift",
+    empty: "The token sees no namespaces.",
     tokens: adapters.token,
     settings,
     key: [server],

@@ -42,7 +42,7 @@ export const sonarModule = providerModule({
   },
   colors: theme => ({ bg: theme.sonarBg, fg: theme.sonarFg }),
   setup: SONAR_SETUP,
-  lookups: ({ adapters, settings, repo }) => ({ "New project": sonarProjectLookup(adapters, settings, repo) }),
+  lookups: { "New project": ({ adapters, settings, repo }) => sonarProjectLookup(adapters, settings, repo) },
   menuItems: menu => buildSonarProviderItems(menu.settings, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [sonarProvider.id]: sonarQualityGateDetail, [SONAR_ISSUES_TAB]: sonarIssuesDetail },
   help: SONAR_HELP,

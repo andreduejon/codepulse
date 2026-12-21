@@ -3,6 +3,7 @@ import { DEFAULT_DASHBOARD_SETTINGS } from "../../../core/dashboard-settings";
 import { type JenkinsSettings, jenkinsProvider } from "../../../core/jenkins/definition";
 import { JENKINS_ID } from "../../../core/jenkins/id";
 import type { Requirement, ToolCheck } from "../../../core/requirements";
+import { createLookupCache } from "../../../core/settings/lookup";
 import type { SettingsSection } from "../../../core/settings/provider-section";
 import type { LookupResult } from "../../../core/settings/suggestions";
 import { testRender } from "../../../testing/render";
@@ -10,7 +11,6 @@ import { rgba, withSetup } from "../../../testing/ui-harness";
 import { eventually, pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
 import { defaultPorts, PortsContext, resolvePorts } from "../../context/ports";
 import { createThemeState, ThemeContext } from "../../context/theme";
-import { forgetLookups } from "../../hooks/use-lookup";
 import { buildJenkinsProviderItems, JENKINS_SETUP } from "../../providers/jenkins/menu-items";
 import type { ProviderSetup } from "../../providers/module";
 import type { RepositoryPreferences } from "../../settings/repository-preferences";
@@ -1363,7 +1363,7 @@ test("a provider with no rows of its own has its step, with Enabled alone", asyn
 });
 
 test("New job's list says it loads from Jenkins, then has the server's jobs first, the other repositories' after; open again, it asks no one", async () => {
-  forgetLookups();
+  const kept = createLookupCache();
   const listed = "https://ci.example.com/job/shop";
   let answer: (result: LookupResult) => void = () => {};
   const load = mock(() => new Promise<LookupResult>(resolve => (answer = resolve)));
@@ -1375,7 +1375,8 @@ test("New job's list says it loads from Jenkins, then has the server's jobs firs
     ),
     lookup: (label, settings, repo) => {
       asked(label, settings, repo);
-      return label === "New job" ? { key: "jenkins", source: "Jenkins", load } : undefined;
+      const lookup = { key: "jenkins", source: "Jenkins", empty: "Jenkins lists no jobs.", load };
+      return label === "New job" ? { ...lookup, load: () => kept.load(lookup) } : undefined;
     },
   };
   await withSetup(await open({ saved: { group: "shop", appName: "storefront" }, providers: [provider] }), async d => {
@@ -1384,6 +1385,8 @@ test("New job's list says it loads from Jenkins, then has the server's jobs firs
     await d.wait("The address of a Jenkins job");
     d.enter();
     await d.wait("↓ open list");
+    // Asked as the list opens, not as the field does: a token command runs only then.
+    expect(load).not.toHaveBeenCalled();
     await d.arrow("down");
     await d.wait("Loading from Jenkins…");
     expect(asked).toHaveBeenCalledWith("New job", expect.objectContaining({ jobs: [{ url: listed }] }), {
@@ -1417,12 +1420,13 @@ test("New job's list says it loads from Jenkins, then has the server's jobs firs
   });
 });
 
-test("a field's server that couldn't answer says why at the end of its list, and is asked again as it opens again", async () => {
-  forgetLookups();
+test("a field's server that couldn't answer says why atop its list, and is asked again as it opens again", async () => {
+  const kept = createLookupCache();
   const load = mock(async (): Promise<LookupResult> => ({ suggestions: [], failed: "Jenkins refused the token." }));
+  const lookup = { key: "jenkins", source: "Jenkins", empty: "Jenkins lists no jobs.", load };
   const provider: SetupProvider = {
     ...jenkins({ enabled: true }),
-    lookup: label => (label === "New job" ? { key: "jenkins", source: "Jenkins", load } : undefined),
+    lookup: label => (label === "New job" ? { ...lookup, load: () => kept.load(lookup) } : undefined),
   };
   await withSetup(await open({ providers: [provider] }), async d => {
     await d.tabTo(3, "next to each commit");
@@ -1438,7 +1442,55 @@ test("a field's server that couldn't answer says why at the end of its list, and
     await d.wait("esc close");
     d.enter();
     await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("│ Jenkins refused the token.");
     expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+test("a value chosen stays chosen as the server's values come above it; a server with none says so", async () => {
+  let answer: (result: LookupResult) => void = () => {};
+  const load = mock(() => new Promise<LookupResult>(resolve => (answer = resolve)));
+  const provider: SetupProvider = {
+    ...jenkins(
+      { enabled: true },
+      {
+        suggestions: {
+          "New job": [{ value: "https://ci.example.com/job/billing" }, { value: "https://ci.example.com/job/cart" }],
+        },
+      },
+    ),
+    lookup: label =>
+      label === "New job" ? { key: "jenkins", source: "Jenkins", empty: "Jenkins lists no jobs.", load } : undefined,
+  };
+  await withSetup(await open({ providers: [provider] }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down", 4);
+    await d.wait("The address of a Jenkins job");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("Loading from Jenkins…");
+    await d.arrow("down");
+    answer({ suggestions: [{ value: "https://ci.example.com/job/server-first", group: "Built from shop" }] });
+    await d.wait("job/server-first");
+    d.enter();
+    const frame = await d.wait(shown => !shown.includes("job/server-first") && shown.includes("↓ open list"));
+    expect(lineOf(frame, "New job")).toContain("job/cart");
+  });
+  const empty = mock(async (): Promise<LookupResult> => ({ suggestions: [] }));
+  const none: SetupProvider = {
+    ...jenkins({ enabled: true }),
+    lookup: () => ({ key: "none", source: "Jenkins", empty: "Jenkins lists no jobs.", load: empty }),
+  };
+  await withSetup(await open({ providers: [none] }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down", 4);
+    await d.wait("The address of a Jenkins job");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("│ Jenkins lists no jobs.");
   });
 });
 

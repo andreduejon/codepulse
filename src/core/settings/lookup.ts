@@ -1,5 +1,5 @@
 import { refusingToken, type TokenPort, type TokenSettings, tokenSourceName } from "../token";
-import type { Suggestion, SuggestionLookup } from "./suggestions";
+import type { LookupResult, Suggestion, SuggestionLookup } from "./suggestions";
 
 /** An error's first sentence: `Jenkins refused the token.`, without what the app's banner adds (`Reload to retry.`). */
 const firstSentence = (error: unknown) => {
@@ -13,6 +13,8 @@ const firstSentence = (error: unknown) => {
  */
 export function tokenLookup(options: {
   source: string;
+  /** The list's line when the server has none. */
+  empty: string;
   tokens: TokenPort;
   settings: TokenSettings;
   /** What else the answer depends on: the server, the user, the repository it is matched to. */
@@ -24,6 +26,7 @@ export function tokenLookup(options: {
   return {
     key: [source, settings.tokenFrom ?? "variable", tokenSourceName(settings), ...options.key].join("\n"),
     source,
+    empty: options.empty,
     load: async () => {
       try {
         const token = await tokens.get(settings);
@@ -33,5 +36,32 @@ export function tokenLookup(options: {
         return { suggestions: [], failed: firstSentence(error) };
       }
     },
+  };
+}
+
+/** What each lookup answered, by its key: a field opened again asks no one. One an app; a failure is asked again. */
+export interface LookupCache {
+  load: (lookup: SuggestionLookup) => Promise<LookupResult>;
+  /** Forgets every answer: codepulse reloaded, and what the servers hold may have changed. */
+  clear: () => void;
+}
+
+export function createLookupCache(): LookupCache {
+  const answered = new Map<string, Promise<LookupResult>>();
+  return {
+    load: lookup => {
+      const known = answered.get(lookup.key);
+      if (known) return known;
+      const answer = lookup
+        .load()
+        .catch((error: unknown): LookupResult => ({ suggestions: [], failed: firstSentence(error) }))
+        .then(result => {
+          if (result.failed) answered.delete(lookup.key);
+          return result;
+        });
+      answered.set(lookup.key, answer);
+      return answer;
+    },
+    clear: () => answered.clear(),
   };
 }

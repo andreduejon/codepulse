@@ -27,15 +27,15 @@
     █─┼─┼─╮         fe7d                        │ Built from shop                         │            2d ago
     │ │ │ │                  OpenShift          │ demo/shop-nightly                       │
     │ │ │ █         9d1b     Enabled            │ shop                                  ✓ │            2d ago
-    │ │ │ │                  Last refresh       │ Named after demo                        │
+    │ │ │ │                  Last refresh       │ Named after shop                        │
     │ │ │ █         cce9     Server             │ demo/shop-web                           │            4d ago
     │ │ │ │                  Console            │ Other repositories                      │
     │ │ │ █─╮       ae57     Token from         │ shop-web                                │            6d ago
-    │ │ │ │ │                Token variable     └─────────────────────────────────────────┘
-    │ │ │ █ │       a89a     Cache count                                     [200]                     6d ago
+    │ │ │ │ │                Token variable     │ Last built from https://github.com/dem… │
+    │ │ │ █ │       a89a     Cache count        └─────────────────────────────────────────┘            6d ago
                              Fetch size                                       [20]
   │
-  │   Dashboard   Git        ↑↓ more                                enter save · esc cancel
+  │   Dashboard   Git        ↑↓ more           enter choose · ↑/↓ navigate · esc close list
   │
   │   normal   search   path   ancestry                                                                  86 commits
   │
@@ -82,7 +82,7 @@
     │ │ │ █ │       a89a     · shop-test                                                               6d ago
                              · shop-prod
   │
-  │   Dashboard   Git        ↑↓ more                                enter save · esc cancel
+  │   Dashboard   Git        ↑↓ more           enter choose · ↑/↓ navigate · esc close list
   │
   │   normal   search   path   ancestry                                                                  86 commits
   │

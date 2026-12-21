@@ -135,6 +135,12 @@ describe("matchingSuggestions", () => {
     expect(matchingSuggestions(all, "  ")).toEqual(all);
   });
 
+  test("one shown only to typing waits for what it holds to be typed", () => {
+    const other = { value: "billing", typedOnly: true };
+    expect(matchingSuggestions([...all, other], "")).toEqual(all);
+    expect(matchingSuggestions([...all, other], "bill")).toEqual([other]);
+  });
+
   test("those holding what was typed, ignoring case, those starting with it first", () => {
     expect(matchingSuggestions(all, "SHO").map(suggestion => suggestion.value)).toEqual(["shop", "web-shop"]);
   });

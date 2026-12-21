@@ -1,10 +1,9 @@
 import type { KeyBinding, MouseEvent, Renderable, TextareaRenderable } from "@opentui/core";
-import { createMemo, createSignal, type JSX, untrack } from "solid-js";
+import { createSignal, type JSX, onCleanup, untrack } from "solid-js";
 import { fittingInsert, promptLength } from "../../../core/copy-prompts";
-import { offeredBy, withLooked } from "../../../core/settings/suggestions";
 import type { Theme } from "../../context/theme";
 import { COPYABLE_VISIBLE_WIDTH, type SettingItem } from "../../hooks/menu-items-types";
-import { useLookup } from "../../hooks/use-lookup";
+import { useFieldList } from "../../hooks/use-lookup";
 import { useKeyWatch } from "../../keyboard/dispatcher";
 import { cellWidth, clipLeft, clipRight } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
@@ -81,6 +80,8 @@ export interface MenuRowsView {
   listBottom?: () => number | undefined;
   /** The first screen row an open list may reach above its row (the Menu's rows, under its tabs). */
   listTop?: () => number | undefined;
+  /** The edited field's list, as its footer tells of it: none, closed or open. */
+  setFieldList?: (list: "closed" | "open" | null) => void;
   /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
   hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }
@@ -522,35 +523,43 @@ const LINES_WIDTH = MENU_WIDTH - 2 - 8;
 type EditableItem = Extract<SettingItem, { kind: "editable" }>;
 
 /**
- * A field being edited with the guided setup's list (a provider's New job): what its server offers first (asked as it
- * opens), then what the other repositories use, a job already listed shown with ✓. A field with nothing to offer is
- * the plain input.
+ * A field being edited with the guided setup's list (a provider's New job): what its server offers first (asked as the
+ * list opens), then what the other repositories use, a job already listed shown with ✓, and under it where the chosen
+ * one comes from. A field with nothing to offer is the plain input.
  */
 function ListedInput(props: Readonly<{ v: MenuRowsView; item: EditableItem; input: () => JSX.Element }>) {
-  const looked = useLookup(() => props.item.lookup?.());
+  const [listOpen, setListOpen] = createSignal(false);
   // Read once as it opens: the other repositories' settings come from the file.
   const shared = untrack(() => props.item.suggestions?.() ?? []);
-  const offered = createMemo(() =>
-    offeredBy(
-      withLooked(looked.suggestions(), shared),
-      props.item.isDraftValid,
-      props.item.staySelectedOnSave === true,
-    ),
-  );
+  const field = useFieldList({
+    lookup: () => props.item.lookup?.(),
+    shared: () => shared,
+    accepts: () => props.item.isDraftValid,
+    adds: () => props.item.staySelectedOnSave === true,
+    listOpen,
+  });
   const listed = untrack(() => shared.length > 0 || props.item.lookup?.() !== undefined);
   if (!listed) return props.input();
+  // The footer says what ↓, Enter and Esc do with the list.
+  props.v.setFieldList?.("closed");
+  onCleanup(() => props.v.setFieldList?.(null));
   return (
     <DropdownField
       initial={untrack(props.v.editDraft)}
       placeholder={props.item.placeholder ?? ""}
       maxLength={props.item.maxLength}
       width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
-      suggestions={offered()}
-      status={looked.status()}
+      suggestions={field.offered()}
+      status={field.status()}
       // Wider than the field only as a value needs (a job's address), at most the row's text.
       listRoom={LINES_WIDTH - 4}
       listBottom={props.v.listBottom}
       listTop={props.v.listTop}
+      showAbout
+      onListChange={open => {
+        setListOpen(open);
+        props.v.setFieldList?.(open ? "open" : "closed");
+      }}
       onInput={props.v.setEditDraft}
       onSubmit={props.v.submitEdit}
       onCancel={props.v.cancelEdit}

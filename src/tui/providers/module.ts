@@ -84,8 +84,8 @@ export interface LookupContext<Adapters, Settings extends SettingsSection> {
   settings: Settings;
   adapters: Adapters;
   repo: LookupRepo;
-  /** What the other repositories have for a row, by its label: Jenkins' server while this one has no job. */
-  known: (label: string) => readonly string[];
+  /** The other repositories' settings, read from the file when called: Jenkins' server while this one has no job. */
+  others: () => readonly Settings[];
 }
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
@@ -256,9 +256,9 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   setup?: ProviderSetup<Settings>;
   /**
    * What its rows' lists read from its server as they open, by label (New job), in the guided setup and the Menu alike:
-   * none for a row until it can ask (no server or token yet).
+   * none for a row until it can ask (no username or token yet).
    */
-  lookups?: (context: LookupContext<Adapters, Settings>) => Readonly<Record<string, SuggestionLookup | undefined>>;
+  lookups?: Readonly<Record<string, (context: LookupContext<Adapters, Settings>) => SuggestionLookup | undefined>>;
   /** Its section of Help → Providers and of `codepulse --help`: its Menu rows explained, its name first. */
   help?: readonly HelpRow[];
   /** The marks its events show on the Dashboard, explained in the side panel. */

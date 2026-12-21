@@ -22,6 +22,6 @@ export const JENKINS_HELP = providerHelpSection("Jenkins", [
   ],
   [
     "New job",
-    "Add a job or multibranch pipeline URL (not one already listed). Type is detected automatically. Up to 25 enabled branches load across all parents.",
+    "Add a job or multibranch pipeline URL (not one already listed). ↓ lists the jobs on Jenkins, those built from this repository first. Type is detected automatically. Up to 25 enabled branches load across all parents.",
   ],
 ]);

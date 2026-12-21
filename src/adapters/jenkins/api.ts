@@ -149,8 +149,8 @@ interface JenkinsListedJobApi {
 /** A job's fields in the setup's list, and its children's this many levels down (folders, a multibranch's branches). */
 const listTree = (depth: number): string =>
   `_class,name,url,lastBuild[actions[remoteUrls]]${depth > 0 ? `,jobs[${listTree(depth - 1)}]` : ""}`;
-/** Folders three deep, and a multibranch job's branches under the last. */
-const LIST_DEPTH = 4;
+/** Folders four deep, and a multibranch job's branches under the last. */
+const LIST_DEPTH = 5;
 
 const remotesOf = (job: JenkinsListedJobApi): string[] =>
   (job.lastBuild?.actions ?? []).flatMap(action =>
@@ -158,8 +158,9 @@ const remotesOf = (job: JenkinsListedJobApi): string[] =>
   );
 
 /**
- * Every job on the server, for the setup's list, in one request: its folders opened (not listed), a multibranch job
- * listed once with the remotes its branches last read. Each address on the server's own origin.
+ * Every job on the server, for the setup's list, in one request: its folders opened (not listed, nor one deeper than the
+ * request reads), a multibranch job listed once with the remotes its branches last read. Each address on the server's
+ * own origin: one that isn't an address is left out.
  */
 export async function listJenkinsJobs(
   server: string,
@@ -181,12 +182,19 @@ export async function listJenkinsJobs(
       const path = [...parents, safeDecode(job.name)];
       const multibranch = /MultiBranchProject/.test(job._class ?? "");
       if (job.jobs && !multibranch) walk(job.jobs, path);
-      else
+      else if (multibranch || !/Folder$/.test(job._class ?? "")) {
+        let url: string;
+        try {
+          url = normalizeJenkinsJobUrl(onOrigin(job.url, base));
+        } catch {
+          continue;
+        }
         listed.push({
-          url: normalizeJenkinsJobUrl(onOrigin(job.url, base)),
+          url,
           path: path.join("/"),
           remotes: [...new Set([...remotesOf(job), ...(job.jobs ?? []).flatMap(remotesOf)])],
         });
+      }
     }
   };
   walk(body.jobs ?? [], []);

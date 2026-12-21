@@ -1691,6 +1691,14 @@ describe("listJenkinsJobs", () => {
             name: "nightly%20build",
             url: "https://ci.example.com/ci/job/nightly%20build/",
           },
+          // Deeper than the request reads: a folder without its jobs is no job.
+          {
+            _class: "com.cloudbees.hudson.plugins.folder.Folder",
+            name: "deep",
+            url: "https://ci.example.com/ci/job/deep/",
+          },
+          // Not an address: left out, the rest still listed.
+          { _class: "hudson.model.FreeStyleProject", name: "odd", url: "::not a url" },
         ],
       });
     }) as typeof fetch;

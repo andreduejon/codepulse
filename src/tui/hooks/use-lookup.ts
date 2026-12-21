@@ -1,46 +1,42 @@
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import type { LookupResult, Suggestion, SuggestionLookup } from "../../core/settings/suggestions";
-
-/** What each lookup answered this session, by its key: a field opened again asks no one. A failure is asked again. */
-const answered = new Map<string, Promise<LookupResult>>();
-
-/** Forgets every answer: a test's server starts again. */
-export const forgetLookups = () => answered.clear();
-
-function loadOnce(lookup: SuggestionLookup): Promise<LookupResult> {
-  const known = answered.get(lookup.key);
-  if (known) return known;
-  const answer = lookup.load().then(result => {
-    if (result.failed) answered.delete(lookup.key);
-    return result;
-  });
-  answered.set(lookup.key, answer);
-  return answer;
-}
+import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
+import { offeredBy, type Suggestion, type SuggestionLookup, withLooked } from "../../core/settings/suggestions";
 
 /**
- * What a field's server offers while the field is open (`lookup` none when it is closed or can't ask): its values, and
- * the list's muted line, `Loading from Jenkins…` while it waits or why it couldn't (`Jenkins refused the token.`).
+ * What a field's list offers, in the guided setup and the Menu alike: what its server has (`lookup`, asked as the list
+ * first opens, so a token command runs only then), then what the other repositories use (`shared`), a list's entry
+ * already added shown with ✓ (`adds`), what else it would refuse (`accepts`) left out. `status`, the list's muted line:
+ * `Loading from Jenkins…` until the server answers, then why it gave nothing, if so.
  */
-export function useLookup(lookup: () => SuggestionLookup | undefined) {
-  const [suggestions, setSuggestions] = createSignal<readonly Suggestion[]>([]);
+export function useFieldList(opts: {
+  lookup: () => SuggestionLookup | undefined;
+  shared: () => readonly Suggestion[];
+  accepts: () => ((value: string) => boolean) | undefined;
+  adds: () => boolean;
+  listOpen: () => boolean;
+}) {
+  const [looked, setLooked] = createSignal<readonly Suggestion[]>([]);
   const [status, setStatus] = createSignal<string | null>(null);
   // Built again as the settings it reads change: asked again only when what it would ask changed.
-  const current = createMemo(lookup, undefined, { equals: (a, b) => a?.key === b?.key });
+  const current = createMemo(opts.lookup, undefined, { equals: (a, b) => a?.key === b?.key });
   createEffect(() => {
     const asked = current();
-    setSuggestions([]);
+    setLooked([]);
     setStatus(asked ? `Loading from ${asked.source}…` : null);
     if (!asked) return;
     let shown = true;
     onCleanup(() => {
       shown = false;
     });
-    void loadOnce(asked).then(result => {
-      if (!shown) return;
-      setSuggestions(result.suggestions);
-      setStatus(result.failed ?? null);
+    // Each time the list opens: an answer kept is at hand at once, a failure is asked again.
+    createEffect(() => {
+      if (!opts.listOpen()) return;
+      void untrack(asked.load).then(result => {
+        if (!shown) return;
+        setLooked(result.suggestions);
+        setStatus(result.failed ?? (result.suggestions.length === 0 ? asked.empty : null));
+      });
     });
   });
-  return { suggestions, status };
+  const offered = createMemo(() => offeredBy(withLooked(looked(), opts.shared()), opts.accepts(), opts.adds()));
+  return { offered, status };
 }

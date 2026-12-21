@@ -137,7 +137,7 @@ export function GraphRowBadges(
         noShrink
         mouseEnabled={props.mouseEnabled}
         opens={!!badge().open}
-        onClick={badge().open ? () => props.onPoint(badge().open as RefOpens) : undefined}
+        onPress={badge().open ? () => props.onPoint(badge().open as RefOpens) : undefined}
         onHover={
           badge().about || badge().preview
             ? target => hoverAbout(badge(), target)
@@ -171,7 +171,7 @@ export function GraphRowBadges(
           noShrink
           mouseEnabled={props.mouseEnabled}
           opens={!!hiddenOpens(name)}
-          onClick={hiddenOpens(name) ? () => props.onPoint(hiddenOpens(name) as RefOpens) : undefined}
+          onPress={hiddenOpens(name) ? () => props.onPoint(hiddenOpens(name) as RefOpens) : undefined}
           onHover={hoverHidden(name)}
         />
       </Show>

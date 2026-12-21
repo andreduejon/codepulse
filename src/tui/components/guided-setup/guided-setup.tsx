@@ -1,10 +1,10 @@
 import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import packageJson from "../../../../package.json";
-import { offeredBy, type Suggestion, withLooked } from "../../../core/settings/suggestions";
+import type { Suggestion } from "../../../core/settings/suggestions";
 import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../../constants";
 import { useClipboard } from "../../hooks/use-clipboard";
-import { useLookup } from "../../hooks/use-lookup";
+import { useFieldList } from "../../hooks/use-lookup";
 import { useQuit } from "../../hooks/use-quit";
 import { moreLabel } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
@@ -130,18 +130,18 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const row = editing() ? selected() : undefined;
     return row?.kind === "text" ? row : undefined;
   };
-  /** What the edited field's server offers (Jenkins' jobs), and the list's line while it is asked. */
-  const looked = useLookup(() => editedText()?.lookup?.());
   /**
-   * What the field being edited offers its list (a job already listed shown with ✓, what else it would refuse left
-   * out), worked out as it opens and read by the list and the footer alike, not again at each key typed: the server's
-   * first.
+   * What the field being edited offers its list, read by the list and the footer alike, not again at each key typed:
+   * its server's first, and the list's line while it is asked.
    */
-  const offered = createMemo<readonly Suggestion[]>(() => {
-    const row = editedText();
-    if (!row) return [];
-    return offeredBy(withLooked(looked.suggestions(), row.suggestions()), row.accepts, row.adds === true);
+  const looked = useFieldList({
+    lookup: () => editedText()?.lookup?.(),
+    shared: () => editedText()?.suggestions() ?? [],
+    accepts: () => editedText()?.accepts,
+    adds: () => editedText()?.adds === true,
+    listOpen,
   });
+  const offered = looked.offered;
 
   /** The steps the changes are under, each counted once: a line of its own above its changes. */
   const changeSections = () => new Set(changes().map(c => c.section)).size;

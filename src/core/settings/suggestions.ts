@@ -16,6 +16,8 @@ export interface Suggestion {
   note?: string;
   /** In the list it adds to already (a job listed): shown muted with ✓ at its right, never chosen. */
   added?: boolean;
+  /** In the list only once something is typed, as what holds it: a server's jobs that don't match the repository. */
+  typedOnly?: boolean;
 }
 
 /** The header of what this repository's group uses. */
@@ -42,13 +44,15 @@ export interface LookupResult {
 }
 
 /**
- * Values a field's list reads from a server as it opens (Jenkins' jobs), once a session: `key` is the same while the
+ * Values a field's list reads from a server as it opens (Jenkins' jobs), kept until Reload: `key` is the same while the
  * answer would be (the server, who asks, the repository it is matched to).
  */
 export interface SuggestionLookup {
   key: string;
   /** Whom it asks, for the list's line while it waits: `Jenkins`. */
   source: string;
+  /** The list's line when the server has none: `Jenkins lists no jobs.` */
+  empty: string;
   load: () => Promise<LookupResult>;
 }
 
@@ -191,11 +195,11 @@ export function offeredBy(
 
 /**
  * The suggestions holding what was typed in their value or label, ignoring case, those starting with it first, each
- * group kept together in its place. Nothing typed: all of them.
+ * group kept together in its place. Nothing typed: all of them but those shown only to typing.
  */
 export function matchingSuggestions(all: readonly Suggestion[], typed: string): Suggestion[] {
   const needle = typed.trim().toLowerCase();
-  if (!needle) return [...all];
+  if (!needle) return all.filter(suggestion => !suggestion.typedOnly);
   const texts = (suggestion: Suggestion) => [suggestion.value, suggestion.label ?? ""].map(text => text.toLowerCase());
   const holding = all.filter(suggestion => texts(suggestion).some(text => text.includes(needle)));
   const starts = (suggestion: Suggestion) => texts(suggestion).some(text => text.startsWith(needle));

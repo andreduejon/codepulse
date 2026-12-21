@@ -29,6 +29,21 @@ describe("sonarKeysIn", () => {
   test("a key set from a variable is left out", () => {
     expect(sonarKeysIn([{ name: "Jenkinsfile", text: "-Dsonar.projectKey=$APP_ID-backend" }])).toEqual([]);
   });
+  test("what is commented out, a variable, an empty key and what ends a statement are no keys", () => {
+    const keys = sonarKeysIn([
+      { name: "sonar-project.properties", text: "# sonar.projectKey=old\nsonar.projectKey=\nsonar.projectName=Shop\n" },
+      {
+        name: "pom.xml",
+        text: "<!-- <sonar.projectKey>commented</sonar.projectKey> -->\n<sonar.projectKey>shop</sonar.projectKey> <!-- x -->",
+      },
+      {
+        name: "build.gradle",
+        text: 'property("sonar.projectKey", project.name)\n// property("sonar.projectKey", "gone")',
+      },
+      { name: "Jenkinsfile", text: "scan(projectKey: env.APP_ID)\nsh 'mvn -Dsonar.projectKey=shop-cli;'" },
+    ]);
+    expect(keys.map(key => key.value)).toEqual(["shop", "shop-cli"]);
+  });
 });
 
 describe("sonarProjectLookup", () => {

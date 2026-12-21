@@ -17,14 +17,17 @@ Configure the provider per repository from `:providers`:
   the token, such as a password manager's. See [Tokens](README.md#tokens).
 - Add HTTPS job or multibranch pipeline URLs without embedded credentials.
   **New job**'s list reads every job from Jenkins in one request (folders
-  three deep), on the server of this repository's jobs or, without one yet, of
-  the other repositories': first those whose last build read this repository's
-  remote (`Built from e-ant-backend`, however the address is written), then
-  those whose path holds the repository's group or name (`Named after e-ant`;
-  `/`, `-`, `_` and spaces alike, so a group `e/ant` matches `e-ant`). A job
-  that clones the repository in a shell step (`sh "git clone …"`) records no
-  remote, so only its name can match it. The other jobs
-  are listed only when none matches (`Other jobs`). The list shows each job by
+  four deep), on the server of this repository's jobs or, without one yet, of
+  another repository's signing in with the same username and token (the token
+  is sent nowhere else; with none, the list says to add a job's address
+  first): first those whose last build read this repository's remote (`Built
+  from e-ant-backend`, however the address is written), then those whose path
+  holds the repository's name, then its group, as whole words (`Named after
+  e-ant`; `/`, `-`, `_` and spaces alike, so a group `e/ant` matches `e-ant`,
+  but `api` doesn't match `rapid`). A job that clones the repository in a shell
+  step (`sh "git clone …"`) records no remote, so only its name can match it.
+  The other jobs show under `Other jobs` once something is typed, or at once
+  when none matches. The list shows each job by
   its path (`e-ant/backend`), and a pick puts its address in the field. Typing
   narrows by either. Any address can be typed.
 - Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.

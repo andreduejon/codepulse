@@ -14,20 +14,33 @@ export const SONAR_KEY_FILES = [
 ] as const;
 
 export const IN_THIS_REPOSITORY = "In this repository";
+/** New project's line when neither the files nor the server name a project. */
+const NO_SONAR_KEY = (name: string) => `No project key in the files, no project named ${name} on Sonar.`;
 
 /**
- * `sonar.projectKey=shop`, `<sonar.projectKey>shop</sonar.projectKey>`, `property("sonar.projectKey", "shop")`,
- * `-Dsonar.projectKey=shop`, and a pipeline step's `projectKey: 'shop'`.
+ * `sonar.projectKey=shop` on a line of its own, `<sonar.projectKey>shop</sonar.projectKey>`, `property("sonar.projectKey",
+ * "shop")`, `-Dsonar.projectKey=shop`, and a pipeline step's `projectKey: 'shop'` (quoted: unquoted, it is a variable).
  */
-const KEY = /(?:sonar\.projectKey["']?\s*[=:,>]\s*|\bprojectKey\s*[:=]\s*)["']?([^\s"'<>,)]+)/g;
+const KEY = new RegExp(
+  [
+    /^[ \t]*sonar\.projectKey[ \t]*[=:][ \t]*([^\s"'<>,;)]+)/.source,
+    /<sonar\.projectKey>[ \t]*([^\s<]+)[ \t]*<\/sonar\.projectKey>/.source,
+    /property[ \t]*\(?[ \t]*["']sonar\.projectKey["'][ \t]*,[ \t]*["']([^"'\s]+)["']/.source,
+    /-Dsonar\.projectKey=["']?([^\s"'<>,;)]+)/.source,
+    /\bprojectKey[ \t]*[:=][ \t]*["']([^"'\s]+)["']/.source,
+  ].join("|"),
+  "gm",
+);
+/** What a file says is left out: an XML comment, a line commented out (`#`, `//`, `*`). */
+const COMMENTS = /<!--[\s\S]*?-->|^[ \t]*(?:#|\/\/|\*).*$/gm;
 
 /** The project keys written literally in the files, each once, the files' order: one set from a variable is left out. */
 export function sonarKeysIn(files: readonly { name: string; text: string }[]): Suggestion[] {
   const found = new Map<string, string>();
   for (const file of files)
-    for (const match of file.text.matchAll(KEY)) {
-      const key = match[1] ?? "";
-      if (key && !key.includes("$") && !found.has(key)) found.set(key, file.name);
+    for (const match of file.text.replace(COMMENTS, "").matchAll(KEY)) {
+      const key = match.slice(1).find(Boolean) ?? "";
+      if (key && !/[$@{]/.test(key) && !found.has(key)) found.set(key, file.name);
     }
   return [...found].map(([value, name]) => ({ value, group: IN_THIS_REPOSITORY, about: `Written in ${name}.` }));
 }
@@ -47,6 +60,7 @@ export function sonarProjectLookup(
     isValidSonarUrl(server) && name.length >= 2
       ? tokenLookup({
           source: "Sonar",
+          empty: NO_SONAR_KEY(name),
           tokens: adapters.token,
           settings,
           key: [server, repo.path, name],
@@ -61,6 +75,7 @@ export function sonarProjectLookup(
   return {
     key: search?.key ?? ["Sonar", repo.path].join("\n"),
     source: "Sonar",
+    empty: name ? NO_SONAR_KEY(name) : "No project key in this repository's files.",
     load: async () => {
       const own = sonarKeysIn(adapters.keyFiles(repo.path));
       const found = (await search?.load()) ?? { suggestions: [] };

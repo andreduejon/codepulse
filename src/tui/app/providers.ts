@@ -83,6 +83,7 @@ export function useProviderHost(opts: {
     },
     /** codepulse reloaded: each provider does what it does then, whichever view is open. */
     reloaded: () => {
+      providers.lookups.clear();
       for (const entry of hosted) entry.provider.onReload?.();
     },
     /** Every provider starts over: another repository, or its cache was removed. */
