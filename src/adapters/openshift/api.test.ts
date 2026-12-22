@@ -1766,12 +1766,13 @@ describe("watchOpenShiftStream", () => {
         "7",
         new AbortController().signal,
         event => events.push(event),
-        300,
-        20,
+        2_000,
+        // A local server's headers, given time on a loaded runner: the point is that silence after them waits longer.
+        1_000,
       );
       expect(result).toBe("quiet");
       expect(events).toEqual([bookmark]);
-      expect(performance.now() - started).toBeGreaterThanOrEqual(250);
+      expect(performance.now() - started).toBeGreaterThanOrEqual(1_900);
     } finally {
       server.stop(true);
     }
