@@ -12,7 +12,9 @@ theme. Every provider but Git stays off by default.
 ## Later
 
 - **The Dashboard in a narrow terminal:** two rows per event below about 50 columns for the event (commit and branch
-  under it).
+  under it). At 80 columns, hiding a provider moves the filter badge and cuts the repository's name to `…`: shorter
+  mode labels, or the filter somewhere else. A partial Snyk scan's `?` on an event is explained under the mouse, as
+  it is in the graph.
 - **Solid 2,** when `@opentui/solid` supports it (0.9.12 still needs Solid 1). First read how Solid 2 changes what
   `AGENTS.md`'s Solid rules rely on (eager memos, deferred effects, `batch`). Then recheck the workarounds the newer
   OpenTUI may make unneeded: the `WrongContext` closing and the frame timing.
