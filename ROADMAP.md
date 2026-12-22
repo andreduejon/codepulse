@@ -22,3 +22,15 @@ theme. Every provider but Git stays off by default.
   command.
 - **Performance, the plan's rest:** pull request bytes as one GraphQL query, OpenShift namespaces side by side, a
   Jenkins listing kept per job, history read past the first page in the background.
+- **Scans without opening codepulse:** `codepulse scan [repo] [--branch …]` for cron, `launchd` or Task Scheduler.
+  It scans each branch tip that has no cached scan into the same cache, so codepulse shows it at once when it opens,
+  prints one line per branch and exits 0 when clean, 1 with findings and 2 when a scan fails. The default branches are
+  the ones set for automatic Snyk scans, `--fetch` fetches first. A token comes from a command that asks for nothing,
+  as cron's environment has no shell variables. Later, if wanted: warming the other providers' caches the same way.
+- **Ready for a web front end:** what the terminal front end decides without drawing (rows and their keys, where the
+  cursor lands, filters, the Dashboard's grouping, the Menu's items) moves out of `src/tui` into `src/core`, tested
+  without a screen, so a second front end shares it. No visible change: `demo:golden` stays the same.
+- **A web front end, read-only first:** `codepulse serve [repo]` starts a local server (bound to `127.0.0.1`, a token
+  in the address it prints) that serves the Dashboard to a browser and pushes its changes over a WebSocket. Core and
+  the adapters are shared with the terminal, the server is an adapter of its own. The graph and the providers' tabs
+  come after the Dashboard.
