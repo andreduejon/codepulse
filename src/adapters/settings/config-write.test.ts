@@ -85,6 +85,16 @@ test.skipIf(process.platform === "win32")(
   },
 );
 
+test.skipIf(process.platform === "win32")(
+  "a settings file linking to a missing file stays a link: the save fails",
+  () => {
+    const link = join(root, "dangling.json");
+    symlinkSync(join(root, "missing", "config.json"), link);
+    expect(writeConfig({ pageSize: 200 }, join(root, "dangling-repo"), link)).toBe(false);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  },
+);
+
 test("a backfill that finds nothing missing once it holds the lock leaves the file as it is", () => {
   const configPath = join(root, "backfilled.json");
   const content = '{"repos":{}}';

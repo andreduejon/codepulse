@@ -59,6 +59,18 @@ test("a window left with older events never sets the newest seen back: the newes
   }
 });
 
+test("a newest seen saved from a clock far ahead (an older codepulse) gives way to the time of leaving", async () => {
+  const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
+  try {
+    const now = Date.now();
+    writeSeen(root, "/repo/shop", { newest: now + 86_400_000, left: now });
+    writeSeen(root, "/repo/shop", { newest: now - 1, left: now + 1 });
+    expect(readSeen(root, "/repo/shop")).toEqual({ newest: now + 1, left: now + 1 });
+  } finally {
+    await removeFolder(root);
+  }
+});
+
 test("two windows on the same repository leaving at once keep the newest of both", async () => {
   const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
   try {
@@ -96,6 +108,21 @@ test("two windows leaving their Dashboards at once lose none of each other's tim
     expect(await Promise.all([writer("a"), writer("b")])).toEqual([0, 0]);
     for (const name of ["a", "b"])
       for (let i = 0; i < 50; i++) expect(readSeen(root, `/repo/${name}-${i}`)).toEqual({ newest: i, left: i });
+  } finally {
+    await removeFolder(root);
+  }
+});
+
+test("a seen time whose file another window holds locked gives up at once: the Dashboard isn't kept waiting", async () => {
+  const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
+  try {
+    writeSeen(root, "/repo/shop", seen(1000));
+    const [file] = readdirSync(join(root, "dashboard-seen"));
+    writeFileSync(join(root, "dashboard-seen", `${file}.lock`), "");
+    const started = Date.now();
+    writeSeen(root, "/repo/shop", seen(2000));
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(readSeen(root, "/repo/shop")).toEqual(seen(1000));
   } finally {
     await removeFolder(root);
   }

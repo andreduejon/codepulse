@@ -11,7 +11,7 @@ import { RECENT_APPS, rememberRecent } from "../../core/recent";
 import { startViewFor } from "../../core/settings/config";
 import type { AppActions, AppState } from "../context/state";
 import type { RepoSettings } from "../types/repo-settings";
-import { nextGroupRepoPath } from "../utils/group-repos";
+import { isSameRepo, nextGroupRepoPath } from "../utils/group-repos";
 import { applyRepoSession, captureRepoSession } from "./app-repo-session";
 import type { RepoSessionSnapshot } from "./app-types";
 import type { ProviderHost } from "./providers";
@@ -81,7 +81,7 @@ export function useRepoSession(opts: {
 
   const switchTo = (nextPath: string) => {
     const currentPath = opts.repoPath();
-    if (!nextPath || nextPath === currentPath) return;
+    if (!nextPath || isSameRepo(nextPath, currentPath)) return;
     cancelScrollRestore();
     setPendingGraphScrollTop(null);
     save(currentPath);

@@ -77,7 +77,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const scrollMore = useScrollMore();
   const rowRefs: Renderable[] = [];
   const name = (repo: CacheRepositorySummary) =>
-    repoDisplayName(knownRepos.find(known => known.path === repo.repoPath) ?? { path: repo.repoPath });
+    repoDisplayName(knownRepos.find(known => isSameRepo(known.path, repo.repoPath)) ?? { path: repo.repoPath });
 
   const repositories = createMemo(() => cacheRepositories(summary()?.groups ?? [], name));
   /** Same-named repositories get the path part that tells them apart, like in the repository selector. */
@@ -92,7 +92,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
     cacheRows({
       path: summary()?.path ?? store.path(),
       repositories: repositories(),
-      groupOf: path => knownRepos.find(known => known.path === path)?.group,
+      groupOf: path => knownRepos.find(known => isSameRepo(known.path, path))?.group,
       name,
       unavailable: !!error(),
     }),

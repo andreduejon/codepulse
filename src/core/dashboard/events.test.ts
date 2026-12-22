@@ -638,10 +638,27 @@ describe("dashboardRows", () => {
       "shown",
     ]);
     // Nothing shown: the newest saved before stays, and without one nothing is saved.
-    expect(seenOnLeaving([], 5, seen)).toEqual({ newest: shown.time, left: 5 });
-    expect(seenOnLeaving([], 5)).toBeNull();
+    const later = at("2026-03-02T11:00:00Z");
+    expect(seenOnLeaving([], later, seen)).toEqual({ newest: shown.time, left: later });
+    expect(seenOnLeaving([], later)).toBeNull();
     // Shown only older than the newest saved before (a filter, problems only): it doesn't go back.
-    expect(seenOnLeaving([{ ...shown, time: shown.time - 60_000 }], 5, seen)).toEqual({ newest: shown.time, left: 5 });
+    expect(seenOnLeaving([{ ...shown, time: shown.time - 60_000 }], later, seen)).toEqual({
+      newest: shown.time,
+      left: later,
+    });
+  });
+
+  test("a time from a clock far ahead (a commit made on another machine) isn't saved as the newest seen", () => {
+    const left = at("2026-03-02T10:00:00Z");
+    const ahead = { ...event("shop", 0), id: "ahead", time: at("2026-03-03T10:00:00Z") };
+    const slightly = { ...event("shop", 0), id: "slightly", time: at("2026-03-02T10:02:00Z") };
+    expect(seenOnLeaving([ahead], left)).toEqual({ newest: left, left });
+    // A server's clock a little ahead is kept, and one saved before from a clock far ahead goes.
+    expect(seenOnLeaving([slightly], left)).toEqual({ newest: slightly.time, left });
+    expect(seenOnLeaving([], left, { newest: ahead.time, left: ahead.time })).toEqual({ newest: left, left });
+    // A real event after it is new again.
+    const real = { ...event("shop", 0), id: "real", time: at("2026-03-02T10:30:00Z") };
+    expect(eventsSince([real], seenOnLeaving([ahead], left))).toEqual({ count: 1, failed: 0 });
   });
 
   test("newest first, a date row where a day starts, and nothing else between the events of a day", () => {

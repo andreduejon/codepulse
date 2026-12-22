@@ -14,6 +14,7 @@ import {
   setCycled,
   showStored,
 } from "../../settings/repository-preferences";
+import { isSameRepo } from "../../utils/group-repos";
 import { wrapWords } from "../../utils/wrap-words";
 import {
   COPY_EXPLANATION,
@@ -106,7 +107,7 @@ export const generalRows = (props: Props, draft: StepDraft): SetupRow[] => [
     placeholder: "Enter group…",
     value: draft.group,
     set: draft.setGroup,
-    suggestions: () => groupSuggestions(props.knownRepos, props.repoPath),
+    suggestions: () => groupSuggestions(props.knownRepos, props.repoPath, isSameRepo),
     explanation: SETTING_EXPLANATIONS.group,
     maxLength: REPO_METADATA_MAX_LENGTH,
   },

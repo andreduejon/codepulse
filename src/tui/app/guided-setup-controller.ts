@@ -26,6 +26,7 @@ import {
   readPreferences,
 } from "../settings/repository-preferences";
 import type { RepoSettings } from "../types/repo-settings";
+import { isSameRepo } from "../utils/group-repos";
 import type { AppLayoutProps } from "./layout";
 import { resolvedSettings } from "./repo-settings";
 
@@ -151,7 +152,7 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
   const others = createMemo(() => {
     if (!open.open()) return { others: [], configs: new Map<string, CodepulseConfig>() };
     return untrack(() => {
-      const list = settingsPort.knownRepos().filter(repo => repo.path !== repoPath());
+      const list = settingsPort.knownRepos().filter(repo => !isSameRepo(repo.path, repoPath()));
       return { others: list, configs: settingsPort.loadMany(list.map(repo => repo.path)) };
     });
   });
@@ -159,7 +160,7 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
   const sources = createMemo((): CopySource[] => {
     const { others: list, configs } = others();
     return untrack(() =>
-      copySources(list, repoPath()).map(({ path, name }) => {
+      copySources(list, repoPath(), isSameRepo).map(({ path, name }) => {
         const config = configs.get(path) ?? {};
         return {
           name,

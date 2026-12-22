@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import { debugError } from "../../core/banner";
 import {
@@ -150,5 +159,8 @@ export function removeRepoConfig(repoPath: string, configPath?: string): boolean
 
 /** The file a link points to: written there, the link stays a link (dotfiles kept in a repository of their own). */
 function realFile(path: string): string {
-  return existsSync(path) ? realpathSync(path) : path;
+  if (existsSync(path)) return realpathSync(path);
+  // A link to a missing file: a file written in its place would end the link.
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${path} links to a missing file`);
+  return path;
 }

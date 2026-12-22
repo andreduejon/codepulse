@@ -9,6 +9,7 @@ import {
   sharedValueSuggestions,
 } from "../../core/settings/suggestions";
 import type { AnyProviderModule } from "../providers/module";
+import { isSameRepo } from "../utils/group-repos";
 
 /** The other repositories and their settings, as the file has them. */
 export interface OtherRepos {
@@ -44,6 +45,7 @@ export function sharedSuggestions(
         repoPath,
         repo => suggest(providerSettings(others.configs.get(repo.path) ?? {}, module.definition) ?? {}),
         group,
+        isSameRepo,
       )
     : [];
   return shown ? shared.map(suggestion => ({ ...suggestion, label: shown(suggestion.value) })) : shared;
@@ -73,7 +75,7 @@ export function lookupOf(
     others: () => {
       const { list, configs } = repo.others();
       return list
-        .filter(other => other.path !== repo.path)
+        .filter(other => !isSameRepo(other.path, repo.path))
         .map(other => ({
           ...definition.settings.defaults,
           ...providerSettings(configs.get(other.path) ?? {}, definition),

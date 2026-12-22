@@ -153,6 +153,15 @@ export interface DashboardSeen {
   left: number;
 }
 
+/** How far ahead of this clock a server's may be. */
+const CLOCK_AHEAD_MS = 5 * 60_000;
+
+/**
+ * A time to save as the newest seen at `now`: `now` for one further ahead, a wrong clock's (a commit made on another
+ * machine), which would otherwise keep every later event from being new.
+ */
+export const seenTime = (time: number, now: number): number => (time > now + CLOCK_AHEAD_MS ? now : time);
+
 /**
  * What the Dashboard saves as it is left at `left`, having shown `events` (what its filter, mode and provider badges
  * left): the newest of them, never older than the newest saved before. Null without either: nothing was seen.
@@ -162,8 +171,8 @@ export function seenOnLeaving(
   left: number,
   previous?: DashboardSeen | null,
 ): DashboardSeen | null {
-  let newest = previous?.newest ?? Number.NEGATIVE_INFINITY;
-  for (const event of events) newest = Math.max(newest, event.time);
+  let newest = previous ? seenTime(previous.newest, left) : Number.NEGATIVE_INFINITY;
+  for (const event of events) newest = Math.max(newest, seenTime(event.time, left));
   return Number.isFinite(newest) ? { newest, left } : null;
 }
 

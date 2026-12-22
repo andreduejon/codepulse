@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { debugError } from "../../core/banner";
-import type { DashboardSeen } from "../../core/dashboard/events";
+import { type DashboardSeen, seenTime } from "../../core/dashboard/events";
 import { folderKey } from "../../core/paths";
 import { withFileLock } from "../file-lock";
 
@@ -51,13 +51,17 @@ export function writeSeen(root: string, repoPath: string, seen: DashboardSeen): 
   const tmp = `${file}.${process.pid}.tmp`;
   try {
     mkdirSync(join(root, FOLDER), { recursive: true, mode: 0o700 });
-    withFileLock(file, () => {
-      const stored = readFile(file);
-      const newest = Math.max(seen.newest, stored?.newest ?? seen.newest);
-      const left = Math.max(seen.left, stored?.left ?? seen.left);
-      writeFileSync(tmp, JSON.stringify({ newest, left }), { mode: 0o600 });
-      renameSync(tmp, file);
-    });
+    withFileLock(
+      file,
+      () => {
+        const stored = readFile(file);
+        const newest = Math.max(seen.newest, seenTime(stored?.newest ?? seen.newest, seen.left));
+        const left = Math.max(seen.left, stored?.left ?? seen.left);
+        writeFileSync(tmp, JSON.stringify({ newest, left }), { mode: 0o600 });
+        renameSync(tmp, file);
+      },
+      { waitMs: 200 },
+    );
   } catch (error) {
     try {
       rmSync(tmp, { force: true });

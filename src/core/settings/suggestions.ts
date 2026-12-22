@@ -93,6 +93,8 @@ export function namesInWords(names: readonly string[], shown = NAMES_SHOWN): str
   return listed.length < 2 ? (listed[0] ?? "") : `${listed.slice(0, -1).join(", ")} and ${listed.at(-1)}`;
 }
 
+const identical = (a: string, b: string): boolean => a === b;
+
 /** The repositories using a value: `Used by shop and shop-web.` */
 function usedBy(repos: readonly KnownRepoInfo[]): string {
   return `Used by ${namesInWords([...new Set(repos.map(repoName))].sort((a, b) => a.localeCompare(b)))}.`;
@@ -102,18 +104,19 @@ function usedBy(repos: readonly KnownRepoInfo[]): string {
  * The values the other repositories have for a setting (one each, or a list's entries), the most used first (then by
  * value), each saying the repositories using it. This one's own isn't counted: its value shows in the field.
  * `group`, this repository's: what its group's repositories use comes first under `In your group …`, the rest under
- * `Used by other repositories`.
- * All of them in it, none, or no group: no headers, as there is nothing to tell apart.
+ * `Used by other repositories`. All of them in it, none, or no group: no headers, as there is nothing to tell apart.
+ * `same`: whether two paths name one folder (on Windows Git's `C:/code/shop` is `C:\code\shop`).
  */
 export function sharedValueSuggestions(
   known: readonly KnownRepoInfo[],
   repoPath: string,
   settingOf: (repo: KnownRepoInfo) => string | readonly string[] | undefined,
   group?: string,
+  same = identical,
 ): Suggestion[] {
   const members = new Map<string, KnownRepoInfo[]>();
   for (const repo of known) {
-    if (repo.path === repoPath) continue;
+    if (same(repo.path, repoPath)) continue;
     const setting = settingOf(repo);
     const values = typeof setting === "string" ? [setting] : (setting ?? []);
     for (const value of new Set(values.map(one => one.trim()).filter(Boolean)))
@@ -134,8 +137,8 @@ export function sharedValueSuggestions(
 }
 
 /** The groups the other repositories are in, the fullest first (then by name), each saying its repositories. */
-export const groupSuggestions = (known: readonly KnownRepoInfo[], repoPath: string): Suggestion[] =>
-  sharedValueSuggestions(known, repoPath, repo => repo.group);
+export const groupSuggestions = (known: readonly KnownRepoInfo[], repoPath: string, same = identical): Suggestion[] =>
+  sharedValueSuggestions(known, repoPath, repo => repo.group, undefined, same);
 
 /** A path's last `count` parts, either separator: `team-a/backend`. */
 const lastParts = (path: string, count: number): string =>
@@ -150,8 +153,8 @@ const lastParts = (path: string, count: number): string =>
  * as much of each one's folder after it as tells them apart (`backend (team-a/backend)`), so each name is one
  * repository. Sorted by name.
  */
-export function copySources(known: readonly KnownRepoInfo[], repoPath: string) {
-  const others = known.filter(repo => repo.path !== repoPath);
+export function copySources(known: readonly KnownRepoInfo[], repoPath: string, same = identical) {
+  const others = known.filter(repo => !same(repo.path, repoPath));
   const sharing = new Map<string, KnownRepoInfo[]>();
   for (const repo of others) sharing.set(repoName(repo), [...(sharing.get(repoName(repo)) ?? []), repo]);
   const named = [...sharing.entries()].flatMap(([name, repos]) => {

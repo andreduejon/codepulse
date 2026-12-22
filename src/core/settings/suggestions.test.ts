@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { samePath } from "../paths";
 import {
   appNameSuggestions,
   copySources,
@@ -43,6 +44,16 @@ describe("groupSuggestions", () => {
 
   test("none when no other repository has a group", () => {
     expect(groupSuggestions([{ path: "/code/new", group: "mine" }], "/code/new")).toEqual([]);
+  });
+
+  test("on Windows the open repository, named by Git as C:/…, isn't another one", () => {
+    const windows = (a: string, b: string) => samePath(a, b, true);
+    const known = [
+      { path: "C:\\code\\Shop", group: "mine" },
+      { path: "C:\\code\\web", group: "web" },
+    ];
+    expect(groupSuggestions(known, "c:/code/shop", windows).map(one => one.value)).toEqual(["web"]);
+    expect(copySources(known, "c:/code/shop", windows).map(one => one.name)).toEqual(["web"]);
   });
 });
 

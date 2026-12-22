@@ -19,6 +19,7 @@ import {
   REPOSITORY_PREFERENCES,
 } from "../settings/repository-preferences";
 import type { RepoSettings } from "../types/repo-settings";
+import { isSameRepo } from "../utils/group-repos";
 import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
 import { cursorAfterRowsChange } from "./menu-cursor";
 import { buildDashboardItems } from "./menu-dashboard-items";
@@ -245,7 +246,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   let othersRead: OtherRepos | undefined;
   const others = (): OtherRepos => {
     if (!othersRead) {
-      const list = savedSettings.knownRepos().filter(repo => repo.path !== state.repoPath());
+      const list = savedSettings.knownRepos().filter(repo => !isSameRepo(repo.path, state.repoPath()));
       othersRead = { list, configs: savedSettings.loadMany(list.map(repo => repo.path)) };
     }
     return othersRead;
