@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.27.0] - 2026-12-21
+## [0.27.0] - 2026-12-22
 
 ### Added
 
@@ -33,11 +33,12 @@ All notable changes to this project will be documented in this file.
   click chooses; typing chooses the one it names whole (also past the first
   100), else the first match, but a whole address the list doesn't have is
   kept as typed. Enter puts the chosen value in the field to edit, Tab saves
-  it, and one already listed says `Already listed`. The chosen value always
-  shows: the wheel scrolling it away chooses one in view (none, if only added
-  ones show), on a small screen the Menu's list covers its title and tabs
-  rather than shrinking, and the Menu's rows hold still while a field is
-  edited. Other repositories' values show
+  it, and one already listed, its address or path typed whole, chooses none
+  and says `Already listed`. The chosen value always shows: the wheel
+  scrolling it away chooses one in view (none, if only added ones show), on a
+  small screen the Menu's list covers its title and tabs rather than
+  shrinking, and the Menu's and the guided setup's rows hold still while a
+  field is edited. Other repositories' values show
   under `Used by other repositories`. The Menu's provider fields
   offer what the other repositories use, as the guided setup's do, its footer
   says `↓ open list`, and under the list where the chosen value comes from
@@ -53,7 +54,9 @@ All notable changes to this project will be documented in this file.
   after counts too. The time is kept per repository, in a small file of its
   own in the cache folder (`dashboard-seen/`), so it outlasts a restart and
   `:reload`, and two open windows keep each other's. An event dated more than
-  5 minutes ahead (a wrong clock elsewhere) counts as the time you left.
+  5 minutes ahead (a wrong clock elsewhere) stays where its time puts it but
+  isn't new until its time comes, and neither it nor a time saved from such a
+  clock moves the line.
 - Text dragged over with the mouse is copied as the mouse is let go: a
   commit's subject, its details, a provider's rows, a log. While dragged, the
   text keeps its colours on a background tinted toward the colour of
@@ -78,8 +81,8 @@ All notable changes to this project will be documented in this file.
   badge says what is known today. A scan runs `snyk test --all-projects`, and
   may run it again for the dependency graph: each can count towards your Snyk
   test allowance. It waits for Git to read the branches, so a repository shown
-  again or read again by `:reload` rescans the tips they point to now. A
-  queued rescan runs only if its branch is still configured, the settings
+  again or read again by `:reload` or the guided setup's Save rescans the tips
+  they point to now. A queued scan runs only if its branch is still configured, the settings
   still ask for it, and no other window has saved a fresh scan meanwhile. Auto
   refresh and the graph's own settings never rescan, and other commits only
   show as stale. A partial rescan keeps the last complete scan,
@@ -106,7 +109,10 @@ All notable changes to this project will be documented in this file.
   holds every save for 10 s.
 - On Windows the open repository is recognised whatever its path's case or
   slashes: the command bar marks it, Switch repository says "(current)" and
-  won't forget or reopen it, and Copy from and suggestions leave it out.
+  won't forget or reopen it, Copy from and suggestions leave it out, and its
+  settings are found: opened as `c:\code\shop` after being saved as
+  `C:\Code\Shop`, it no longer opens the guided setup again or gets a second
+  entry.
 - A prompt being edited keeps its cursor and counter in view after a resize
   on a slow machine. Before, the Menu could look before the new layout.
 - A `:reload` or fetch that ends after you switched repository, or switched
@@ -126,13 +132,18 @@ All notable changes to this project will be documented in this file.
   helper that ignores the stop gets killed before codepulse exits, and a
   fast-forward under way finishes first. Opening another repository stops the
   previous one's fetch. Before, codepulse kept running until the fetch ended.
+- `f` while older history loads fetches: the page stops and loads again after.
+  Before, Git fetched nothing while the providers refreshed.
 - Fast-forward says "Could not list local branches. No branches were
   fast-forwarded." when Git can't list them. Before, it said every branch was
   up to date.
 - Fast-forward checks the worktrees again before moving each branch, and
-  leaves a branch alone while a rebase of it is paused: "A rebase of it is
-  paused. Branch left unchanged." Before, a branch checked out while it ran
-  could still move, and `git rebase --continue` then failed.
+  leaves a branch alone while a rebase of it is paused, a branch lower in a
+  `--update-refs` stack included: "A rebase of it is paused. Branch left
+  unchanged." A rebase's state it can't read leaves every branch but the
+  checked-out one unchanged. Before, a branch checked out while it ran could
+  still move, and `git rebase --continue` then failed.
+- The Dashboard shows the Git events of a repository with a file named `HEAD`.
 - A token or password in a remote's https address is no longer shown or
   copied in Menu → Repository or the guided setup.
 - Snyk's cleanup of a scan that a closed codepulse left removes only its own

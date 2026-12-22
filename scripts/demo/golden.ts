@@ -692,14 +692,20 @@ export async function playOnce(
   const stderr: string[] = [];
   const reading = Promise.all([read(child.stdout, stdout), read(child.stderr, stderr)]);
   let overdue = false;
+  let hard: ReturnType<typeof setTimeout> | undefined;
   const limit = setTimeout(() => {
     overdue = true;
     // The launcher passes a signal on to the app; on Windows nothing is passed on, so the whole tree goes at once.
     if (process.platform === "win32") Bun.spawnSync(["taskkill", "/pid", String(child.pid), "/T", "/F"]);
-    else child.kill("SIGTERM");
+    else {
+      child.kill("SIGTERM");
+      // A launcher stuck before it could pass the signal on: stopped hard, after the grace it gives the app.
+      hard = setTimeout(() => child.kill("SIGKILL"), 10_000);
+    }
   }, limitMs);
   const code = await child.exited;
   clearTimeout(limit);
+  clearTimeout(hard);
   // An app the launcher couldn't stop may still hold the output open: what came so far is enough.
   await Promise.race([reading, Bun.sleep(1000)]);
   if (overdue) stderr.push(`\nThe play took more than ${limitMs / 1000} s and was stopped.\n`);

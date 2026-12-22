@@ -55,7 +55,7 @@ job's whole address or path), else the first match. A whole address typed that
 the list doesn't have is kept as typed: Enter and Tab take it. The chosen value
 always shows: the wheel scrolling it away chooses the nearest one shown, or none
 when it shows none that can be chosen. The wheel over the rows around the field
-closes the list; over the Menu's rows it moves nothing while a field is edited. Enter puts the chosen value in
+closes the list; over the Menu's or the guided setup's rows it moves nothing while a field is edited. Enter puts the chosen value in
 the field to edit; Tab saves it. The
 Menu's provider fields have the same list, its footer saying `↓ open list`, and
 a muted line under it saying where the chosen value comes from. It shows 7
@@ -63,7 +63,8 @@ values at a time, its headers (bold, in the theme's accent) besides, as the
 screen has room: on a small screen the Menu's list covers its title and tabs
 first.
 A value already added (a job listed) is muted with `✓` at its right and can't
-be picked; typed whole, the Menu's footer says `Already listed`. The list holds
+be picked; typed whole (its address or its path), none is chosen, so Enter and
+Tab take no other one, and the Menu's footer says `Already listed`. The list holds
 the first 100 of what matches, the value typed whole among them, a last line
 saying how many there are (`100 of 640 · type to narrow`): typing narrows all of
 them.
@@ -218,7 +219,8 @@ build's Git ref), else the branch the commit was made on.
   above a line in the theme's main colour, `── ↑ new since you last looked · 16:40 ──`, with the day when it wasn't
   today (`Fri 16:40` within a week, else the date as the day rows write it). New is newer than the newest event it
   showed when you left, so a build that ended just before you left but was read after it still counts, and so does one
-  your filter, mode or a hidden provider kept out. Left before its events were read, it keeps the time it had. The count says
+  your filter, mode or a hidden provider kept out. One dated more than five minutes ahead of the clock (a machine with
+  a wrong clock) stays where its time sorts it but isn't new until its time comes. Left before its events were read, it keeps the time it had. The count says
   how many: `61 events · 3 new, 1 failed`, the failed in the error colour; it drops that part only where it would
   hide or cut the open project's name in the command bar. Short of room, the line's dashes give way, never its time.
   The line stays where it is while the Dashboard shows (`:reload` too) and moves on once you leave it. The time is
@@ -354,7 +356,8 @@ ones (Auto fast-forward, below, changes that).
 behind its remote branch, like `git pull --ff-only`, and says what moved. The
 checked-out branch moves with its files only while no tracked file has changes.
 A branch with commits of its own, one checked out in another worktree, or one a
-paused rebase will move, stays where it is, and the message says why. **Menu → Repository → Preferences →
+paused rebase will move (with `--update-refs`, the branches in its stack too) stays where it is, and the message
+says why; so does every branch but the checked-out one when codepulse can't read a paused rebase's state. **Menu → Repository → Preferences →
 Auto fast-forward** (off by default, saved per repository as
 `autoFastForward`) makes `f` and Auto fetch fast-forward too. They only
 report a branch that stayed behind. Provider request, cache, and diagnostic behavior is described in
