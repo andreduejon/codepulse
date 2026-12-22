@@ -223,7 +223,7 @@
     │ │ │ █ │                   a89a18f  feat(search): highl     shift ←/→                   Switch repository
     │ │ │ │ │                                                    shift ↑/↓                   Jump 10 commits
     │ │ │ █ │                   52defc5  feat(search): rank
-                                                                 ↓  more · codepulse v0.27.1      ←/→ switch tab · ↑/↓ pgup/pgdn scroll
+                                                                 ↓  more · codepulse v0.27.2      ←/→ switch tab · ↑/↓ pgup/pgdn scroll
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar                                   normal   search   path   ancestry
   │
