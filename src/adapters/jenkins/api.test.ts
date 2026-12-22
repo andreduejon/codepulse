@@ -1290,6 +1290,38 @@ describe("fetchJenkinsConsoleLog failures", () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  test("a running build and its running stage have no end yet: only what finished has a time", async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () =>
+        Response.json({
+          status: "IN_PROGRESS",
+          startTimeMillis: 1_000,
+          durationMillis: 63_000,
+          stages: [
+            { id: "1", name: "Build", status: "SUCCESS", startTimeMillis: 1_000, durationMillis: 40_000 },
+            { id: "2", name: "Unit tests", status: "IN_PROGRESS", startTimeMillis: 41_000, durationMillis: 23_000 },
+          ],
+        })) as unknown as typeof fetch;
+      const building = { ...run, status: "running", conclusion: null } as JenkinsRun;
+      const { jobs } = await fetchJenkinsRunJobs(building, "user", "token");
+      expect(jobs[0].completedAt).toBeNull();
+      expect(jobs[0].steps.map(stage => stage.completedAt)).toEqual([new Date(41_000).toISOString(), null]);
+      // Listed while it ran, finished since: Jenkins' own status says so.
+      globalThis.fetch = (async () =>
+        Response.json({
+          status: "SUCCESS",
+          startTimeMillis: 1_000,
+          durationMillis: 90_000,
+        })) as unknown as typeof fetch;
+      expect((await fetchJenkinsRunJobs(building, "user", "token")).jobs[0].completedAt).toBe(
+        new Date(91_000).toISOString(),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
 
 describe("fetchJenkinsRunJobs failures", () => {

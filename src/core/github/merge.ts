@@ -82,7 +82,8 @@ export function jobsMapFromGitHubCache(jobsCache: ReadonlyMap<number, GitHubJob[
 
 /**
  * A commit's finished runs merged into its snapshot. `freshJobs` holds the jobs read with these runs: a run without
- * them loses the jobs cached before, since a re-run's earlier jobs are not its jobs and are asked for again.
+ * them loses the jobs cached before, since a re-run's earlier jobs are not its jobs and are asked for again. A run
+ * saved newer than its incoming read (a re-run another window saved) stays as saved, with its jobs.
  */
 export function mergeGitHubEntry(
   sha: string,
@@ -90,13 +91,16 @@ export function mergeGitHubEntry(
   incoming: readonly GitHubWorkflowRun[],
   freshJobs: ReadonlyMap<number, GitHubJob[]>,
 ): GitHubCacheEntry {
+  const saved = new Map(existing?.runs.map(run => [run.id, Date.parse(run.updatedAt)]));
+  const older = (run: GitHubWorkflowRun) => Date.parse(run.updatedAt) < (saved.get(run.id) ?? Number.NaN);
+  const current = incoming.filter(run => !older(run));
   const jobs = mergeGitHubJobs(
     existing?.jobs,
     jobsMapFromGitHubCache(
       freshJobs,
-      incoming.filter(run => freshJobs.has(run.id)).map(run => run.id),
+      current.filter(run => freshJobs.has(run.id)).map(run => run.id),
     ),
   );
-  for (const run of incoming) if (!freshJobs.has(run.id)) delete jobs[String(run.id)];
-  return { sha, runs: mergeGitHubRuns(existing?.runs ?? [], incoming), jobs };
+  for (const run of current) if (!freshJobs.has(run.id)) delete jobs[String(run.id)];
+  return { sha, runs: mergeGitHubRuns(existing?.runs ?? [], current), jobs };
 }

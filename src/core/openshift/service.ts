@@ -18,7 +18,7 @@ import { collectTopSHAs } from "../sha-selection";
 import type { TokenPort } from "../token";
 import { OPENSHIFT_BANNER } from "./banner";
 import { mergeById, type OpenShiftCachedBuild, type OpenShiftCacheEntry } from "./merge";
-import { isTerminalBuildStatus, openShiftBuildLogUrl, openShiftPodLogUrl } from "./resources";
+import { isTerminalBuildStatus, metadata, openShiftBuildLogUrl, openShiftPodLogUrl, str } from "./resources";
 import { createOpenShiftStore, terminalBuildsOf } from "./store";
 import type {
   OpenShiftClusterConfig,
@@ -563,9 +563,14 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
         );
         if (cached?.object !== undefined) return cached.object;
       }
-      return tokenRequest<unknown>(null, (token, reqSignal) =>
+      const object = await tokenRequest<unknown>(null, (token, reqSignal) =>
         ports.api.fetchOpenShiftObject(ports.config().serverUrl, token, resource, reqSignal),
       );
+      // Asked by name: a pod or build made again under it is another one, whose events and log aren't this one's.
+      const uid = str(metadata(object).uid);
+      if (resource.uid && uid && uid !== resource.uid)
+        throw new Error(OPENSHIFT_BANNER.replaced(resource.kind, resource.name));
+      return object;
     },
     loadResourceEvents: (resource: OpenShiftResource) =>
       tokenRequest<OpenShiftEvent[]>([], (token, reqSignal) =>

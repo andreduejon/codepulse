@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { deferred, makeServiceHarness } from "../../testing/fixtures";
 import { fixedTokens } from "../../testing/tokens";
-import { waitFor } from "../../testing/wait";
+import { settle, waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import { ProviderAuthError } from "../provider-failure";
@@ -702,6 +702,19 @@ test("a branch Sonar deleted after listing it is no failure; no project Sonar kn
   expect(lost.app.status).toEqual({ kind: "error", message: SONAR_BANNER.serverNotFound });
 });
 
+test("an analysis Sonar deleted after listing it is left out; the branch's others are kept", async () => {
+  const h = harness();
+  h.sonar.gates["an-old"] = "failed";
+  h.api.gate.mockImplementation(async (_s, _t, analysis) => {
+    if (analysis === "an-old") throw new Error(SONAR_BANNER.notFound);
+    return { gate: analysis === "an-parent" ? "failed" : "passed", conditions: [] };
+  });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(firstAnalysis(h, PARENT)).toMatchObject({ key: "an-parent", gate: "failed" });
+  expect(h.service.getCommitData(OLD)).toBeNull();
+  expect(h.app.status.kind).toBe("idle");
+});
+
 test("a project without a gate has no gate read; at most four gates are read at once across branches", async () => {
   const h = harness();
   h.sonar.gates = {};
@@ -743,4 +756,24 @@ test("a project's name that comes after a reset is not kept: the next fetch asks
   h.api.projectName.mockImplementation(async () => "shop");
   await h.lifecycle.fetchInitial(undefined, undefined, true);
   expect(firstAnalysis(h, PARENT).projectName).toBe("shop");
+});
+
+test("leaving Sonar before its first read answers: coming back reads again", async () => {
+  const h = harness();
+  const answer = deferred();
+  h.api.branches.mockImplementationOnce(async () => {
+    await answer.promise;
+    return h.sonar.branches;
+  });
+  h.lifecycle.onViewChange();
+  await waitFor(() => h.api.branches.mock.calls.length === 1);
+  h.app.view = "git";
+  h.lifecycle.onViewChange();
+  answer.resolve();
+  await settle();
+  expect(h.service.queriedSHAs.has(PARENT)).toBe(false);
+  h.app.view = "sonar";
+  h.lifecycle.onViewChange();
+  await waitFor(() => h.service.getCommitData(PARENT));
+  h.lifecycle.dispose();
 });

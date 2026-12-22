@@ -13,7 +13,13 @@ import { samePath } from "../paths";
 import type { ProviderView } from "../provider-model";
 import type { ProviderDefinition } from "../provider-set";
 import { isRecord } from "../schema";
-import { missingSettings, type SettingsOwner, type SettingsSection, sectionReader } from "./provider-section";
+import {
+  ListChange,
+  missingSettings,
+  type SettingsOwner,
+  type SettingsSection,
+  sectionReader,
+} from "./provider-section";
 
 /** The providers whose sections the settings hold: their definitions, from the app's provider set. */
 type Providers = readonly ProviderDefinition[];
@@ -295,6 +301,7 @@ export function applyConfigFields(target: Record<string, unknown>, config: Codep
       const existing = isRecord(existingProviders[key]) ? { ...existingProviders[key] } : {};
       for (const [field, value] of Object.entries(section)) {
         if (value === null) delete existing[field];
+        else if (value instanceof ListChange) existing[field] = value.applyTo(existing[field]);
         else if (value !== undefined) existing[field] = value;
       }
       existingProviders[key] = existing;

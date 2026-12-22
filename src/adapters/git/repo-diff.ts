@@ -85,33 +85,43 @@ export async function getFileDiff(
       break;
   }
 
-  let result = await runGit(repoPath, args, signal, MAX_FILE_BYTES);
+  // A blank unchanged line without its space (`diff.suppressBlankEmpty`) would be dropped, and the lines after it misnumbered.
+  const patch = (args: string[]) =>
+    runGit(repoPath, ["-c", "diff.suppressBlankEmpty=false", ...args], signal, MAX_FILE_BYTES);
+  let result = await patch(args);
 
   // Root commits have no ^1: diff against the empty tree instead.
   if (result.exitCode !== 0 && source === "commit" && /bad revision|unknown revision/.test(result.stderr)) {
-    result = await runGit(
-      repoPath,
-      ["diff-tree", ...PLAIN, "-p", "--no-commit-id", "--root", commitHash, "--", literal(filePath)],
-      signal,
-      MAX_FILE_BYTES,
-    );
+    result = await patch([
+      "diff-tree",
+      ...PLAIN,
+      "-p",
+      "--no-commit-id",
+      "--root",
+      commitHash,
+      "--",
+      literal(filePath),
+    ]);
   }
 
   // A stash's untracked file (`git stash -u`) is in its third parent.
   if (source === "stash" && result.exitCode === 0 && !result.stdout.trim()) {
-    const untracked = await runGit(
-      repoPath,
-      ["diff", ...PLAIN, "-p", `${commitHash}^1`, `${commitHash}^3`, "--", literal(filePath)],
-      signal,
-      MAX_FILE_BYTES,
-    );
+    const untracked = await patch([
+      "diff",
+      ...PLAIN,
+      "-p",
+      `${commitHash}^1`,
+      `${commitHash}^3`,
+      "--",
+      literal(filePath),
+    ]);
     // No third parent (a stash without -u): the empty diff stands. Any other failure is said below.
     if (!NO_REVISION.test(untracked.stderr)) result = untracked;
   }
 
   // A conflicted file is shown against HEAD: its conflict markers as added lines.
   if ((source === "staged" || source === "unstaged") && result.exitCode === 0 && UNMERGED.test(result.stdout)) {
-    result = await runGit(repoPath, ["diff", ...PLAIN, "-p", "HEAD", "--", literal(filePath)], signal, MAX_FILE_BYTES);
+    result = await patch(["diff", ...PLAIN, "-p", "HEAD", "--", literal(filePath)]);
   }
 
   // A failed read is an error, not a file without changes.

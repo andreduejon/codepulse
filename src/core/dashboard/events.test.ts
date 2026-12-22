@@ -275,12 +275,29 @@ describe("open problems: a failure a later run of the same thing on its branch p
   });
 
   test("an older commit's pass after the tip's failure fixes nothing, also when a run of the group has no place", () => {
-    // #40 reruns the tip's parent and passes after the tip's #41 failed. #39 ran on a commit off the branch's line
-    // (amended), so the group is in time order.
-    const offLine = { ...ci(1, 39, 5, "cancelled"), depth: undefined };
+    // #40 reruns the tip's parent and passes after the tip's #41 failed. #39 failed on a commit off the branch's line
+    // (amended), so the group is in time order: #40 came after it and fixes it.
+    const offLine = { ...ci(1, 39, 5, "failure"), depth: undefined };
     const tip = { ...ci(2, 41, 10, "failure"), depth: 0 };
     const parent = { ...ci(3, 40, 13, "success"), depth: 1 };
-    expect(fixedBy([offLine, tip, parent])).toEqual([undefined, undefined, undefined]);
+    expect(fixedBy([offLine, tip, parent])).toEqual(["#40", undefined, undefined]);
+  });
+
+  test("a cancelled, queued or running run Git didn't place keeps the group in its commits' order", () => {
+    // The parent's #40 failed after the tip's #41 passed: #41 is on the newer commit and fixes it.
+    const parent = { ...ci(1, 40, 13, "failure"), depth: 1 };
+    const tip = { ...ci(2, 41, 10, "success"), depth: 0 };
+    expect(fixedBy([parent, tip])).toEqual(["#41", undefined]);
+    for (const offLine of [ci(3, 39, 5, "cancelled"), ci(3, 42, 15, null), ci(3, 42, 15, null, { status: "queued" })])
+      expect(fixedBy([parent, tip, { ...offLine, depth: undefined }])).toEqual(["#41", undefined, undefined]);
+  });
+
+  test("a pass ending in the same second as a failure doesn't fix it", () => {
+    // GitHub lists the newer run first; both end at 10:20.
+    const failed = { ...ci(2, 813, 20, "failure"), depth: 0 };
+    const passed = { ...ci(1, 812, 20, "success"), depth: 0 };
+    expect(fixedBy([failed, passed])).toEqual([undefined, undefined]);
+    expect(fixedBy([failed, passed].map(event => ({ ...event, depth: undefined })))).toEqual([undefined, undefined]);
   });
 
   test("another workflow, another branch, or a pass before it fixes nothing", () => {
@@ -501,6 +518,32 @@ describe("OpenShift warnings", () => {
     ]);
     expect(isOpenShiftWarningEvent(build as DashboardEvent)).toBe(false);
     expect(build?.warning).toBeUndefined();
+  });
+
+  test("a build made again under its old name is an event of its own, whichever commit is read first", () => {
+    const build = (sha: string, uid: string, status: "pass" | "fail", updatedAt: string) => ({
+      sha,
+      builds: [
+        {
+          id: "Build:shop-dev:shop-api-1",
+          name: "shop-api-1",
+          namespace: "shop-dev",
+          uid,
+          status,
+          imageRefs: [],
+          commitSha: sha,
+          updatedAt,
+        },
+      ],
+    });
+    const events = openShiftEvents("/repo/shop", [
+      build(SHA, "old", "pass", "2026-03-01T10:00:00Z"),
+      build("b".repeat(40), "new", "fail", "2026-03-02T10:00:00Z"),
+    ]);
+    expect(events.map(event => [event.sha, event.status])).toEqual([
+      [SHA, "pass"],
+      ["b".repeat(40), "fail"],
+    ]);
   });
 });
 

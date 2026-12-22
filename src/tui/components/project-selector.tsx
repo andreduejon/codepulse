@@ -212,6 +212,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
         openSelected();
         break;
       case "f":
+        // Only a bare f forgets: held with ctrl or alt it is another key.
+        if (e.ctrl || e.meta || e.option) break;
         e.preventDefault();
         forgetSelectedRepo();
         break;

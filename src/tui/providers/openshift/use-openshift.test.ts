@@ -797,6 +797,19 @@ describe("OpenShift object refresh", () => {
     expect(await mounted.openShift.loadResourceObject(resource, true)).toEqual({ fresh: true });
     expect(fetchObject).toHaveBeenCalledTimes(1);
   });
+
+  test("a pod replaced under its name is not shown as the one opened: the refresh says it was replaced", async () => {
+    const mounted = mountOpenShift();
+    await started(mounted);
+    const fetchObject = spyOn(api, "fetchOpenShiftObject").mockResolvedValue({ metadata: { name: "app", uid: "new" } });
+    cleanup.push(() => fetchObject.mockRestore());
+    await expect(mounted.openShift.loadResourceObject({ ...pod, uid: "old" }, true)).rejects.toThrow(
+      OPENSHIFT_BANNER.replaced("Pod", "app"),
+    );
+    expect(await mounted.openShift.loadResourceObject({ ...pod, uid: "new" }, true)).toEqual({
+      metadata: { name: "app", uid: "new" },
+    });
+  });
 });
 
 describe("selectOpenShiftCandidateSHAs", () => {

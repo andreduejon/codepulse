@@ -71,7 +71,11 @@ function nonEmptyStrings(raw: AnyObj | null): Record<string, string> | undefined
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-const podSelectorFrom = (item: unknown) => nonEmptyStrings(obj(obj(obj(obj(item)?.spec)?.selector)?.matchLabels));
+/** The labels a workload's pods carry: a Deployment's `selector.matchLabels`, a DeploymentConfig's flat `selector`. */
+const podSelectorFrom = (kind: "Deployment" | "DeploymentConfig", item: unknown) => {
+  const selector = obj(obj(obj(item)?.spec)?.selector);
+  return nonEmptyStrings(kind === "DeploymentConfig" ? selector : obj(selector?.matchLabels));
+};
 
 export function imageTokens(ref: string | undefined): string[] {
   if (!ref) return [];
@@ -332,7 +336,7 @@ export function extractWorkload(
     scaledToZero: desiredReplicas(obj(obj(item)?.spec) ?? {}) === 0 || undefined,
     imageRefs: containerImages(obj(item)?.spec),
     commitSha: commitShaFromItem(item, annotationKey),
-    podSelector: podSelectorFrom(item),
+    podSelector: podSelectorFrom(kind, item),
   };
 }
 
@@ -479,8 +483,11 @@ export function buildOpenShiftCommitMap(
   for (const r of shown) {
     if (!r.commitSha) continue;
     add(map, r.commitSha, r);
+    const digests = new Set(r.imageRefs.flatMap(imageDigests));
+    // More than one image (a pod's or workload's sidecar) may be shared with other applications: none of them tells.
+    if (digests.size > 1) continue;
     const set = tokensBySha.get(r.commitSha) ?? new Set<string>();
-    for (const token of r.imageRefs.flatMap(imageDigests)) set.add(token);
+    for (const token of digests) set.add(token);
     tokensBySha.set(r.commitSha, set);
   }
   for (const r of shown) {

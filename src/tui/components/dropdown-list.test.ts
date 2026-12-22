@@ -41,6 +41,15 @@ describe("dropdownList", () => {
     expect(items[chosenIndex(items, null, shop)]?.value).toBe(shop);
     expect(shown(lines).slice(-3)).toEqual(["# Named after shop", shop, "# 100 of 101 · type to narrow"]);
   });
+  test("the value held or chosen with ↑/↓ stays in the list and chosen when 100 others come before it", () => {
+    // A saved Group past the 100th, or a job chosen before a server's 100 arrived above it.
+    const held = "shared-job";
+    const all = [...Array.from({ length: LIST_LIMIT }, (_, at) => ({ value: `server-${at}` })), { value: held }];
+    const { items, lines } = dropdownList(all, "", held);
+    expect(items).toHaveLength(LIST_LIMIT);
+    expect(items[chosenIndex(items, held)]?.value).toBe(held);
+    expect(shown(lines).slice(-2)).toEqual([held, "# 100 of 101 · type to narrow"]);
+  });
 });
 
 describe("chosenIndex", () => {

@@ -690,6 +690,10 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
       d.enter();
       await d.wait("✓ copied");
       expect(copied).toHaveBeenCalledWith(job);
+      // Only a bare f removes: held with ctrl or alt it is another key.
+      for (const modifiers of [{ ctrl: true }, { meta: true }]) d.setup.mockInput.pressKey("f", modifiers);
+      await settle(d.setup);
+      expect(d.frame()).toContain(`· ${job}`);
       await d.type("f");
       await eventually(() => expect(d.frame()).not.toContain(`· ${job}`));
       await d.wait("The address of a Jenkins job");

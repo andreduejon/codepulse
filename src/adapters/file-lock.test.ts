@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeFolder } from "../testing/remove-folder";
-import { withFileLock } from "./file-lock";
+import { replaceFile, withFileLock } from "./file-lock";
 
 async function inFolder(run: (file: string) => void) {
   const root = mkdtempSync(join(tmpdir(), "codepulse-lock-"));
@@ -55,4 +55,29 @@ test("a lock Windows won't remove yet (EBUSY) doesn't fail the change already ma
     } finally {
       rm.mockRestore();
     }
+  }));
+
+test("a rename Windows refuses for a moment (a scanner holding the file) is tried again, another error is not", () =>
+  inFolder(file => {
+    writeFileSync(`${file}.tmp`, "new");
+    let refusals = 3;
+    const refusing = (from: string, to: string) => {
+      if (refusals-- > 0) throw Object.assign(new Error("operation not permitted"), { code: "EPERM" });
+      fs.renameSync(from, to);
+    };
+    replaceFile(`${file}.tmp`, file, refusing);
+    expect(fs.readFileSync(file, "utf-8")).toBe("new");
+    expect(existsSync(`${file}.tmp`)).toBe(false);
+    const missing = () => {
+      throw Object.assign(new Error("no such file"), { code: "ENOENT" });
+    };
+    let calls = 0;
+    expect(() =>
+      replaceFile(`${file}.tmp`, file, (from, to) => {
+        calls++;
+        missing();
+        fs.renameSync(from, to);
+      }),
+    ).toThrow("no such file");
+    expect(calls).toBe(1);
   }));

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { sliceStageLog } from "./stage-log";
+import { sameNamedBefore, sliceStageLog } from "./stage-log";
 
 const consoleLog = [
   "Started by user admin",
@@ -96,4 +96,28 @@ test("a log written with the Timestamper plugin still has its stages, each line 
     "[2026-03-02T09:00:07.001Z] Cloning repository",
     "[2026-03-02T09:00:08.001Z] [Pipeline] }",
   ]);
+});
+
+test("a stage named as one before it has its own block: the console's next one of that name", () => {
+  const twice = [
+    "[Pipeline] { (Test)",
+    "first passes",
+    "[Pipeline] }",
+    "[Pipeline] { (Test)",
+    "second fails",
+    "[Pipeline] }",
+  ];
+  expect(sliceStageLog(twice.join("\r\n"), "Test", 1).log).toBe(twice.slice(3).join("\n"));
+  expect(sliceStageLog(twice.join("\n"), "Test", 0).log).toBe(twice.slice(0, 3).join("\n"));
+  expect(sliceStageLog(twice.join("\n"), "Test", 2)).toEqual({ missing: "absent" });
+  expect(
+    sameNamedBefore(
+      [
+        { id: "7", name: "Test" },
+        { id: "8", name: "Lint" },
+        { id: "10", name: "Test" },
+      ],
+      "10",
+    ),
+  ).toBe(1);
 });

@@ -7,7 +7,7 @@ import { testRender } from "../../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { eventually } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
-import JobLogDialog from "./job-log-dialog";
+import JobLogDialog, { type JobLogContent } from "./job-log-dialog";
 
 type JobLogDialogProps = Parameters<typeof JobLogDialog>[0];
 
@@ -516,6 +516,44 @@ test("Jenkins names the stage and its time in the title, the footer where the ar
       await d.key("c");
       expect(d.frame()).not.toContain("STAGE");
       expect(d.frame()).toContain("refundsTwice() FAILED");
+    },
+  );
+});
+
+test("r reads the entries again with the log: a stage that started since can be reached, and the title has the newer time", async () => {
+  const entries = [
+    { id: "build", name: "full log", detail: "1m 03s", navLabel: "full log" },
+    { id: "stage-1", name: "Build" },
+  ];
+  const fetchLog = mock(async (): Promise<JobLogContent> => ({ log: "Started" }));
+  await withSetup(
+    await mountJobLog(
+      {
+        provider: "jenkins",
+        job: entries[0],
+        jobs: entries,
+        run: { name: "dev", runNumber: 7 },
+        fetchLog,
+        entryNoun: "stage",
+      },
+      90,
+    ),
+    async d => {
+      await d.flush();
+      expect(d.frame()).toContain("Jenkins · dev #7 · full log · 1m 03s");
+      fetchLog.mockImplementationOnce(async () => ({
+        log: "Started\nFinished",
+        jobs: [
+          { ...entries[0], detail: "2m 10s" },
+          { ...entries[1], detail: "40s" },
+          { id: "stage-2", name: "Unit tests", detail: "1m 30s" },
+        ],
+      }));
+      await d.key("r");
+      await eventually(() => expect(d.frame()).toContain("Jenkins · dev #7 · full log · 2m 10s"));
+      await d.key("ARROW_RIGHT");
+      await d.key("ARROW_RIGHT");
+      await eventually(() => expect(d.frame()).toContain("Jenkins · dev #7 · Unit tests · 1m 30s"));
     },
   );
 });

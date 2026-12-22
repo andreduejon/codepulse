@@ -15,4 +15,5 @@ export const OPENSHIFT_BANNER = banners({
   eventsDenied: (namespaces: readonly string[]) =>
     `No permission to list events in ${namespaces.join(", ")}. The token needs list on events.`,
   watchDenied: "OpenShift watch denied. Resource data might be stale. Reload to refresh.",
+  replaced: (kind: string, name: string) => `OpenShift replaced ${kind} ${name}. Reopen it to see the new one.`,
 } as const);

@@ -590,6 +590,18 @@ describe("Rescan stale", () => {
     }
   });
 
+  test("a stale rescan that comes back partial after the cached scan was evicted keeps the complete scan it showed", async () => {
+    const clock = { now: scannedAt + 8 * DAY };
+    const h = opened(clock);
+    // Read as it opens, then gone from the cache when the rescan reads it again.
+    h.readCache.mockImplementationOnce((async () => result()) as never).mockImplementation((async () => null) as never);
+    h.service.autoScanTips("/repo", branches);
+    await eventually(() => expect(h.scan).toHaveBeenCalledTimes(1));
+    h.finish({ ...result(), partial: true, failedProjects: 1, scannedAt: new Date(clock.now).toISOString() });
+    await eventually(() => expect(h.service.keptComplete(SHA)).toBe(true));
+    expect(h.service.getCommitData(SHA)?.scannedAt).toBe(result().scannedAt);
+  });
+
   test("branches read before the token is set don't count: the first read with one rescans a stale tip", async () => {
     const token = { set: false };
     const h = harness(

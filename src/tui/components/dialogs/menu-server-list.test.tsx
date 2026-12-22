@@ -285,3 +285,21 @@ test("the wheel over the Menu's other rows doesn't move them while a field is ed
     await setup.dispose();
   }
 });
+
+test("the screen shrunk while a job is selected, its row is brought into view: f never removes a job unseen", async () => {
+  const { setup, screen, chosenRow } = await openNewJob(45);
+  try {
+    await screen.key("ESCAPE");
+    await waitForFrame(setup, frame => !frame.includes("↓ open list"));
+    await screen.key("ARROW_DOWN");
+    await waitForFrame(setup, "f remove");
+    expect(chosenRow(SHOP)).toBeGreaterThanOrEqual(0);
+    setup.resize(80, 20);
+    await waitFor(async () => {
+      await setup.renderOnce();
+      return chosenRow(SHOP) >= 0;
+    });
+  } finally {
+    await setup.dispose();
+  }
+});

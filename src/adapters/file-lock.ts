@@ -2,7 +2,7 @@
  * A lock on a file shared by every codepulse on this machine (the settings, the Dashboard's seen times): a file beside
  * it, created only if it doesn't exist.
  */
-import { closeSync, openSync, rmSync, statSync } from "node:fs";
+import { closeSync, openSync, renameSync, rmSync, statSync } from "node:fs";
 
 /**
  * A lock older than this was left by a writer that crashed: a write holds it for milliseconds. One taken further ahead
@@ -60,5 +60,26 @@ function removeLock(lock: string): boolean {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** How long a rename onto a file waits for Windows to let go of it. */
+const REPLACE_WAIT_MS = 1_000;
+
+/**
+ * Puts `tmp` in `path`'s place. On Windows a program that has just opened the file (a virus scanner, the search
+ * indexer) refuses the rename for a moment (EPERM, EACCES, EBUSY): it is tried again until `REPLACE_WAIT_MS`.
+ */
+export function replaceFile(tmp: string, path: string, rename: (from: string, to: string) => void = renameSync): void {
+  const deadline = Date.now() + REPLACE_WAIT_MS;
+  for (;;) {
+    try {
+      rename(tmp, path);
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if ((code !== "EPERM" && code !== "EACCES" && code !== "EBUSY") || Date.now() > deadline) throw err;
+      Atomics.wait(lockWait, 0, 0, LOCK_RETRY_MS);
+    }
   }
 }

@@ -233,6 +233,8 @@ export const makeGraphChain = (hashes: string[], firstRefs: Commit["refs"] = [])
 export function makeServiceHarness<E>(view: ProviderDetailView, rows: GraphRow[]) {
   const app = {
     repoPath: "/repo",
+    /** The view shown: a test that leaves the provider's view sets another and calls `onViewChange`. */
+    view: view as string,
     rows,
     status: { kind: "idle" } as ProviderStatus,
     badges: new Map<string, GraphBadge>(),
@@ -251,10 +253,10 @@ export function makeServiceHarness<E>(view: ProviderDetailView, rows: GraphRow[]
     },
     noteSuccess: () => {},
     suspended: () => false,
-    view: () => view,
+    view: () => app.view,
   };
   const lifecycleHost: LifecycleEnvironment = {
-    view: () => view,
+    view: () => app.view,
     repoPath: () => app.repoPath,
     graphRows: () => app.rows,
     autoRefreshInterval: () => 0,

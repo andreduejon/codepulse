@@ -1,5 +1,5 @@
 import { isTerminalJenkinsRun } from "../../../core/jenkins/merge";
-import { sliceStageLog } from "../../../core/jenkins/stage-log";
+import { sameNamedBefore, sliceStageLog } from "../../../core/jenkins/stage-log";
 import type { JenkinsFailedTest, JenkinsJob, JenkinsJobFetchResult, JenkinsRun } from "../../../core/jenkins/types";
 import type { JobLogTarget } from "../shared/job-log-dialog";
 import { isWholeBuildEntry, jenkinsBuildSummary, jenkinsLogEntries } from "./build-summary";
@@ -47,14 +47,20 @@ export function jenkinsBuildLogTarget(
     noun: "stage",
     fetchLog: async (current, signal) => {
       const full = await readConsole(signal);
+      // The stages are read again with the log while the build runs (the full log's summary always): `r` reaches a
+      // stage that started since, and the titles get the newer times.
+      const latest =
+        isWholeBuildEntry(current) || !isTerminalJenkinsRun(run)
+          ? (await ci.fetchJobsForRun(run, signal).catch(() => null))?.jobs[0]
+          : undefined;
+      const jobs = latest ? jenkinsLogEntries(latest) : undefined;
       if (!isWholeBuildEntry(current)) {
-        const stage = sliceStageLog(full, current.name);
-        if (stage.log !== undefined) return stage.log;
+        const stage = sliceStageLog(full, current.name, sameNamedBefore(jobs ?? entries, current.id));
+        if (stage.log !== undefined) return jobs ? { log: stage.log, jobs } : stage.log;
         // The title still names the stage, so say why the whole console shows instead, in every view.
-        return { log: full, note: stage.missing === "parallel" ? STAGE_IN_PARALLEL : STAGE_NOT_IN_LOG };
+        return { log: full, note: stage.missing === "parallel" ? STAGE_IN_PARALLEL : STAGE_NOT_IN_LOG, jobs };
       }
-      const latest = await ci.fetchJobsForRun(run, signal).catch(() => null);
-      return { log: full, summary: jenkinsBuildSummary(latest?.jobs[0] ?? pipeline) };
+      return { log: full, summary: jenkinsBuildSummary(latest ?? pipeline), jobs };
     },
   };
 }

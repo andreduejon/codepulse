@@ -843,6 +843,70 @@ test("a read that meets a moment's lock waits it out and reads the entry, not no
   }
 });
 
+test("every read that meets a lock as the file opens waits out the pause after it and reads what is there", async () => {
+  const root = await cacheRoot();
+  const sha = "d".repeat(40);
+  const summary = {
+    of: (entry: Entry) => entry.value,
+    is: (value: unknown): value is string => typeof value === "string",
+  };
+  const registry = new ProviderCacheRegistry();
+  const disk = new ShaSqliteCache<Entry, string>({
+    root,
+    provider: "test",
+    isEntry,
+    invalidMessage: "bad",
+    summary,
+    registry,
+  });
+  await disk.write("/repo", { sha, value: "kept" });
+  await disk.writeLog("/repo", sha, "job", "a log");
+  registry.close();
+  // Another codepulse's lock as this one opens the file: reported, it pauses the cache for a second.
+  spyOn(registry, "database").mockImplementationOnce(() => {
+    const busy = Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" });
+    registry.reportError(resolve(root), busy);
+    throw busy;
+  });
+  try {
+    expect(
+      await Promise.all([
+        disk.read("/repo", sha, { touch: false }).then(entry => entry?.value),
+        disk.list("/repo"),
+        disk.peekAll("/repo"),
+        disk.peekSummaries("/repo"),
+        disk.readLog("/repo", sha, "job"),
+      ]),
+    ).toEqual(["kept", [sha], [{ sha, value: "kept" }], ["kept"], "a log"]);
+  } finally {
+    registry.close();
+  }
+});
+
+test("a read woken a moment before its pause ends (a timer early on Windows) waits that moment out, not giving up", async () => {
+  const root = await cacheRoot();
+  const sha = "d".repeat(40);
+  const registry = new ProviderCacheRegistry();
+  const disk = new ShaSqliteCache<Entry>({ root, provider: "test", isEntry, invalidMessage: "bad", registry });
+  await disk.write("/repo", { sha, value: "kept" });
+  registry.close();
+  const open = registry.database.bind(registry);
+  let opens = 0;
+  spyOn(registry, "database").mockImplementation(at => {
+    opens++;
+    if (opens === 1) throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" });
+    if (opens === 2) throw new CachePausedError();
+    return open(at);
+  });
+  // The first wait is for a pause; woken, 3 ms of it are left.
+  spyOn(registry, "writePause").mockImplementation(() => (opens === 1 ? 20 : opens === 2 ? 3 : 0));
+  try {
+    expect((await disk.read("/repo", sha, { touch: false }))?.value).toBe("kept");
+  } finally {
+    registry.close();
+  }
+});
+
 describe("merge without touch", () => {
   test("writes the merged snapshot and leaves its last access alone; one the cache no longer has stays gone", async () => {
     const root = await cacheRoot();

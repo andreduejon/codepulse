@@ -44,10 +44,12 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
   let controller: AbortController | null = null;
   let workingTreeController: AbortController | null = null;
 
+  /** A refresh's read of the working tree goes too: a selection after it reads its own. */
   const cancel = () => {
     if (timer !== null) cancelTimer(timer);
     controller?.abort();
-    timer = controller = null;
+    workingTreeController?.abort();
+    timer = controller = workingTreeController = null;
   };
 
   /** The working tree's files as the details show them: staged, unstaged, untracked. */
@@ -78,8 +80,17 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
       actions.setUncommittedDetail(null);
       actions.setDetailLoading(false);
       actions.setError(bannerOrFallback(error, BANNER.git.detailFailed, "Git"));
+    } finally {
+      if (controller === ctrl) controller = null;
     }
   }
+
+  const start = (commit: Commit, path: string) => {
+    timer = null;
+    const ctrl = new AbortController();
+    controller = ctrl;
+    void read(commit, path, ctrl);
+  };
 
   return {
     /** Another commit is selected (or none): the shown details go, and its own are read: at once, or once it rests. */
@@ -93,17 +104,11 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
       }
       actions.setDetailLoading(true);
       const path = repoPath();
-      const start = () => {
-        timer = null;
-        const ctrl = new AbortController();
-        controller = ctrl;
-        void read(commit, path, ctrl);
-      };
       const at = now();
       const moving = at - lastSelect < DETAIL_DEBOUNCE_MS;
       lastSelect = at;
-      if (moving) timer = later(start, DETAIL_DEBOUNCE_MS);
-      else start();
+      if (moving) timer = later(() => start(commit, path), DETAIL_DEBOUNCE_MS);
+      else start(commit, path);
     },
     /**
      * A refresh read a dirty working tree: the selected Uncommitted row shows its files again, quietly. A failed read
@@ -112,6 +117,14 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
     reloadWorkingTree(commit: Commit): void {
       if (!isUncommittedHash(commit.hash)) return;
       const path = repoPath();
+      // The selection's read is still to come, or reads the tree from before this change: it reads again instead, so
+      // an older answer can't come after a newer one.
+      if (timer !== null) return;
+      if (controller) {
+        controller.abort();
+        start(commit, path);
+        return;
+      }
       workingTreeController?.abort();
       const ctrl = new AbortController();
       workingTreeController = ctrl;
@@ -125,9 +138,6 @@ export function createCommitDetailService(ports: CommitDetailPorts) {
         .catch(() => {});
     },
     /** The owner is gone: nothing is read or shown any more. */
-    dispose(): void {
-      cancel();
-      workingTreeController?.abort();
-    },
+    dispose: cancel,
   };
 }

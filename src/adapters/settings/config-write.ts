@@ -1,13 +1,4 @@
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { debugError } from "../../core/banner";
 import {
@@ -23,7 +14,7 @@ import {
   withoutRepoSettings,
   withRepoSettings,
 } from "../../core/settings/config";
-import { withFileLock } from "../file-lock";
+import { replaceFile, withFileLock } from "../file-lock";
 import { defaultConfigPath, loadConfig, repoKeyOf } from "./config";
 
 /**
@@ -128,7 +119,7 @@ function writeJsonAtomic(path: string, value: unknown): void {
   const tmp = `${path}.${process.pid}.tmp`;
   try {
     writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { encoding: "utf-8", mode: 0o600 });
-    renameSync(tmp, path);
+    replaceFile(tmp, path);
   } catch (err) {
     rmSync(tmp, { force: true });
     throw err;

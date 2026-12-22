@@ -424,6 +424,45 @@ describe("fetchOpenShiftInventory", () => {
     expect(map.get(SHA)?.namespaces[0].pods.map(item => item.name)).toEqual(["app-1"]);
   });
 
+  test("a DeploymentConfig's flat selector finds its pod before it has an image", () => {
+    const resources = [
+      {
+        kind: "DeploymentConfig",
+        metadata: { name: "shop", namespace: "ns", labels: { "dev/commit-sha": SHA } },
+        spec: { selector: { app: "shop" } },
+      },
+      {
+        kind: "Pod",
+        metadata: { name: "shop-1-x", namespace: "ns", labels: { app: "shop" } },
+        status: { phase: "Pending" },
+      },
+    ].flatMap(item => resourceFromWatchObject(item, "dev/commit-sha") ?? []);
+    expect(
+      buildOpenShiftCommitMap(resources)
+        .get(SHA)
+        ?.namespaces[0].pods.map(item => item.name),
+    ).toEqual(["shop-1-x"]);
+  });
+
+  test("a sidecar image another application's pod also runs does not put that pod on the commit", () => {
+    const sidecar = `proxy@sha256:${"d".repeat(64)}`;
+    const pod = (name: string, labels: Record<string, string>, app: string) =>
+      resourceFromWatchObject(
+        {
+          kind: "Pod",
+          metadata: { name, namespace: "ns", labels },
+          status: { phase: "Failed", containerStatuses: [{ imageID: `${app}@sha256:${app}` }, { imageID: sidecar }] },
+        },
+        "dev/commit-sha",
+      ) ?? [];
+    const resources = [pod("shop", { "dev/commit-sha": SHA }, "a"), pod("billing", {}, "b")].flat();
+    expect(
+      buildOpenShiftCommitMap(resources)
+        .get(SHA)
+        ?.namespaces[0].pods.map(item => item.name),
+    ).toEqual(["shop"]);
+  });
+
   test("during a rollout an old pod stays with the commit its image is from, and so does its ReplicaSet's warning", () => {
     const OLD = "a".repeat(40);
     const NEW = "b".repeat(40);

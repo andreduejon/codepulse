@@ -50,7 +50,11 @@ function harness(tokens = fixedTokens()) {
     lastBuilds: new Map([[JOB, 3]]),
   });
   const api = {
-    fetchJenkinsGraphDataForSHAs: mock(async () => listed()),
+    fetchJenkinsGraphDataForSHAs: mock(
+      async (
+        ..._args: Parameters<JenkinsApiPort["fetchJenkinsGraphDataForSHAs"]>
+      ): ReturnType<JenkinsApiPort["fetchJenkinsGraphDataForSHAs"]> => listed(),
+    ),
     fetchJenkinsDataForSHAs: mock(async () => listed()),
     fetchJenkinsRunsForBuilds: mock(async () => ({ data: [], error: null })),
     fetchJenkinsRunJobs: mock(async (): Promise<JenkinsJobFetchResult> => ({ jobs: [], error: null })),
@@ -164,6 +168,49 @@ test("the builds of a job no longer configured go, also those the cache kept", a
   h.list({ data: [], jobUrls: [DEVELOP] });
   await h.lifecycle.fetchInitial(undefined, undefined, true);
   expect(h.service.getCommitData(SHA)?.runs ?? []).toEqual([]);
+});
+
+test("a job removed from settings stays removed when discovery read only some branch jobs", async () => {
+  const h = multibranch();
+  h.saved.set(SHA, { sha: SHA, runs: [branchBuild("https://jenkins.example.com/job/removed", 4, "completed")] });
+  h.api.fetchJenkinsGraphDataForSHAs.mockImplementation(async () => ({
+    data: [],
+    error: null,
+    failure: undefined,
+    jobUrls: [DEVELOP],
+    discoveryComplete: false,
+    discoveryTruncated: true,
+    branchJobs: { shown: 25, total: 28 },
+    lastBuilds: new Map(),
+  }));
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.service.heldEntries().flatMap(entry => entry.runs)).toEqual([]);
+  expect(h.app.badges.get(SHA)).toBeUndefined();
+});
+
+test("a commit new in the graph doesn't hide a newer failed build of a commit asked about before", async () => {
+  const h = harness();
+  const NEW = "c".repeat(40);
+  const failed: JenkinsRun = { ...build, id: `${JOB}#4`, runNumber: 4, url: `${JOB}4/`, conclusion: "failure" };
+  let last = build;
+  // As Jenkins' adapter: a job whose last build is the one known is skipped, else its builds of the commits asked.
+  h.api.fetchJenkinsGraphDataForSHAs.mockImplementation(async (_jobs, _user, _token, shas, opts) => ({
+    data: opts?.knownLastBuilds?.get(JOB) === last.runNumber ? [] : [last].filter(run => shas.includes(run.headSha)),
+    error: null,
+    failure: undefined,
+    jobUrls: [JOB],
+    discoveryComplete: true,
+    discoveryTruncated: false,
+    branchJobs: { shown: 1, total: 1 },
+    lastBuilds: new Map([[JOB, last.runNumber]]),
+  }));
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.app.badges.get(SHA)?.badge).toBe("pass");
+  h.app.rows.unshift({ commit: { hash: NEW, refs: [] } } as unknown as GraphRow);
+  last = failed;
+  await h.lifecycle.fetchInitial(undefined, [NEW, SHA]);
+  await h.lifecycle.fetchRefresh();
+  expect(h.app.badges.get(SHA)?.badge).toBe("fail");
 });
 
 test("an authentication failure stops automatic requests until a Reload", async () => {

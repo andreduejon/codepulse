@@ -29,7 +29,7 @@
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
-   Sonar        main                    ✗ shop quality gate failed                                                                                                 64ddc8a  07:55
+   Sonar        main                    ✗ shop quality gate failed · fixed by 3447db9                                                                              64ddc8a  07:55
    GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
    Jenkins      main                    ✗ main #41 failed · fixed by #42                                                                                           64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30
@@ -131,7 +131,7 @@
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
-   Sonar        main                    ✗ shop quality gate failed                                                                                                 64ddc8a  07:55
+   Sonar        main                    ✗ shop quality gate failed · fixed by 3447db9                                                                              64ddc8a  07:55
    GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
    Jenkins      main                    ✗ main #41 failed · fixed by #42                                                                                           64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30
@@ -233,7 +233,7 @@
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are rounded                                    3447db9  08:30
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                                                         64ddc8a  08:30
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                                                              64ddc8a  08:20
-   Sonar        main                    ✗ shop quality gate failed                                                                                                 64ddc8a  07:55
+   Sonar        main                    ✗ shop quality gate failed · fixed by 3447db9                                                                              64ddc8a  07:55
    GitHub       docs/readme             ◀ PR #122 opened · docs: rewrite the README for the new cart flow                                                          3447db9  07:30
    Jenkins      main                    ✗ main #41 failed · fixed by #42                                                                                           64ddc8a  06:45
    GitHub       feature/dark-mode       ◀ PR #119 opened · feat(theme): dark mode                                                                                  69ddc1f  06:30

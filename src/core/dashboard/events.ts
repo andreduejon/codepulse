@@ -215,13 +215,16 @@ export const isDashboardProblem = (event: DashboardEvent): boolean =>
 const settles = (event: DashboardEvent, now: number): boolean =>
   event.status === "pass" && event.partial !== true && (event.staleAt === undefined || event.staleAt > now);
 
+const opens = (event: DashboardEvent): boolean => event.status === "fail" || event.warning === true;
+
 /**
  * The order a group's runs came in: by their commits' place on their branch (an older commit run again later is still
  * before the tip), then by time (a commit run again). Only when Git placed every one of them: one it didn't (a run
  * newer than the read, a commit past the branch's recent line) puts the whole group in time order, so the order holds.
+ * A pass and a failure at the same time: the pass first, so only a strictly later pass fixes a failure.
  */
-const byDepth = (a: DashboardEvent, b: DashboardEvent): number => (b.depth ?? 0) - (a.depth ?? 0) || a.time - b.time;
-const byTime = (a: DashboardEvent, b: DashboardEvent): number => a.time - b.time;
+const byTime = (a: DashboardEvent, b: DashboardEvent): number => a.time - b.time || Number(opens(a)) - Number(opens(b));
+const byDepth = (a: DashboardEvent, b: DashboardEvent): number => (b.depth ?? 0) - (a.depth ?? 0) || byTime(a, b);
 const runOrder = (group: readonly DashboardEvent[]) =>
   group.every(event => event.depth !== undefined) ? byDepth : byTime;
 
@@ -233,7 +236,8 @@ const runOrder = (group: readonly DashboardEvent[]) =>
 export function markFixed(events: readonly DashboardEvent[], now: number): readonly DashboardEvent[] {
   const groups = new Map<string, DashboardEvent[]>();
   for (const event of events) {
-    if (!event.subject || !event.branch || event.status === null) continue;
+    // A run that neither fails nor settles (cancelled, queued, running) has no say, also in the group's order.
+    if (!event.subject || !event.branch || !(opens(event) || settles(event, now))) continue;
     const key = `${event.app}\n${event.source}\n${event.subject}\n${event.branch}`;
     const group = groups.get(key);
     if (group) group.push(event);
@@ -244,7 +248,7 @@ export function markFixed(events: readonly DashboardEvent[], now: number): reado
     if (group.length < 2) continue;
     let open: DashboardEvent[] = [];
     for (const event of [...group].sort(runOrder(group))) {
-      if (event.status === "fail" || event.warning === true) open.push(event);
+      if (opens(event)) open.push(event);
       else if (settles(event, now) && open.length > 0) {
         const by = event.label ?? event.sha.slice(0, 7);
         // In time order, an older commit's pass can come after a newer one's failure: it settles nothing there.

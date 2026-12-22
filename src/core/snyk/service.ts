@@ -411,7 +411,14 @@ export function createSnykService(ports: SnykServicePorts) {
         if (ofWorkingTree) workingTreeBasis = basis;
         if (failedOutOfSight?.sha === entry.sha) clearBackgroundError();
         if (session.failedInSight?.sha === entry.sha) session.failedInSight = null;
-        if (session.keptComplete.delete(entry.sha)) ports.onResultsChange();
+        // A partial result that lost to the complete scan shown here (the cache had none left to keep) says so too.
+        const shown = session.results.get(entry.sha);
+        const keptComplete = Boolean(scanResult.partial && shown && !shown.partial);
+        if (keptComplete !== session.keptComplete.has(entry.sha)) {
+          if (keptComplete) session.keptComplete.add(entry.sha);
+          else session.keptComplete.delete(entry.sha);
+          ports.onResultsChange();
+        }
         if (ran) setToolMissing(false);
         app.noteSuccess();
         // Coverage gaps (failed or skipped projects) show in the Dependencies tab, not the banner.

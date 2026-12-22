@@ -389,6 +389,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       shift: e.shift,
       ctrl: e.ctrl,
       meta: e.meta,
+      option: e.option,
       selectedKind:
         selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
       multiline: selected?.kind === "editable" && !!selected.multiline,
@@ -412,14 +413,16 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   };
   /** The selected row's scroll once laid out: a tab that just opened has its rows' places only then. */
   const selectedSchedule = useScrollSchedule();
-  createEffect(() => {
-    const ref = selectedRef();
-    if (!scrollboxRef || !ref) return;
-    scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
+  const showSelected = () =>
     scheduleScrollAfterLayout(selectedSchedule, () => {
       const now = untrack(selectedRef);
       return !scrollboxRef || !now || scrollElementIntoView(scrollboxRef, now, 0);
     });
+  createEffect(() => {
+    const ref = selectedRef();
+    if (!scrollboxRef || !ref) return;
+    scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
+    showSelected();
   });
 
   /** Rows a field of several lines asks to see (its cursor's, and its counter at its end), once laid out. */
@@ -439,8 +442,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   };
   /**
    * The Menu resized while a row is edited: a prompt's cursor and counter stay in view, a value on one line its row
-   * (Tab would save it unseen, and the wheel doesn't move the rows while it is edited). Told once laid out, not on the
-   * screen's new size: a slow machine draws later than a timer looks, at the rows' old places.
+   * (Tab would save it unseen, and the wheel doesn't move the rows while it is edited). With nothing edited, the
+   * selected row stays in view (f would remove a job unseen). Told once laid out, not on the screen's new size: a slow
+   * machine draws later than a timer looks, at the rows' old places.
    */
   const rowsResized = () => {
     if (editedField())
@@ -450,6 +454,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         return !scrollboxRef || !row || scrollElementIntoView(scrollboxRef, row, 0);
       });
     else if (lastRows && editingIdx() != null) showRows(lastRows);
+    else if (editingIdx() == null) showSelected();
   };
   onCleanup(() => scrollboxRef?.viewport.off("resize", rowsResized));
 

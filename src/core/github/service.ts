@@ -310,25 +310,29 @@ export function createGitHubService(ports: GitHubServicePorts) {
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
     // An explicit retry asks again for every target, also when a fetch it waited behind just marked them queried.
     const unqueried = retry ? allSHAs : allSHAs.filter(sha => !queriedSHAs.has(sha));
-    lifecycle().noteFetchStarted();
     // The pull requests on the first fetch and on a Reload (a refresh reads them again too), beside the runs: they
     // never hold up what the runs say.
     if (!pulls.read() || retry) void pulls.fetch(signal, true);
-    if (unqueried.length === 0) return;
+    if (unqueried.length === 0) return lifecycle().noteFetchStarted();
     if (showStatus) app.setStatus(providerLoading());
     try {
       const { firstError, failure, failedSHAs } = await fetchForSHAs(unqueried, signal);
       if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+      // Noted once it answers: one stopped (the view left) reads again when the view is back.
+      lifecycle().noteFetchStarted();
       for (const sha of unqueried) queriedSHAs.add(sha);
       for (const sha of failedSHAs) queriedSHAs.delete(sha);
       auth.record(failure);
       lifecycle().noteFetchResult(!firstError);
+      // A run's jobs refused the token meanwhile: that error stays, polling stopped, until a Reload.
+      if (!firstError && auth.isFrozen()) return;
       if (!firstError) app.noteSuccess();
       // An error shows also from a background fetch (like Jenkins): the runs would otherwise look not loaded yet.
       if (firstError) app.setStatus(providerError(firstError));
       else if (showStatus || app.status().kind === "error") app.setStatus(providerIdle());
     } catch (err) {
       if (signal?.aborted) return;
+      lifecycle().noteFetchStarted();
       const message = bannerOrFallback(err, GITHUB_BANNER.fetchFailed, "GitHub");
       auth.record(failureOf(err));
       lifecycle().noteFetchResult(false);
@@ -340,19 +344,21 @@ export function createGitHubService(ports: GitHubServicePorts) {
   const runRefresh = async ({ signal, retry, epoch }: ProviderFetchArgs) => {
     const repoPath = app.repoPath();
     if (!auth.beginFetch(retry)) return;
-    lifecycle().noteRefreshSettled();
     // The runs still running (its own badges: on the dashboard, the shown view's are none), and the newest commits,
     // where a workflow may have started since (a deploy, a re-run): one query for both.
     const runningSHAs = collectRunningSHAs(app.badges());
     const shas = [...new Set([...runningSHAs, ...collectTopSHAs(app.graphRows(), ports.config().fetchDepth)])];
-    if (shas.length === 0) return;
+    if (shas.length === 0) return lifecycle().noteRefreshSettled();
     try {
       // A Reload reads them whole: what an update since doesn't tell (one deleted, or out of the token's sight) shows.
       void pulls.fetch(signal, retry);
       const { firstError, failure } = await fetchForSHAs(shas, signal);
       if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+      lifecycle().noteRefreshSettled();
       auth.record(failure);
       lifecycle().noteFetchResult(!firstError);
+      // A run's jobs refused the token meanwhile: that error stays, polling stopped, until a Reload.
+      if (!firstError && auth.isFrozen()) return;
       if (!firstError) app.noteSuccess();
       // Like Jenkins: a failed refresh is visible (cached runs stay), not only in Debug.
       if (firstError) app.setStatus(providerError(firstError));
@@ -360,6 +366,7 @@ export function createGitHubService(ports: GitHubServicePorts) {
       if (firstError) debugError("GitHub", firstError);
     } catch (err) {
       if (signal?.aborted) return;
+      lifecycle().noteRefreshSettled();
       lifecycle().noteFetchResult(false);
       debugError("GitHub", err);
     }

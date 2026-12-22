@@ -106,8 +106,10 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const hasList = () => (props.suggestions.length > 0 || !!props.status) && !props.readOnly;
   /** What was typed: nothing while the field holds what it opened with. */
   const typed = () => (value() === initial ? "" : value());
-  /** What the field held: all of it. Typed since: what holds it. */
-  const list = createMemo(() => dropdownList(props.suggestions, typed()));
+  /** The value held chosen (`Chosen`): the field's as it opened, then what ↑/↓, a click or the wheel chose. */
+  const [chosen, setChosen] = createSignal<Chosen>(initial);
+  /** What the field held: all of it. Typed since: what holds it. The chosen value always among them. */
+  const list = createMemo(() => dropdownList(props.suggestions, typed(), chosen()));
   const items = () => list().items;
   const lines = () => list().lines;
   /** Something to pick now: the ▾ shows, as the footer's `↓ open list` does, only then. */
@@ -115,8 +117,6 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   const [open, setOpen] = createSignal(untrack(() => props.listFirst === true && props.suggestions.length > 0));
   /** Open with values to show: typing that narrows it to none closes what shows, not what was asked for. */
   const shown = () => open() && listable();
-  /** The value held chosen (`Chosen`): the field's as it opened, then what ↑/↓, a click or the wheel chose. */
-  const [chosen, setChosen] = createSignal<Chosen>(initial);
   const [badgeHovered, setBadgeHovered] = createSignal(false);
   const [hovered, setHovered] = createSignal<number | null>(null);
 
