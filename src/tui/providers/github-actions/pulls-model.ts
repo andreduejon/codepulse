@@ -3,8 +3,9 @@
  * ones after), each row's key, which keys the cursor stops at, what Enter does on each, and how a pull request's files
  * are read once per version. The tab draws them.
  */
-import type { FileChange } from "../../../core/git/types";
+import type { FileChange, GraphRow } from "../../../core/git/types";
 import type { GitHubPullRequest } from "../../../core/github/types";
+import { targetRowIndex } from "../../graph/merge-preview";
 import { BUSY } from "../../utils/busy-text";
 import { buildFileTree, type FileTreeRow, flattenFileTree } from "../../utils/file-tree";
 
@@ -29,6 +30,17 @@ export const pullKey = (pr: GitHubPullRequest) => `pull:${pr.number}`;
 /** One version of a pull request: another head or target is another set of files. */
 export const versionKey = (pr: GitHubPullRequest) => `${pr.number}:${pr.headSha}:${pr.baseSha}:${pr.baseRef}`;
 /** A folder's key in the collapsed set: the pull request's number and the folder's path. */
+/**
+ * Where a pull request's files are read from, in turn: the target as GitHub names it, alone: the branch in a clone not
+ * fetched lately points at an older commit, whose range lists what the target had since. Without it, the commit its
+ * branch points at in the graph (on any remote, as the merge preview finds it), else the local branch.
+ */
+export function pullBases(rows: readonly GraphRow[], pr: GitHubPullRequest): string[] {
+  if (pr.baseSha) return [pr.baseSha];
+  const target = rows[targetRowIndex(rows, { base: "", baseRef: pr.baseRef })]?.commit.hash;
+  return [...new Set([target ?? "", pr.baseRef])].filter(Boolean);
+}
+
 export const folderKey = (pr: GitHubPullRequest, dirPath: string) => `${pr.number}:${dirPath}`;
 
 /** The stat columns' widths: as wide as the widest count of the pull request's files. */

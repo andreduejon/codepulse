@@ -654,9 +654,9 @@ export function createSonarService(ports: SonarServicePorts) {
 
   async function settle(
     run: () => Promise<{ error: string | null; failure?: ProviderFailure; stale: boolean; partial?: boolean }>,
-  ) {
+  ): Promise<boolean> {
     const result = await run();
-    if (result.stale) return;
+    if (result.stale) return false;
     auth.record(result.failure, result.error);
     // One project's failure while the others answered is said, but asks no less often.
     lifecycle().noteFetchResult(!result.error || !!result.partial);
@@ -665,6 +665,7 @@ export function createSonarService(ports: SonarServicePorts) {
       app.noteSuccess();
       app.setStatus(providerIdle());
     }
+    return true;
   }
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
@@ -674,9 +675,10 @@ export function createSonarService(ports: SonarServicePorts) {
     const repoPath = app.repoPath();
     await hydrate(repoPath, window, epoch, true);
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+    // Noted once it answers: one stopped (the view left) reads again when the view is back.
+    if (!(await settle(() => fetchProjects(signal, retry)))) return;
     lifecycle().noteFetchStarted();
-    await settle(() => fetchProjects(signal, retry));
-    if (lifecycle().isCurrent(epoch, repoPath)) for (const sha of window) queriedSHAs.add(sha);
+    for (const sha of window) queriedSHAs.add(sha);
   };
 
   const runRefresh = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
@@ -684,8 +686,7 @@ export function createSonarService(ports: SonarServicePorts) {
     if (showStatus) app.setStatus(providerLoading());
     const repoPath = app.repoPath();
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    await settle(() => fetchProjects(signal, retry));
-    lifecycle().noteRefreshSettled();
+    if (await settle(() => fetchProjects(signal, retry))) lifecycle().noteRefreshSettled();
   };
 
   const onResetCaches = () => {

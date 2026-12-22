@@ -1,7 +1,7 @@
 import { expect, mock, test } from "bun:test";
 import { deferred, makeServiceHarness } from "../../testing/fixtures";
 import { fixedTokens } from "../../testing/tokens";
-import { waitFor } from "../../testing/wait";
+import { settle, waitFor } from "../../testing/wait";
 import { FetchLifecycle } from "../fetch-lifecycle";
 import type { GraphRow } from "../git/types";
 import { ProviderAuthError } from "../provider-failure";
@@ -743,4 +743,24 @@ test("a project's name that comes after a reset is not kept: the next fetch asks
   h.api.projectName.mockImplementation(async () => "shop");
   await h.lifecycle.fetchInitial(undefined, undefined, true);
   expect(firstAnalysis(h, PARENT).projectName).toBe("shop");
+});
+
+test("leaving Sonar before its first read answers: coming back reads again", async () => {
+  const h = harness();
+  const answer = deferred();
+  h.api.branches.mockImplementationOnce(async () => {
+    await answer.promise;
+    return h.sonar.branches;
+  });
+  h.lifecycle.onViewChange();
+  await waitFor(() => h.api.branches.mock.calls.length === 1);
+  h.app.view = "git";
+  h.lifecycle.onViewChange();
+  answer.resolve();
+  await settle();
+  expect(h.service.queriedSHAs.has(PARENT)).toBe(false);
+  h.app.view = "sonar";
+  h.lifecycle.onViewChange();
+  await waitFor(() => h.service.getCommitData(PARENT));
+  h.lifecycle.dispose();
 });

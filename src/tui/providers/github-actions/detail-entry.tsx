@@ -9,11 +9,11 @@ import type {
 } from "../../../core/github/types";
 import { useGit } from "../../context/ports";
 import { useAppState } from "../../context/state";
-import { targetRowIndex } from "../../graph/merge-preview";
 import { scopedMemory } from "../../hooks/detail-memory";
 import { detailEntry, type ProviderDetailSource } from "../shared/detail-entry";
 import { ActionsDetailTab } from "./detail-tab";
 import { ACTIONS_TAB_LEGEND, PULLS_LEGEND } from "./legend";
+import { pullBases } from "./pulls-model";
 import { PullRequestsTab } from "./pulls-tab";
 
 /** What GitHub Actions hands the detail view. */
@@ -73,17 +73,12 @@ export const githubPullsDetail = detailEntry<GitHubDetailSource>({
     // Rendered inside the details, below the app's providers: Git and the open repository are there.
     const git = useGit();
     const { state } = useAppState();
-    /**
-     * Its files as Git has them: from where its branch left the target's. The target as GitHub names it, else the commit
-     * its branch points at in the graph (on any remote, as the merge preview finds it), else the local branch.
-     */
     // Reads and fetches stop with the tab (another commit, another repository): none lands in the wrong one.
     const reads = new AbortController();
     onCleanup(() => reads.abort());
+    /** Its files as Git has them: from where its branch left the target's (`pullBases`). */
     const readFiles = async (repo: string, pr: GitHubPullRequest) => {
-      const rows = state.graphRows();
-      const target = rows[targetRowIndex(rows, { base: pr.baseSha, baseRef: pr.baseRef })]?.commit.hash;
-      for (const base of [...new Set([pr.baseSha, target ?? "", pr.baseRef])].filter(Boolean)) {
+      for (const base of pullBases(state.graphRows(), pr)) {
         if (reads.signal.aborted) return null;
         const found = await git.getRangeFiles(repo, base, pr.headSha, reads.signal);
         if (found) return found;

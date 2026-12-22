@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { GitHubPullRequest } from "../../../core/github/types";
+import { makeGraphChain } from "../../../testing/fixtures";
 import { settle } from "../../../testing/wait";
 import {
   createPullFilesReader,
@@ -7,6 +8,7 @@ import {
   type Loaded,
   type PullFiles,
   pullAction,
+  pullBases,
   pullKeys,
   pullRows,
   RELOAD,
@@ -160,5 +162,18 @@ describe("createPullFilesReader", () => {
     await settle();
     expect(calls).toBe(2);
     expect(held.get(versionKey(pr))?.state).toBe("ready");
+  });
+});
+
+describe("pullBases", () => {
+  // A stale `origin/main` at an older commit; GitHub's base is newer, not fetched yet.
+  const rows = makeGraphChain(["e".repeat(40)], [{ name: "origin/main", type: "remote", isCurrent: false }]);
+
+  test("GitHub's base alone when it names one: the branch's older commit would list what the target had since", () => {
+    expect(pullBases(rows, pull())).toEqual(["c".repeat(40)]);
+  });
+
+  test("without it, the commit the branch points at in the graph, then the branch", () => {
+    expect(pullBases(rows, pull({ baseSha: "" }))).toEqual(["e".repeat(40), "main"]);
   });
 });
