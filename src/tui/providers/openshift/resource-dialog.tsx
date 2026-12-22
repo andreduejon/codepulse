@@ -74,6 +74,15 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
   const [events, setEvents] = createSignal<OpenShiftEvent[] | null>(null);
   const [eventsError, setEventsError] = createSignal<string | null>(null);
   const [eventsLoading, setEventsLoading] = createSignal(false);
+  /** A failed `r` keeps what its view shows and says why above it, as the CI log dialog does. */
+  const [refreshNote, setRefreshNote] = createSignal<{ view: ViewMode; text: string } | null>(null);
+  /** A read failed: a note when its view has something on screen to keep, else `fail` (the view's error). */
+  const failed = (view: ViewMode, shown: boolean, error: unknown, fail: (reason: string) => void) => {
+    const reason = error instanceof Error ? error.message : String(error);
+    if (shown) setRefreshNote({ view, text: `Not read again. ${reason}` });
+    else fail(reason);
+  };
+  const read = (view: ViewMode) => setRefreshNote(note => (note?.view === view ? null : note));
   const canLog = () => !props.eventsOnly && resourceHasLog(props.resource) && !!props.loadLog;
   /** Its object: what the events view's status comes from, and the JSON view. */
   const canObject = () => !props.eventsOnly && !!props.loadObject;
@@ -97,9 +106,11 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
     setEventsError(null);
     try {
       const events = await props.loadEvents(props.resource);
-      if (!closed) setEvents(events);
+      if (closed) return;
+      setEvents(events);
+      read("events");
     } catch (error) {
-      if (!closed) setEventsError(error instanceof Error ? error.message : String(error));
+      if (!closed) failed("events", (events() ?? []).length > 0, error, setEventsError);
     } finally {
       if (!closed) setEventsLoading(false);
     }
@@ -111,9 +122,11 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
     setLogError(null);
     try {
       const text = await props.loadLog(props.resource, force);
-      if (!closed) setLogText(text);
+      if (closed) return;
+      setLogText(text);
+      read("log");
     } catch (error) {
-      if (!closed) setLogError(error instanceof Error ? error.message : String(error));
+      if (!closed) failed("log", !!logText()?.trim(), error, setLogError);
     } finally {
       if (!closed) setLogLoading(false);
     }
@@ -128,8 +141,9 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
       if (closed) return;
       setObjectValue(object);
       setObjectText(JSON.stringify(object, null, 2));
+      read("json");
     } catch (error) {
-      if (!closed) setObjectError(error instanceof Error ? error.message : String(error));
+      if (!closed) failed("json", objectText() !== null, error, setObjectError);
     } finally {
       if (!closed) setObjectLoading(false);
     }
@@ -154,17 +168,21 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
     if (!canLog()) return;
     if (shouldFollowOpenShiftLog(resource) && props.followLog) {
       const ctrl = new AbortController();
+      // The log on screen stays until the new follow sends text: a failed restart keeps it.
+      let received = false;
       setFollowEnded(false);
       setLogLoading(true);
       setLogError(null);
-      setLogText("");
       void props
         .followLog(resource, ctrl.signal, text => {
+          received = true;
           setLogLoading(false);
           setLogText(text);
+          read("log");
         })
         .then(() => {
           if (ctrl.signal.aborted) return;
+          if (!received) setLogText("");
           setLogLoading(false);
           setFollowEnded(true);
           if (resource.kind === "Build") void loadLog(false);
@@ -172,7 +190,7 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
         .catch(error => {
           if (ctrl.signal.aborted) return;
           setLogLoading(false);
-          setLogError(error instanceof Error ? error.message : String(error));
+          failed("log", !!logText()?.trim(), error, setLogError);
         });
       onCleanup(() => ctrl.abort());
       return;
@@ -240,6 +258,11 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
       }));
     const text = mode === "log" ? stripTerminalControls(logText() ?? "") : (objectText() ?? "");
     return text.split("\n").map((line, index) => ({ text: line, lineNo: index + 1 }));
+  });
+  const shownLines = createMemo((): LogViewerLine[] => {
+    const note = refreshNote();
+    if (note?.view !== viewMode()) return lines();
+    return [{ text: note.text, lineNo: 0, kind: "muted" }, { text: "", lineNo: 0 }, ...lines()];
   });
   /** Loading, failed or empty: shown instead of numbered lines, the same way as the CI log dialog. */
   const viewState = (): LogViewState | null => {
@@ -314,7 +337,7 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
         },
         { text: warningCount() > 0 ? `${warningCount()} warning${warningCount() === 1 ? "" : "s"}` : "", drop: 4 },
       ]}
-      lines={lines}
+      lines={shownLines}
       state={viewState}
       searchPlaceholder={() =>
         viewMode() === "log" ? "Search log…" : viewMode() === "events" ? "Search events…" : "Search object…"

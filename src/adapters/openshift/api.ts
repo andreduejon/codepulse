@@ -673,6 +673,10 @@ export async function listOpenShiftProjects(serverUrl: string, token: string, si
     if (isAbortError(err, signal)) throw err;
     throw err instanceof OpenShiftListError && err.failure === "auth"
       ? new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired)
-      : new Error(OPENSHIFT_BANNER.inventoryFailed);
+      : new Error(
+          err instanceof Error && err.message === OPENSHIFT_BANNER.timeout
+            ? err.message
+            : OPENSHIFT_BANNER.inventoryFailed,
+        );
   }
 }

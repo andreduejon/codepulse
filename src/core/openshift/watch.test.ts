@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { stripTerminalControls } from "../terminal-controls";
 import { applyOpenShiftWatchEvent, buildOpenShiftCommitMap, extractPod, resourceFromWatchObject } from "./resources";
 import type { OpenShiftListedInventory, OpenShiftResource } from "./types";
 import {
@@ -95,6 +96,19 @@ describe("appendOpenShiftLogFollow", () => {
     expect(kept[0]).toBe("line-6");
     expect(kept.at(-2)).toBe("line-1004");
     expect(kept).toHaveLength(1000);
+  });
+
+  test("a log without line feeds stops growing at its size limit, the cut marked and whole characters kept", () => {
+    const progress = `\x1b[32m${"█".repeat(10)}\x1b[0m 42%\r`;
+    let out = "";
+    for (let i = 0; i < 2_000; i++) out = appendOpenShiftLogFollow(out, progress.repeat(20), 1000, 10_000);
+    expect(out.length).toBeLessThanOrEqual(10_001);
+    expect(out.startsWith("…")).toBe(true);
+    expect(out.endsWith(progress)).toBe(true);
+    // No half escape (`[0m`, `0m`) right after the mark.
+    expect(stripTerminalControls(out)).toMatch(/^…[█\d% ]*$/);
+    expect(appendOpenShiftLogFollow("", "ab😀cd", 1000, 3)).toBe("…cd");
+    expect(appendOpenShiftLogFollow("short\n", "output", 1000, 10_000)).toBe("short\noutput");
   });
 });
 

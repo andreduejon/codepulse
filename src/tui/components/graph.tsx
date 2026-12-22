@@ -125,6 +125,8 @@ export default function GraphView(
   };
   const unseenDeployments = createMemo(() => {
     const unseen = providerColumns()?.unseen;
+    // Without it the memo stops reading the commits: a lookup kept would hold a history a reload replaced.
+    if (!unseen) loaded = undefined;
     return unseen ? unseen(loadedHashes(state.commits()), state.graphBadges()) : null;
   });
 
