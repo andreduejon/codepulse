@@ -1,4 +1,5 @@
 import { existsSync, statSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { BANNER, classifyGitFailure, debugError } from "../../core/banner";
 import {
@@ -401,10 +402,32 @@ async function checkedOutBranches(repoPath: string): Promise<Set<string> | null>
 }
 
 /**
+ * The branches a rebase paused in any worktree will move when it goes on (`refs/heads/x`): its worktree is detached
+ * meanwhile, so the worktree list doesn't name them. Null when Git can't say where the worktrees' state is.
+ */
+async function rebasingBranches(repoPath: string): Promise<Set<string> | null> {
+  const common = await runGit(repoPath, ["rev-parse", "--git-common-dir"]);
+  if (common.exitCode !== 0) {
+    if (common.stderr.trim()) debugError("Git", common.stderr.trim());
+    return null;
+  }
+  const commonDir = resolve(repoPath, common.stdout.trim());
+  const linked = await readdir(join(commonDir, "worktrees")).catch(() => []);
+  const branches = new Set<string>();
+  for (const gitDir of [commonDir, ...linked.map(name => join(commonDir, "worktrees", name))]) {
+    for (const state of ["rebase-merge", "rebase-apply"]) {
+      const name = (await readFile(join(gitDir, state, "head-name"), "utf-8").catch(() => "")).trim();
+      if (name.startsWith("refs/heads/")) branches.add(name);
+    }
+  }
+  return branches;
+}
+
+/**
  * Moves each local branch that is only behind its remote branch up to it, like `git pull --ff-only`, after a fetch.
  * The checked-out branch moves with its files (`git merge --ff-only`), and only while no tracked file has changes.
- * Other branches move with `git update-ref`, unless another worktree has them checked out. Nothing is merged or
- * rebased, so a branch with commits of its own stays.
+ * Other branches move with `git update-ref`, unless another worktree has them checked out or a paused rebase will move
+ * them. Nothing is merged or rebased, so a branch with commits of its own stays.
  */
 export async function fastForwardBranches(repoPath: string): Promise<FastForwardResult> {
   const result: FastForwardResult = { moved: [], skipped: [] };
@@ -484,17 +507,26 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
     } else {
       // Read right before it moves: a worktree may have checked it out while the checks above ran. Without the list,
       // one may have it checked out: moving it would leave that worktree's files behind.
-      const checkedOut = await checkedOutBranches(repoPath);
-      if (!checkedOut || checkedOut.has(branch.ref)) {
-        result.skipped.push(
-          checkedOut
-            ? { branch: branch.name, reason: "other-worktree" }
-            : {
-                branch: branch.name,
-                reason: "failed",
-                detail: "Could not check other worktrees. Branch left unchanged.",
-              },
-        );
+      const [checkedOut, rebasing] = await Promise.all([checkedOutBranches(repoPath), rebasingBranches(repoPath)]);
+      if (!checkedOut || !rebasing) {
+        result.skipped.push({
+          branch: branch.name,
+          reason: "failed",
+          detail: "Could not check other worktrees. Branch left unchanged.",
+        });
+        continue;
+      }
+      if (checkedOut.has(branch.ref)) {
+        result.skipped.push({ branch: branch.name, reason: "other-worktree" });
+        continue;
+      }
+      // As `git branch -f` refuses: `git rebase --continue` would fail on the moved branch.
+      if (rebasing.has(branch.ref)) {
+        result.skipped.push({
+          branch: branch.name,
+          reason: "failed",
+          detail: "A rebase of it is paused. Branch left unchanged.",
+        });
         continue;
       }
       // The old value makes it a no-op if the branch moved since it was read.

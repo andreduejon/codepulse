@@ -136,9 +136,9 @@ export async function runGit(
   if (group !== undefined) runningGroups.add(group);
   let stopping = false;
   /**
-   * The SIGKILL for helpers that outlast SIGTERM. Off once the call returns if the group is gone (its id may be another
-   * process's by then), kept while one is still there (it may have no output of Git's to hold), and then sent only to a
-   * group still running: its last one may be going just as the call returns.
+   * The SIGKILL for helpers that outlast SIGTERM. Off once the group is gone (its id may be another process's by then),
+   * checked for that until the grace ends (a helper may have no output of Git's to hold), and then sent only to a
+   * group still running.
    */
   let lateKill: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {
@@ -156,12 +156,18 @@ export async function runGit(
       return;
     }
     if (!signalGroup(group, "SIGTERM")) proc.kill();
-    // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good.
-    lateKill = setTimeout(() => {
+    // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good. The checks
+    // keep the app alive until the group is gone or killed: an app ending right after (quitting) would leave it running.
+    const killAt = monotonicNow() + (limits.killGraceMs ?? HELPER_KILL_GRACE_MS);
+    const check = () => {
+      if (groupRunning(group) && monotonicNow() < killAt) {
+        lateKill = setTimeout(check, GROUP_CHECK_MS);
+        return;
+      }
       if (groupRunning(group)) signalGroup(group, "SIGKILL");
       runningGroups.delete(group);
-    }, limits.killGraceMs ?? HELPER_KILL_GRACE_MS);
-    lateKill.unref?.();
+    };
+    lateKill = setTimeout(check, GROUP_CHECK_MS);
   };
   if (signal) {
     signal.addEventListener("abort", stop, { once: true });
@@ -231,6 +237,8 @@ export async function runGit(
 
 /** How long a stopped Git's helper has after SIGTERM before it gets SIGKILL. */
 const HELPER_KILL_GRACE_MS = 2_000;
+/** How often a stopped Git's group is checked for being gone meanwhile. */
+const GROUP_CHECK_MS = 50;
 
 /**
  * The process groups of the Git commands running, and of those stopped whose helpers may still be there. Detached,

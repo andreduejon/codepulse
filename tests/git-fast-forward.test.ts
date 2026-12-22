@@ -193,6 +193,46 @@ test(
   GIT_TIMEOUT,
 );
 
+test.each([
+  ["this worktree", false],
+  ["a linked worktree", true],
+])(
+  "never moves a branch a rebase paused in %s will move back to: `git rebase --continue` must still work",
+  async (_, linked) => {
+    const { root, local, push, head } = await setup();
+    const other = join(root, "other");
+    await commit(local, "mine");
+    await git(local, "push", "-q", "origin", "main");
+    await git(other, "fetch", "-q");
+    await push("dev", "dev work");
+    await push("main", ["merged", "merged.txt"]);
+    let rebasing = local;
+    if (linked) {
+      await git(local, "switch", "-q", "dev");
+      rebasing = join(root, "main-worktree");
+      await git(local, "worktree", "add", "-q", rebasing, "main");
+    }
+    // main's own commit meets dev's change to the same file: the rebase stops, main is behind origin/main meanwhile.
+    expect((await runGit(rebasing, ["rebase", "origin/dev"])).exitCode).not.toBe(0);
+    const before = await head("main");
+
+    const result = await fastForwardBranches(local);
+    expect(result.skipped).toEqual([
+      { branch: "main", reason: "failed", detail: "A rebase of it is paused. Branch left unchanged." },
+    ]);
+    expect(await head("main")).toBe(before);
+    await writeFile(join(rebasing, "file.txt"), "resolved\n");
+    await git(rebasing, "add", "file.txt");
+    const resumed = Bun.spawnSync(["git", "rebase", "--continue"], {
+      cwd: rebasing,
+      env: { ...process.env, GIT_EDITOR: "true", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.test" },
+    });
+    expect(resumed.stderr.toString()).not.toContain("cannot lock ref");
+    expect(resumed.exitCode).toBe(0);
+  },
+  GIT_TIMEOUT,
+);
+
 test(
   "never moves a branch backwards when its remote branch goes back while the others move (a fetch in another window)",
   async () => {

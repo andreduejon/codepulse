@@ -195,6 +195,31 @@ test("a helper that ignores SIGTERM and holds none of Git's output still gets it
   }
 }, 20_000);
 
+test("a helper that ignores SIGTERM still gets its SIGKILL when the app ends on its own right after stopping Git", async () => {
+  if (process.platform === "win32") return;
+  const marker = uniqueMarker();
+  // The app stops Git (any line on stdin, as quitting aborts a fetch) and has nothing left to do: Git goes at once, its
+  // helper holds none of Git's output, so the app would end before the SIGKILL comes.
+  const alias = `!(trap '' TERM; exec sleep ${marker} </dev/null >/dev/null 2>&1) & wait`;
+  const script = `import { runGit } from ${JSON.stringify(join(import.meta.dir, "repo-git.ts"))};
+const controller = new AbortController();
+const call = runGit(process.cwd(), ${JSON.stringify(["-c", `alias.stubborn=${alias}`, "stubborn"])}, controller.signal, undefined, { killGraceMs: 100 });
+for await (const _ of Bun.stdin.stream()) break;
+controller.abort();
+await call;`;
+  const app = Bun.spawn([process.execPath, "-e", script], { stdin: "pipe", stdout: "ignore", stderr: "ignore" });
+  try {
+    await waitFor(() => helperRunning(marker), { what: "the helper to start", timeoutMs: 30_000 });
+    app.stdin.write("quit\n");
+    await app.stdin.end();
+    await app.exited;
+    await eventually(() => expect(helperRunning(marker)).toBe(""));
+  } finally {
+    app.kill();
+    Bun.spawnSync(["pkill", "-9", "-f", `sleep ${marker}`]);
+  }
+}, 60_000);
+
 test("Git running when the process exits (process.exit: a fatal error) goes with it, and what it started too", async () => {
   if (process.platform === "win32") return;
   const marker = uniqueMarker();
