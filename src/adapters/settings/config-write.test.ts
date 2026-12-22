@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
+import { jenkinsProvider } from "../../core/jenkins/definition";
 import { defaultConfig } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
 import { removeFolder } from "../../testing/remove-folder";
@@ -114,6 +115,21 @@ test("a backfill that finds nothing missing once it holds the lock leaves the fi
     load.mockRestore();
   }
   expect(readFileSync(configPath, "utf-8")).toBe(content);
+});
+
+test("a backfill keeps a value the app refused, for its owner to correct, and adds only what is missing", () => {
+  const configPath = join(root, "refused.json");
+  const repo = join(root, "refused-repo");
+  writeFileSync(
+    configPath,
+    JSON.stringify({ repos: { [repo]: { pageSize: "450", providers: { jenkins: { cacheLimit: "lots" } } } } }),
+  );
+  backfillRepoConfig(repo, configPath, [jenkinsProvider]);
+  const entry = JSON.parse(readFileSync(configPath, "utf-8")).repos[repo];
+  expect(entry.pageSize).toBe("450");
+  expect(entry.providers.jenkins.cacheLimit).toBe("lots");
+  expect(entry.theme).toBe(defaultConfig().theme);
+  expect(entry.providers.jenkins.enabled).toBe(jenkinsProvider.settings.defaults.enabled);
 });
 
 test("a write that fails goes to Debug, not over the screen, and says false", () => {

@@ -89,7 +89,7 @@
   │   customer-notification-service   shop   shop-web                                Git   GitHub   Jenkins   OpenShift   Snyk   Sonar   filter   58 events
   │
 
-                                                                                                      enter confirm · esc cancel · shift ←/→ switch repository
+                                                                                                                                    enter confirm · esc cancel
 
 
 === shot 3: filtered (160x45) ===

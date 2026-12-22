@@ -255,6 +255,36 @@ test("a path listed already, typed whole: Tab saves no other job holding it, and
   }
 });
 
+test("a path listed already, then ↓ to a job that isn't: the footer no longer says it is listed", async () => {
+  const { setup, screen, answer, chosenRow } = await openNewJob(24);
+  try {
+    await screen.key("ARROW_DOWN");
+    answer(JOBS);
+    await waitForFrame(setup, "Built from shop");
+    await screen.type("shop");
+    await waitForFrame(setup, "Already listed");
+    await screen.key("ARROW_DOWN");
+    await waitFor(() => chosenRow("demo/shop-nightly") >= 0);
+    expect(await waitForFrame(setup, "enter choose")).not.toContain("Already listed");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("New job left empty: Enter leaves it, and a click on another tab opens that tab", async () => {
+  const { setup, screen } = await openNewJob(24);
+  try {
+    await screen.key("RETURN");
+    await waitForFrame(setup, frame => !frame.includes("↓ open list"));
+    await screen.click("New job", MouseButtons.LEFT);
+    await waitForFrame(setup, "↓ open list");
+    await screen.click("Repository", MouseButtons.LEFT);
+    await waitForFrame(setup, "Enter group…");
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("the screen shrunk while a field is edited, its row is brought into view: Tab never saves a value unseen", async () => {
   const { setup, screen } = await openNewJob(45);
   try {

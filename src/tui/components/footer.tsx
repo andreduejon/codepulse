@@ -170,7 +170,6 @@ export default function Footer(
       return [
         { key: "enter", desc: " confirm", rank: 1, onClick: click(props.onConfirm) },
         { key: "esc", desc: " cancel", rank: 1, onClick: click(props.onClose) },
-        { key: "shift ←/→", desc: " switch repository", rank: 6 },
       ];
     const action = enterAction();
     return [

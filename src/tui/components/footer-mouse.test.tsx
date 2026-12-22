@@ -309,6 +309,18 @@ for (const mode of ["command", "path", "search"] as const) {
     });
   });
 
+  test(`footer offers no repository switch while ${mode} is typed, where shift ←/→ moves in the input`, async () => {
+    await withSetup(await renderFooter(), async d => {
+      await d.flush();
+      expect(d.frame()).toContain("switch repository");
+      d.setCommandBarMode(mode);
+      d.setSearchFocused(mode === "search");
+      await d.flush();
+      expect(d.frame()).toContain("esc cancel");
+      expect(d.frame()).not.toContain("switch repository");
+    });
+  });
+
   test(`footer cancels ${mode} edits while preserving applied filters`, async () => {
     await withSetup(await renderFooter(), async d => {
       d.actions.setSearchQuery("applied query");
