@@ -249,7 +249,11 @@ export function useDashboard(
     if (!opts.active()) return previous;
     return keepUnchangedRows(
       previous,
-      dashboardRows(shown(), { problemsFirst: mode() === "problems first", seen: opts.seen?.() }),
+      dashboardRows(shown(), {
+        problemsFirst: mode() === "problems first",
+        seen: opts.seen?.(),
+        now: (opts.now ?? coarseNow)(),
+      }),
     );
   }, []);
   const setMode = (next: DashboardMode) => {
@@ -295,7 +299,7 @@ export function useDashboard(
     if (selectedKey() === null) select(cursor());
   };
   /** Counted once for what shows and when it was last left: the command bar reads it at each draw. */
-  const newSince = createMemo(() => eventsSince(shown(), opts.seen?.()));
+  const newSince = createMemo(() => eventsSince(shown(), opts.seen?.(), (opts.now ?? coarseNow)()));
 
   return {
     app: opts.app,

@@ -56,7 +56,7 @@ export function writeSeen(root: string, repoPath: string, seen: DashboardSeen): 
       () => {
         const stored = readFile(file);
         const newest = Math.max(seen.newest, seenTime(stored?.newest ?? seen.newest, seen.left));
-        const left = Math.max(seen.left, stored?.left ?? seen.left);
+        const left = Math.max(seen.left, seenTime(stored?.left ?? seen.left, seen.left));
         writeFileSync(tmp, JSON.stringify({ newest, left }), { mode: 0o600 });
         renameSync(tmp, file);
       },

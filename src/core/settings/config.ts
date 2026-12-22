@@ -9,6 +9,7 @@ import {
   DEFAULT_DASHBOARD_SETTINGS,
 } from "../dashboard-settings";
 import { type DebugLog, debugLog } from "../debug-events";
+import { samePath } from "../paths";
 import type { ProviderView } from "../provider-model";
 import type { ProviderDefinition } from "../provider-set";
 import { isRecord } from "../schema";
@@ -305,6 +306,16 @@ export function applyConfigFields(target: Record<string, unknown>, config: Codep
 /** The settings document's repositories, or none. */
 const reposOf = (document: Record<string, unknown>): Record<string, unknown> | null =>
   isRecord(document.repos) ? document.repos : null;
+
+/**
+ * The key `repos` keeps a repository's settings under: its path itself, else a key naming the same folder the way the
+ * platform compares paths (on Windows `C:\Code\Shop` opened as `c:\code\shop`), so one repository keeps one entry.
+ */
+export function repoKeyIn(document: Record<string, unknown>, repoPath: string, windows: boolean): string {
+  const repos = reposOf(document);
+  if (!repos || Object.hasOwn(repos, repoPath)) return repoPath;
+  return Object.keys(repos).find(key => samePath(key, repoPath, windows)) ?? repoPath;
+}
 
 /** Whether the document holds settings for a repository (by its absolute path). */
 export function hasRepoSettings(document: Record<string, unknown>, repoKey: string): boolean {

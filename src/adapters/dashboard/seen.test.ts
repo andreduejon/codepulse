@@ -59,13 +59,17 @@ test("a window left with older events never sets the newest seen back: the newes
   }
 });
 
-test("a newest seen saved from a clock far ahead (an older codepulse) gives way to the time of leaving", async () => {
+test("a time saved from a clock far ahead (an older codepulse) gives way to the time of leaving", async () => {
   const root = mkdtempSync(join(tmpdir(), "codepulse-seen-"));
   try {
     const now = Date.now();
     writeSeen(root, "/repo/shop", { newest: now + 86_400_000, left: now });
     writeSeen(root, "/repo/shop", { newest: now - 1, left: now + 1 });
     expect(readSeen(root, "/repo/shop")).toEqual({ newest: now + 1, left: now + 1 });
+    // So does a time of leaving saved from a clock far ahead: the line would show a date to come.
+    writeSeen(root, "/repo/web", { newest: now, left: now + 86_400_000 });
+    writeSeen(root, "/repo/web", { newest: now, left: now + 1 });
+    expect(readSeen(root, "/repo/web")).toEqual({ newest: now, left: now + 1 });
   } finally {
     await removeFolder(root);
   }

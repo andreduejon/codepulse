@@ -21,9 +21,11 @@ Dashboard was last left, for its "since you last looked" line: one small JSON
 file per repository (`<sha256 of its real path>.json`), readable by you only,
 replaced whole under a lock file beside it, keeping the newest event and the
 latest leave time of what is there and what is written, so a window left with
-older events never moves another's line back. An event dated more than five
-minutes ahead of the clock (a commit from a machine with a wrong clock) counts
-as the time of leaving, so it can't hide every later event.
+older events never moves another's line back. A time dated more than five
+minutes ahead of the clock (a commit from a machine with a wrong clock) is saved
+as the time of leaving, so it can't hide every later event, and such an event
+isn't new on each visit until its time comes: it is new only once it is no more
+than five minutes ahead.
 Deleting the folder only removes the lines until the Dashboards are left again.
 Cache eviction leaves it alone.
 

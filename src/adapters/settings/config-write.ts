@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import { debugError } from "../../core/banner";
 import {
   applyPromptChange,
@@ -24,7 +24,7 @@ import {
   withRepoSettings,
 } from "../../core/settings/config";
 import { withFileLock } from "../file-lock";
-import { defaultConfigPath, loadConfig } from "./config";
+import { defaultConfigPath, loadConfig, repoKeyOf } from "./config";
 
 /**
  * Backfill missing config keys for the current repo on startup.
@@ -45,7 +45,7 @@ export function backfillRepoConfig(
   // What is missing is worked out again under the lock: a key another window saved meanwhile is not set back.
   updateConfigFile(configPath, existing => {
     const missing = missingDefaults(loadConfig(repoPath, configPath, providers).config, providers);
-    return missing ? withRepoSettings(existing, resolve(repoPath), missing) : existing;
+    return missing ? withRepoSettings(existing, repoKeyOf(existing, repoPath), missing) : existing;
   });
 }
 
@@ -62,7 +62,7 @@ export function backfillRepoConfig(
  * Creates parent directories as needed. Returns `true` on success, `false` on failure.
  */
 export function writeConfig(config: CodepulseConfig, repoPath: string, configPath?: string): boolean {
-  return updateConfigFile(configPath, existing => withRepoSettings(existing, resolve(repoPath), config));
+  return updateConfigFile(configPath, existing => withRepoSettings(existing, repoKeyOf(existing, repoPath), config));
 }
 
 /**
@@ -70,15 +70,15 @@ export function writeConfig(config: CodepulseConfig, repoPath: string, configPat
  * top-level `copyPrompts`, or its own). The rest of the file is kept.
  */
 export function writeCopyPrompts(repoPath: string, change: CopyPromptChange, configPath?: string): boolean {
-  const repoKey = resolve(repoPath);
   // The change applies to the file as it is now: what another window or a hand edit changed since is kept.
-  return updateConfigFile(configPath, existing =>
-    withCopyPromptSettings(
+  return updateConfigFile(configPath, existing => {
+    const repoKey = repoKeyOf(existing, repoPath);
+    return withCopyPromptSettings(
       existing,
       repoKey,
       applyPromptChange(copyPromptSettingsIn(existing, repoKey, "", []), change),
-    ),
-  );
+    );
+  });
 }
 
 /**
@@ -148,7 +148,7 @@ export function removeRepoConfig(repoPath: string, configPath?: string): boolean
       const parsed = JSON.parse(raw);
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
 
-      const merged = withoutRepoSettings(parsed as Record<string, unknown>, resolve(repoPath));
+      const merged = withoutRepoSettings(parsed, repoKeyOf(parsed, repoPath));
       if (merged !== parsed) writeJsonAtomic(file, merged);
     });
     return true;

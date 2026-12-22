@@ -9,7 +9,12 @@ import {
   loadCopyPrompts,
   resolveConfigInfo,
 } from "../src/adapters/settings/config";
-import { backfillRepoConfig, writeConfig, writeCopyPrompts } from "../src/adapters/settings/config-write";
+import {
+  backfillRepoConfig,
+  removeRepoConfig,
+  writeConfig,
+  writeCopyPrompts,
+} from "../src/adapters/settings/config-write";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
 import { GITHUB_RUN_COPY } from "../src/core/github/copies";
 import { JENKINS_BUILD_COPY } from "../src/core/jenkins/copies";
@@ -1304,4 +1309,24 @@ describe("the settings file's permissions", () => {
       expect(statSync(dirname(fresh)).mode & 0o777).toBe(0o700);
     },
   );
+});
+
+describe("a repository saved under another spelling of its path", () => {
+  test("keeps its one entry: read, written, given prompts and removed there", () => {
+    const repo = makeTempDir("spelling-repo");
+    // The same folder written another way: on Windows in another case (`C:\Code\Shop` opened as `c:\code\shop`).
+    const saved = `${process.platform === "win32" ? repo.toUpperCase() : repo}/`;
+    const path = makeTempConfig("spelling", { repos: { [saved]: { theme: "nord" } } });
+    expect(resolveConfigInfo(repo, path).hasRepoOverrides).toBe(true);
+    expect(loadConfig(repo, path).config).toEqual({ theme: "nord" });
+    expect(loadConfigs([repo], path).get(repo)).toEqual({ theme: "nord" });
+    expect(writeConfig({ pageSize: 300 }, repo, path)).toBe(true);
+    expect(writeCopyPrompts(repo, { kind: "scope", scope: "repository" }, path)).toBe(true);
+    const written = JSON.parse(readFileSync(path, "utf-8"));
+    expect(Object.keys(written.repos)).toEqual([saved]);
+    expect(written.repos[saved]).toMatchObject({ theme: "nord", pageSize: 300, copyPromptScope: "repository" });
+    expect(loadCopyPrompts(repo, path).scope).toBe("repository");
+    expect(removeRepoConfig(repo, path)).toBe(true);
+    expect(JSON.parse(readFileSync(path, "utf-8"))).toEqual({});
+  });
 });

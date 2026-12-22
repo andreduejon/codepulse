@@ -619,8 +619,9 @@ describe("dashboardRows", () => {
     const failed = { ...event("shop", 30), id: "failed", status: "fail" as const };
     const events = [event("shop", 52), failed, event("shop", -40)];
     const time = at("2026-03-02T10:00:00Z");
-    expect(eventsSince(events, { newest: time, left: time })).toEqual({ count: 2, failed: 1 });
-    expect(eventsSince(events, null)).toEqual({ count: 0, failed: 0 });
+    const now = at("2026-03-02T11:00:00Z");
+    expect(eventsSince(events, { newest: time, left: time }, now)).toEqual({ count: 2, failed: 1 });
+    expect(eventsSince(events, null, now)).toEqual({ count: 0, failed: 0 });
   });
 
   test("new is newer than the newest event shown on leaving, not than the leaving: one read after it still counts", () => {
@@ -629,7 +630,7 @@ describe("dashboardRows", () => {
     const late = { ...event("shop", 0), id: "late", status: "fail" as const, time: at("2026-03-02T09:49:00Z") };
     const seen = seenOnLeaving([shown], at("2026-03-02T09:50:00Z"));
     expect(seen).toEqual({ newest: shown.time, left: at("2026-03-02T09:50:00Z") });
-    expect(eventsSince([late, shown], seen)).toEqual({ count: 1, failed: 1 });
+    expect(eventsSince([late, shown], seen, at("2026-03-02T10:00:00Z"))).toEqual({ count: 1, failed: 1 });
     // The line says when it was left, under the late one.
     expect(ids(dashboardRows([late, shown], { utcOffset: () => 0, seen }))).toEqual([
       "date 2026-03-02",
@@ -658,7 +659,31 @@ describe("dashboardRows", () => {
     expect(seenOnLeaving([], left, { newest: ahead.time, left: ahead.time })).toEqual({ newest: left, left });
     // A real event after it is new again.
     const real = { ...event("shop", 0), id: "real", time: at("2026-03-02T10:30:00Z") };
-    expect(eventsSince([real], seenOnLeaving([ahead], left))).toEqual({ count: 1, failed: 0 });
+    expect(eventsSince([real], seenOnLeaving([ahead], left), real.time)).toEqual({ count: 1, failed: 0 });
+  });
+
+  test("an event from a clock far ahead isn't new on each visit until its time: only one really newer is", () => {
+    const left = at("2026-03-02T10:00:00Z");
+    const ahead = { ...event("shop", 0), id: "ahead", time: at("2026-03-03T10:00:00Z") };
+    const old = { ...event("shop", 0), id: "old", time: at("2026-03-02T09:00:00Z") };
+    const seen = seenOnLeaving([ahead, old], left);
+    const now = at("2026-03-02T11:00:00Z");
+    const real = { ...event("shop", 0), id: "real", time: at("2026-03-02T10:30:00Z") };
+    expect(eventsSince([ahead, old], seen, now)).toEqual({ count: 0, failed: 0 });
+    expect(eventsSince([ahead, real, old], seen, now)).toEqual({ count: 1, failed: 0 });
+    // It sorts where it sorts; the line goes under the real one.
+    const rows = (events: DashboardEvent[]) => ids(dashboardRows(events, { utcOffset: () => 0, seen, now }));
+    expect(rows([ahead, old]).some(id => id.startsWith("seen"))).toBe(false);
+    expect(rows([ahead, real, old])).toEqual([
+      "date 2026-03-03",
+      "ahead",
+      "date 2026-03-02",
+      "real",
+      "seen 10:00",
+      "old",
+    ]);
+    // Once its time is near, it is new as any other.
+    expect(eventsSince([ahead, old], seen, ahead.time)).toEqual({ count: 1, failed: 0 });
   });
 
   test("newest first, a date row where a day starts, and nothing else between the events of a day", () => {
