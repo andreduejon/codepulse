@@ -46,6 +46,20 @@ test("waitFor doesn't count a stalled process against its time: the app couldn't
   expect(await waitFor(() => ready, { timeoutMs: 200 })).toBe(true);
 });
 
+test("waitFor still fails, with what it waited for, when the app keeps blocking itself", async () => {
+  const blocking = setInterval(() => {
+    const end = performance.now() + 300;
+    while (performance.now() < end) {}
+  }, 1);
+  try {
+    const started = performance.now();
+    await expect(waitFor(() => false, { timeoutMs: 200, what: "nothing" })).rejects.toThrow("for nothing");
+    expect(performance.now() - started).toBeLessThan(2_000);
+  } finally {
+    clearInterval(blocking);
+  }
+});
+
 test("settle lets promises that resolve now run their callbacks, however many steps they take", async () => {
   const seen: string[] = [];
   Promise.resolve()

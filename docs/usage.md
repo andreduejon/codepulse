@@ -342,8 +342,8 @@ out and back twice, then rests.
 A Git command that hangs says `still running` in Debug after 10 seconds and stops
 at a time limit, as a failure: 5 minutes for a fetch and for reading the history
 (`log`, `rev-list`, `blame`), 1 minute for the rest. What it started (an `ssh`, a credential
-helper) stops with it. Quitting (`q`, Ctrl+C, the terminal closing) stops a fetch in progress, and what it
-started; a fast-forward already moving a branch finishes first, which is quick.
+helper) stops with it. Quitting (`q`, Ctrl+C, the terminal closing) or opening another repository stops a fetch in
+progress, and what it started; a fast-forward already moving a branch finishes first, which is quick.
 Git never asks for a password, a passphrase or a new host's key over the app:
 such a fetch fails. Load the key into `ssh-agent` or use a credential helper,
 then fetch again. On Windows an ssh passphrase prompt can still appear.
@@ -353,8 +353,8 @@ ones (Auto fast-forward, below, changes that).
 `ctrl+f` / `:pull` fetches and then fast-forwards each local branch that is only
 behind its remote branch, like `git pull --ff-only`, and says what moved. The
 checked-out branch moves with its files only while no tracked file has changes.
-A branch with commits of its own, or one checked out in another worktree, stays
-where it is, and the message says why. **Menu → Repository → Preferences →
+A branch with commits of its own, one checked out in another worktree, or one a
+paused rebase will move, stays where it is, and the message says why. **Menu → Repository → Preferences →
 Auto fast-forward** (off by default, saved per repository as
 `autoFastForward`) makes `f` and Auto fetch fast-forward too. They only
 report a branch that stayed behind. Provider request, cache, and diagnostic behavior is described in

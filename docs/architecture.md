@@ -251,4 +251,6 @@ A few more are the process's, each kept small:
   (`identities`, `adapters/cache/registry.ts`): the last `RECENT_APPS` repositories'; an older one's are read again.
 - The Git commands running (`runningGroups`, `adapters/git/repo-git.ts`), as process groups: what is still running
   when the process exits without stopping it (a fatal error) is stopped, outside Windows. Quitting doesn't rely on it:
-  the Git data service's `dispose` aborts a fetch (`core/git/data-service.ts`), and a fast-forward finishes first.
+  the Git data service's `dispose` aborts a fetch (`core/git/data-service.ts`), as another repository does, and a
+  fast-forward finishes first. A disposed provider's `FetchLifecycle` starts nothing again (`core/fetch-lifecycle.ts`):
+  a refresh that returns after the quit arms no timer that would keep the process alive.

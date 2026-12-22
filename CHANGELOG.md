@@ -52,7 +52,8 @@ All notable changes to this project will be documented in this file.
   shown when you left, so a run that ended just before you left but was read
   after counts too. The time is kept per repository, in a small file of its
   own in the cache folder (`dashboard-seen/`), so it outlasts a restart and
-  `:reload`, and two open windows keep each other's.
+  `:reload`, and two open windows keep each other's. An event dated more than
+  5 minutes ahead (a wrong clock elsewhere) counts as the time you left.
 - Text dragged over with the mouse is copied as the mouse is let go: a
   commit's subject, its details, a provider's rows, a log. While dragged, the
   text keeps its colours on a background tinted toward the colour of
@@ -77,9 +78,11 @@ All notable changes to this project will be documented in this file.
   badge says what is known today. A scan runs `snyk test --all-projects`, and
   may run it again for the dependency graph: each can count towards your Snyk
   test allowance. It waits for Git to read the branches, so a repository shown
-  again rescans the tips they point to now, and a queued rescan runs only if
-  its branch is still configured and the settings still ask for it. Auto refresh and the graph's own settings never rescan, and other
-  commits only show as stale. A partial rescan keeps the last complete scan,
+  again or read again by `:reload` rescans the tips they point to now. A
+  queued rescan runs only if its branch is still configured, the settings
+  still ask for it, and no other window has saved a fresh scan meanwhile. Auto
+  refresh and the graph's own settings never rescan, and other commits only
+  show as stale. A partial rescan keeps the last complete scan,
   and that commit's Vulnerabilities tab says so.
 
 ### Fixed
@@ -97,26 +100,39 @@ All notable changes to this project will be documented in this file.
   Reload kept the old values and the next change wrote them over the file.
 - Two codepulse windows saving settings at once keep each other's changes,
   the guided setup's Save included. Before, one could write over the other's.
-  A settings file that is a link stays a link, a failed save says so in Debug
-  (and for the Dashboard's mode, on screen), not over the screen.
-- On Windows the command bar marks the open repository, and the cache screen
-  says which is current. Before, a path's case or slashes could hide it.
+  A settings file that is a link stays a link (one to a missing file isn't
+  saved), a failed save says so in Debug (and for the Dashboard's mode, on
+  screen), not over the screen. A lock dated ahead (a clock ahead) no longer
+  holds every save for 10 s.
+- On Windows the open repository is recognised whatever its path's case or
+  slashes: the command bar marks it, Switch repository says "(current)" and
+  won't forget or reopen it, and Copy from and suggestions leave it out.
 - A prompt being edited keeps its cursor and counter in view after a resize
   on a slow machine. Before, the Menu could look before the new layout.
-- A `:reload` that ends after you switched repository leaves the new one's
-  providers alone.
+- A `:reload` or fetch that ends after you switched repository, or switched
+  away and back, leaves the providers alone.
+- A one-line field being edited stays in view when the terminal shrinks, so
+  Tab never saves a value you can't see. The wheel over a field's list keeps a
+  choice that is still shown.
+- Text dragged over in the startup repository selector is copied too, and a
+  drag started while the last copy is still marked shows as a drag at once.
 - A Snyk cache that can't be read starts no automatic scan.
-- `:reload` reloads every provider even when the graph can't be read, and Help
-  says it does. Page size and Show all branches only read the graph again.
+- `:reload` refreshes the open provider (every enabled one on the Dashboard)
+  even when the graph can't be read. Page size and Show all branches only read
+  the graph again.
 - A Git command stopped at its time limit stops with everything it started.
   Quitting (`q`, Ctrl+C, the terminal closing) during a fetch stops it and
-  its ssh or https helper at once; a fast-forward under way finishes first.
-  Before, codepulse kept running until the fetch ended.
+  its ssh or https helper at once, also with GitHub, Jenkins or Sonar open; a
+  helper that ignores the stop gets killed before codepulse exits, and a
+  fast-forward under way finishes first. Opening another repository stops the
+  previous one's fetch. Before, codepulse kept running until the fetch ended.
 - Fast-forward says "Could not list local branches. No branches were
   fast-forwarded." when Git can't list them. Before, it said every branch was
   up to date.
-- Fast-forward checks the worktrees again before moving each branch. Before, a
-  branch checked out while it ran could still move.
+- Fast-forward checks the worktrees again before moving each branch, and
+  leaves a branch alone while a rebase of it is paused: "A rebase of it is
+  paused. Branch left unchanged." Before, a branch checked out while it ran
+  could still move, and `git rebase --continue` then failed.
 - A token or password in a remote's https address is no longer shown or
   copied in Menu → Repository or the guided setup.
 - Snyk's cleanup of a scan that a closed codepulse left removes only its own
