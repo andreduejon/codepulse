@@ -125,3 +125,56 @@ test("one key press reads its details at once; while the cursor moves, only wher
   h.select("e");
   expect(h.reads).toEqual(["a", "d", "e"]);
 });
+
+test("an older read of the working tree never puts its files back over a newer one's", async () => {
+  const pending: ((files: string[]) => void)[] = [];
+  let shown: string[] = [];
+  let selected: string | undefined;
+  let time = 0;
+  const service = createCommitDetailService({
+    git: {
+      getUncommittedDetail: () =>
+        new Promise(resolve =>
+          pending.push(files => resolve({ staged: [], unstaged: [], untracked: files.map(path => ({ path })) })),
+        ),
+    } as unknown as GitPort,
+    repoPath: () => "/repo",
+    selectedHash: () => selected,
+    actions: {
+      setCommitDetail: () => {},
+      setUncommittedDetail: detail => {
+        shown = detail?.untracked.map(file => file.path) ?? [];
+      },
+      setDetailLoading: () => {},
+      setError: () => {},
+    },
+    // Each selection after a rest: read at once.
+    now: () => (time += DETAIL_DEBOUNCE_MS),
+  });
+  const select = (hash: string) => {
+    selected = hash;
+    service.select(commit(hash));
+  };
+  // The selection's read is slow, a refresh reads again meanwhile: the selection's answer comes last.
+  select(UNCOMMITTED_HASH);
+  service.reloadWorkingTree(commit(UNCOMMITTED_HASH));
+  pending.at(-1)?.(["new"]);
+  await settle();
+  expect(shown).toEqual(["new"]);
+  pending[0]?.(["old"]);
+  await settle();
+  expect(shown).toEqual(["new"]);
+
+  // A refresh's read still running when the cursor leaves and comes back: the new selection's read is what shows.
+  pending.length = 0;
+  service.reloadWorkingTree(commit(UNCOMMITTED_HASH));
+  selected = "a";
+  service.select(null);
+  select(UNCOMMITTED_HASH);
+  pending.at(-1)?.(["newest"]);
+  await settle();
+  pending[0]?.(["stale"]);
+  await settle();
+  expect(shown).toEqual(["newest"]);
+  service.dispose();
+});

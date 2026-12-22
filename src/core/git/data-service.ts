@@ -220,6 +220,11 @@ export function createGitDataService(ports: GitDataPorts) {
       const selectedNow = silent ? state.selectedCommit()?.hash : undefined;
       const keep = selectedNow && rows.some(row => row.commit.hash === selectedNow) ? selectedNow : stickyHash;
       const targetIndex = computeTargetIndex(rows, keep);
+      // The Uncommitted row stays selected on new rows (HEAD moved): the selection is the same, so its files are read
+      // here. Another selection reads its own.
+      const selected = state.selectedCommit()?.hash;
+      const rereadWorkingTree =
+        !!selected && isUncommittedHash(selected) && rows[targetIndex]?.commit.hash === selected;
 
       // Batch all signal updates to avoid intermediate reactive cascades
       batch(() => {
@@ -234,6 +239,7 @@ export function createGitDataService(ports: GitDataPorts) {
         actions.setError(statusError ? bannerOrFallback(statusError, BANNER.git.statusFailed, "Git") : null);
         actions.setCursorIndex(targetIndex);
         actions.setScrollTargetIndex(targetIndex);
+        if (rereadWorkingTree) actions.noteWorkingTreeRead();
       });
       return !statusError;
     } catch (err) {
@@ -323,17 +329,19 @@ export function createGitDataService(ports: GitDataPorts) {
     try {
       const pageSize = state.maxCount();
 
-      // Skip past already-loaded real commits (exclude synthetic uncommitted node)
+      // Skip past already-loaded real commits (exclude synthetic uncommitted node), less one: the page starts with the
+      // last commit shown, or the history changed outside codepulse and the page would repeat or leave out commits.
       const existingCommits = state.commits().filter(c => !isUncommittedHash(c.hash));
-      const skip = existingCommits.length;
+      const last = existingCommits.at(-1)?.hash;
+      const skip = Math.max(existingCommits.length - 1, 0);
 
       const viewBranch = state.viewingBranch();
       const effectiveAll = viewBranch ? false : state.showAllBranches();
 
-      const newCommits = await git.getCommits(
+      const page = await git.getCommits(
         path,
         {
-          maxCount: pageSize,
+          maxCount: last ? pageSize + 1 : pageSize,
           skip,
           branch: viewBranch ?? undefined,
           all: effectiveAll,
@@ -342,6 +350,13 @@ export function createGitDataService(ports: GitDataPorts) {
       );
 
       if (ctrl.signal.aborted || repoPath() !== path) return;
+
+      if (last && page[0]?.hash !== last) {
+        // The history changed: it is read again as deep as it is loaded, the selection kept.
+        await loadData(undefined, state.selectedCommit()?.hash, true, true);
+        return;
+      }
+      const newCommits = last ? page.slice(1) : page;
 
       // If we got fewer commits than a full page, we've reached the end
       actions.setHasMore(newCommits.length >= pageSize);

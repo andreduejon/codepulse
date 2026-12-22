@@ -401,3 +401,42 @@ test("on a branch made with checkout --orphan, the Uncommitted node shows above 
   // HEAD isn't further back: no wider pages were read looking for it.
   expect((h.git.getCommits as ReturnType<typeof mock>).mock.calls.length).toBe(1);
 });
+
+test("a page read after the history changed outside codepulse shows each commit once and leaves none out", async () => {
+  const scroll = async (x: ReturnType<typeof harness>) => {
+    for (let pages = 0; pages < 5 && x.app.hasMore; pages++) await x.service.loadMoreData();
+  };
+  // A commit made in another terminal before the next page: the page would repeat Commit 3.
+  const log = history.slice(1).map(c => ({ ...c }));
+  log[0] = commit(2, [3], [{ name: "main", type: "branch", isCurrent: true }]);
+  const h = harness(2, log);
+  await h.service.loadData();
+  log[0] = commit(2);
+  log.unshift(commit(1, [2], [{ name: "main", type: "branch", isCurrent: true }]));
+  await scroll(h);
+  expect(h.app.commits.map(c => c.subject)).toEqual(["Commit 1", "Commit 2", "Commit 3", "Commit 4", "Commit 5"]);
+
+  // A commit taken back (`git reset --hard HEAD~1`): the page would leave Commit 4 out.
+  const shrinking = [...history];
+  const s = harness(3, shrinking);
+  await s.service.loadData();
+  shrinking.splice(0, 2, commit(2, [3], [{ name: "main", type: "branch", isCurrent: true }]));
+  await scroll(s);
+  expect(s.app.commits.map(c => c.subject)).toEqual(["Commit 2", "Commit 3", "Commit 4", "Commit 5"]);
+});
+
+test("a refresh that moves HEAD with a change left reads the selected Uncommitted row's files again", async () => {
+  const log = [...history];
+  const h = harness(3, log);
+  h.status({ staged: 0, unstaged: 2, untracked: 0 });
+  await h.service.loadData();
+  h.app.cursor = 0;
+  expect(isUncommittedHash(h.app.rows[0]?.commit.hash ?? "")).toBe(true);
+  const reads = h.app.workingTreeReads;
+  // One of the two files committed in another terminal: HEAD moves, the other file is still changed.
+  log.splice(0, 1, commit(0, [1], [{ name: "main", type: "branch", isCurrent: true }]), commit(1, [2]));
+  await h.service.loadData(undefined, undefined, true, true);
+  expect(isUncommittedHash(h.app.rows[h.app.cursor]?.commit.hash ?? "")).toBe(true);
+  expect(h.app.commits[0]?.parents).toEqual([commit(0).hash]);
+  expect(h.app.workingTreeReads).toBe(reads + 1);
+});

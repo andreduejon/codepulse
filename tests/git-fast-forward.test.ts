@@ -91,6 +91,20 @@ test(
 );
 
 test(
+  "moves the checked-out branch when its merge options say --squash, and stages nothing",
+  async () => {
+    const { local, push, head } = await setup();
+    await git(local, "config", "branch.main.mergeOptions", "--squash");
+    await push("main", "merged");
+
+    expect((await fastForwardBranches(local)).moved).toEqual([{ branch: "main", commits: 1 }]);
+    expect(await head("main")).toBe(await head("origin/main"));
+    expect(await git(local, "status", "--porcelain")).toBe("");
+  },
+  GIT_TIMEOUT,
+);
+
+test(
   "nothing to do when every branch is up to date or only ahead",
   async () => {
     const { local } = await setup();

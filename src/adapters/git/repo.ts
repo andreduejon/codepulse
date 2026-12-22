@@ -510,7 +510,15 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
         continue;
       }
       // Git overwrites ignored files by default: a file the upstream starts tracking (a local `.env`) must stay.
-      const merge = await runGit(repoPath, ["merge", "--ff-only", "--no-overwrite-ignore", "--quiet", to]);
+      // `--no-squash`: `branch.<name>.mergeOptions=--squash` would stage the changes and leave HEAD where it is.
+      const merge = await runGit(repoPath, [
+        "merge",
+        "--ff-only",
+        "--no-squash",
+        "--no-overwrite-ignore",
+        "--quiet",
+        to,
+      ]);
       if (merge.exitCode !== 0) {
         const detail = merge.stderr.trim();
         if (detail) debugError("Git", detail);
