@@ -1,6 +1,6 @@
 /** JobLogDialog: CI logs (GitHub jobs, Jenkins builds, stages and failed tests), styled like the diff dialog. */
 
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { batch, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { classifyLogLine, type LogLineKind, stripTimestamp } from "../../../core/ci/log-excerpt";
 import type { StatusCategory } from "../../../core/status";
 import type { LogViewState } from "../../components/dialogs/log-view";
@@ -38,6 +38,8 @@ export interface JobLogContent {
    * so a filtered view still says so.
    */
   note?: string;
+  /** The entries as read with the log (a running build's stages): ←/→ move between these from then on. */
+  jobs?: JobLogEntry[];
 }
 
 /** One log the dialog moves between with ←/→: a GitHub job, a Jenkins build or stage, a failed test. */
@@ -115,10 +117,12 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
   const system = useSystem();
   /** The providers' names, for the title. */
   const providers = useProviderSet();
-  const orderedJobs = createMemo(() => {
+  /** The entries a log was read with (`JobLogContent.jobs`), in place of the ones the dialog opened with. */
+  const [readJobs, setReadJobs] = createSignal<JobLogEntry[] | null>(null);
+  const ordered = (jobs: readonly JobLogEntry[]) => {
     const seen = new Set<string>();
     const result: JobLogEntry[] = [];
-    for (const job of props.jobs.length > 0 ? props.jobs : [props.job]) {
+    for (const job of jobs.length > 0 ? jobs : [props.job]) {
       const key = String(job.id);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -126,7 +130,8 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     }
     if (!seen.has(String(props.job.id))) result.unshift(props.job);
     return result;
-  });
+  };
+  const orderedJobs = createMemo(() => ordered(readJobs() ?? props.jobs));
 
   const initialIndex = () =>
     Math.max(
@@ -191,6 +196,20 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
       .then(result => {
         if (download.signal.aborted) return;
         const content = typeof result === "string" ? { log: result } : result;
+        const jobs = content.jobs;
+        if (jobs) {
+          // The entry on screen stays, wherever it is in the newer list.
+          const shown = String(currentJob().id);
+          batch(() => {
+            setReadJobs(jobs);
+            setJobIndex(
+              Math.max(
+                0,
+                ordered(jobs).findIndex(entry => String(entry.id) === shown),
+              ),
+            );
+          });
+        }
         setLoadedLog(job.id, {
           raw: content.log,
           summary: content.summary ?? [],

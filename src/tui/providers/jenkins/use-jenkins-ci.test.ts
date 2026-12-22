@@ -344,7 +344,8 @@ test("commits Jenkins hasn't been asked about, and Reload, skip no job and disco
   actions.setGraphRows(makeGraphChain([NEW, SHA]));
   await until(() => graph.mock.calls.length > calls);
   const [jobs, , , shas, options] = graph.mock.calls.at(-1) ?? [];
-  expect(shas).toEqual([NEW]);
+  // Matched to the whole window: a job listed for the new commit has newer builds of the others too.
+  expect(shas).toEqual([NEW, SHA]);
   expect(jobs).toEqual([{ url: JOB_URL }]);
   expect(options?.knownLastBuilds).toBeUndefined();
 });

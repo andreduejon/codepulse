@@ -11,13 +11,16 @@ const PIPELINE_BRANCH = /^\[Pipeline\] \{ \(Branch: /;
 /**
  * One stage's part of a Pipeline console log: from its `[Pipeline] { (Name)` line to the `[Pipeline] }` that closes
  * it, nested blocks included (a running stage: up to the end). A stage inside a parallel branch has none: the
- * branches write to the console at the same time, so its block holds the other branches' lines too.
+ * branches write to the console at the same time, so its block holds the other branches' lines too. Stages named
+ * alike each have a block, in their order: `occurrence` is which one (`sameNamedBefore`).
  */
-export function sliceStageLog(consoleLog: string, stageName: string): StageLog {
+export function sliceStageLog(consoleLog: string, stageName: string, occurrence = 0): StageLog {
   const lines = consoleLog.split(/\r?\n/);
   // A log written with the Timestamper plugin starts each line with its time: the markers are read without it.
   const bare = lines.map(stripTimestamp);
-  const start = bare.findIndex(line => line.trimEnd() === `[Pipeline] { (${stageName})`);
+  const marker = `[Pipeline] { (${stageName})`;
+  let seen = 0;
+  const start = bare.findIndex(line => line.trimEnd() === marker && seen++ === occurrence);
   if (start < 0) return { missing: "absent" };
   // The blocks open where the stage starts; closes are counted from the innermost, which is enough to know whether
   // a parallel branch is still open.
@@ -35,4 +38,10 @@ export function sliceStageLog(consoleLog: string, stageName: string): StageLog {
     if (depth === 0) return { log: lines.slice(start, index + 1).join("\n") };
   }
   return { log: lines.slice(start).join("\n").trimEnd() };
+}
+
+/** How many stages before the one with this id have its name: which of the console's blocks of that name is its. */
+export function sameNamedBefore(stages: readonly { id: string | number; name: string }[], id: string | number): number {
+  const at = stages.findIndex(stage => stage.id === id);
+  return stages.slice(0, Math.max(0, at)).filter(stage => stage.name === stages[at]?.name).length;
 }
