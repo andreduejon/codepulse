@@ -21,7 +21,13 @@ import { SNYK_BANNER } from "./banner";
 import type { SnykTool } from "./requirements";
 import { shouldReplaceSnykResult } from "./results";
 import { isStaleSnykScan, type SnykStaleDays } from "./stale-scans";
-import type { SnykCacheLimit, SnykScanOptions, SnykScanResult, SnykScanSummary } from "./types";
+import {
+  type SnykCacheLimit,
+  type SnykScanOptions,
+  type SnykScanResult,
+  type SnykScanSummary,
+  summarizeSnykScan,
+} from "./types";
 
 export { EXACT_SHA };
 
@@ -136,6 +142,9 @@ interface ScanQueueEntry {
   resolve: (result: SnykScanResult | null) => void;
 }
 
+/** How many scans read from the cache only to be shown are held whole: a commit's tab shows two (its own, NEW's). */
+const SHOWN_SCANS_HELD = 4;
+
 /** What the service knows of one repository and token: replaced whole when everything starts over. */
 function newSession() {
   return {
@@ -144,6 +153,8 @@ function newSession() {
     summaries: new Map<string, SnykScanSummary>(),
     /** The graph's commits whose cached scan was asked for. */
     cacheProbeAttempted: new Set<string>(),
+    /** The commits whose scan in `results` was read from the cache only to be shown, the last shown last. */
+    shown: [] as string[],
     /** The configured tips read or scanned once each. */
     autoScanAttempted: new Set<string>(),
     /** The configured branches' tips as last read: an automatic scan of a commit that isn't one any more doesn't run. */
@@ -238,7 +249,23 @@ export function createSnykService(ports: SnykServicePorts) {
     if (!shouldReplaceSnykResult(existing, result, rescan)) return false;
     session.results.set(sha, result);
     session.summaries.delete(sha);
+    session.shown = session.shown.filter(held => held !== sha);
     return true;
+  }
+
+  /**
+   * A scan read from the cache only to be shown: the last few such are held whole, an earlier one as its badge's
+   * summary (read again when shown). One kept otherwise since (a scan, a configured tip's read) is no longer such.
+   */
+  function holdShown(sha: string): void {
+    session.shown.push(sha);
+    while (session.shown.length > SHOWN_SCANS_HELD) {
+      const earlier = session.shown.shift() as string;
+      const scan = session.results.get(earlier);
+      if (!scan) continue;
+      session.results.delete(earlier);
+      session.summaries.set(earlier, summarizeSnykScan(scan));
+    }
   }
 
   function clearQueuedScans(): void {
@@ -665,9 +692,13 @@ export function createSnykService(ports: SnykServicePorts) {
           touch: false,
         });
         if (expectedEpoch !== epoch || repoPath !== app.repoPath() || disposed) return;
-        if (cached) mergeResult(cached, epoch);
         // Gone from the cache since its summary was read (evicted, damaged): the commit shows as not scanned.
-        else if (session.summaries.delete(key)) publishResults();
+        if (!cached) {
+          if (session.summaries.delete(key)) publishResults();
+        } else if (keepResult(cached, epoch)) {
+          holdShown(key);
+          publishResults();
+        }
       } finally {
         if (expectedEpoch === epoch && readingSHAs.delete(key)) ports.onScanningChange();
       }

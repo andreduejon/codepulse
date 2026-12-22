@@ -177,6 +177,21 @@ describe("useSnyk", () => {
     expect(snyk.getCommitData(UNCOMMITTED_HASH)).toBeNull();
   });
 
+  test("a graph replaced after a tab looked up a parent is let go", async () => {
+    const { actions, snyk } = mountSnyk({ scan: async () => result(SHA_A) });
+    const looked = (() => {
+      const rows = graphRows([SHA_A]);
+      actions.setGraphRows(rows);
+      snyk.firstParentOf(SHA_A);
+      return new WeakRef(rows);
+    })();
+    // A reload, another branch or another repository: the tab isn't open to look up again.
+    actions.setGraphRows(graphRows([SHA_B]));
+    await settle();
+    Bun.gc(true);
+    expect(looked.deref()).toBeUndefined();
+  });
+
   test("scans without supported dependency projects keep the banner clear while retaining findings", async () => {
     const { state, snyk } = mountSnyk({
       scan: async () => result(SHA_A),

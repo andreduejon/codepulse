@@ -1481,6 +1481,39 @@ setInterval(() => {}, 1000);
     }
   }, 45_000);
 
+  // Windows stops a process's whole tree with taskkill already.
+  test.skipIf(process.platform === "win32")("a cancelled Git command stops the processes Git started", async () => {
+    const testRoot = await root();
+    const bin = join(testRoot, "bin");
+    const pidFile = join(testRoot, "helper-pid");
+    await mkdir(bin);
+    // A stand-in for Git running a long checkout hook, which outlives Git unless its whole group is stopped.
+    await writeFile(
+      join(bin, "git"),
+      `#!/bin/sh\nsleep 30 </dev/null >/dev/null 2>&1 &\necho $! > "${pidFile}.tmp"\nmv "${pidFile}.tmp" "${pidFile}"\nwait\n`,
+      { mode: 0o755 },
+    );
+    const controller = new AbortController();
+    const call = runSnykCommand(["git", "worktree", "add"], {
+      cwd: testRoot,
+      env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH ?? ""}` },
+      signal: controller.signal,
+    }).catch(error => error);
+    let helper = 0;
+    try {
+      helper = Number(await waitForFile(pidFile));
+      controller.abort();
+      expect(await call).toMatchObject({ name: "AbortError" });
+      expect(() => process.kill(helper, 0)).toThrow();
+    } finally {
+      controller.abort();
+      await call;
+      try {
+        if (helper > 0) process.kill(helper, "SIGKILL");
+      } catch {}
+    }
+  });
+
   test("aborts an active scan and still removes the worktree", async () => {
     const cacheRoot = await root();
     const controller = new AbortController();

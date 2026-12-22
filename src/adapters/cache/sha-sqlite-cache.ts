@@ -228,14 +228,18 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     try {
       return await this.waitingOutLocks(() => {
         const db = this.registry.database(this.root);
-        const held = db
-          .query<{ sha: string; body: Uint8Array }, [string, string]>(`
+        // One read of both layouts: a row another window moves over meanwhile is in one of them, not in neither.
+        const [held, legacy] = db.transaction(() => [
+          db
+            .query<{ sha: string; body: Uint8Array }, [string, string]>(`
             SELECT e.sha, b.body FROM entries e JOIN entry_bodies b ON b.entry_id = e.id
             WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`)
-          .all(this.provider, hash)
-          .map(row => ({ sha: row.sha, text: decodeBody(row.body) }));
+            .all(this.provider, hash)
+            .map(row => ({ sha: row.sha, text: decodeBody(row.body) })),
+          this.legacyRows(db, hash),
+        ])();
         // By commit, as the old layout's index gave them: events of one time keep their order.
-        return [...held, ...this.legacyRows(db, hash)].sort(bySha).flatMap(row => this.parse(row.text, row.sha) ?? []);
+        return [...held, ...legacy].sort(bySha).flatMap(row => this.parse(row.text, row.sha) ?? []);
       });
     } catch (error) {
       this.registry.reportError(this.root, error);
@@ -263,14 +267,18 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     const epoch = this.registry.writeEpoch(this.root);
     const { hash } = await repositoryIdentity(repoPath);
     try {
-      const { db, rows } = await this.waitingOutLocks(() => {
+      const { db, rows, legacy } = await this.waitingOutLocks(() => {
         const db = this.registry.database(this.root);
-        const rows = db
-          .query<{ id: number; sha: string; summary: string | null }, [string, string]>(
-            `SELECT e.id, e.sha, e.summary FROM entries e WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`,
-          )
-          .all(this.provider, hash);
-        return { db, rows };
+        // One read of both layouts (see `peekAll`).
+        return db.transaction(() => ({
+          db,
+          rows: db
+            .query<{ id: number; sha: string; summary: string | null }, [string, string]>(
+              `SELECT e.id, e.sha, e.summary FROM entries e WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`,
+            )
+            .all(this.provider, hash),
+          legacy: this.legacyRows(db, hash),
+        }))();
       });
       const summaries: { sha: string; summary: S }[] = [];
       /** Summaries made here, written back for next time: each as read (its commit, old summary and body). */
@@ -296,7 +304,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
         summaries.push({ sha: row.sha, summary: made });
         filled.push({ id: row.id, sha: row.sha, was: row.summary, body: body.body, text: JSON.stringify(made) });
       }
-      for (const row of this.legacyRows(db, hash)) {
+      for (const row of legacy) {
         const made = ofEntry(row.sha, row.text);
         if (made !== null) summaries.push({ sha: row.sha, summary: made });
       }
@@ -620,38 +628,46 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
    * analysis's issues, written once, are not lost to a moment's lock.
    */
   async writeLog(repoPath: string, revision: string, key: string, log: string): Promise<void> {
+    await this.putLog(repoPath, revision, key, log);
+  }
+
+  /** `writeLog`, and whether the log was written: not without its commit's entry. */
+  protected async putLog(repoPath: string, revision: string, key: string, log: string): Promise<boolean> {
     const epoch = this.registry.writeEpoch(this.root);
-    if (!log || !this.mayWrite(epoch)) return;
+    if (!log || !this.mayWrite(epoch)) return false;
     const sha = assertExactSha(revision);
     const body = encodeBody(log);
     const { hash } = await repositoryIdentity(repoPath);
-    if (!this.mayWrite(epoch)) return;
-    await this.whenFree(epoch, () => {
+    if (!this.mayWrite(epoch)) return false;
+    const written = await this.whenFree(epoch, () => {
       try {
         const db = this.registry.database(this.root);
-        db.transaction(() => {
-          adoptLegacyKey(db, this.provider, hash, sha);
-          // Resolve parent in the write itself, never retain IDs across a log download.
-          const result = db
-            .query(`
+        return db
+          .transaction(() => {
+            adoptLegacyKey(db, this.provider, hash, sha);
+            // Resolve parent in the write itself, never retain IDs across a log download.
+            const result = db
+              .query(`
           INSERT INTO entry_logs (entry_id, log_key, bytes, body)
           SELECT id, ?, ?, ? FROM entries WHERE provider = ? AND repo_hash = ? AND sha = ?
           ON CONFLICT (entry_id, log_key) DO UPDATE SET bytes = excluded.bytes, body = excluded.body
         `)
-            .run(key, body.length, body, this.provider, hash, sha);
-          if (result.changes > 0)
-            db.query("UPDATE entries SET accessed_at = ? WHERE provider = ? AND repo_hash = ? AND sha = ?").run(
-              Date.now(),
-              this.provider,
-              hash,
-              sha,
-            );
-        }).immediate();
-        return true;
+              .run(key, body.length, body, this.provider, hash, sha);
+            if (result.changes > 0)
+              db.query("UPDATE entries SET accessed_at = ? WHERE provider = ? AND repo_hash = ? AND sha = ?").run(
+                Date.now(),
+                this.provider,
+                hash,
+                sha,
+              );
+            return result.changes > 0;
+          })
+          .immediate();
       } catch (error) {
         this.registry.reportError(this.root, error);
         return isCacheBusy(error) ? BUSY : false;
       }
     });
+    return written === true;
   }
 }
