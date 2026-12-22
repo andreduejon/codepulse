@@ -38,3 +38,10 @@ theme. Every provider but Git stays off by default.
   and refuses what the rules forbid: `...` instead of `…`, a semicolon, American spellings (`color`, `canceled`,
   `-ize`), abbreviations but durations. Today only a reviewer catches them. Identifiers and colour names in code are
   left alone: only the strings a user reads count.
+- **Stricter checks, no experimental rules:** Biome's `noConsole` in `src/tui` and `src/core` (a `console.log` writes
+  over the screen, the command line keeps its own), TypeScript's `noImplicitReturns`, `noImplicitOverride`,
+  `noFallthroughCasesInSwitch`, `noUnusedLocals` and `noUnusedParameters`. About five places to fix. Biome's nursery
+  rules (`noFloatingPromises`, `useExhaustiveSwitchCases`) wait until they are stable.
+- **A bare key is a bare key:** the key dispatcher matches a key without modifiers only when no Ctrl, Alt or Option
+  is held, so no handler can mistake Ctrl+F for `f` again (0.27.1 fixed it in three places, the Dashboard has it
+  still). One change there with a test, instead of a check in every handler.
