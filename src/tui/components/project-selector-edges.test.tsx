@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import type { GitPort } from "../../core/git/port";
 import { testRender } from "../../testing/render";
 import { settle } from "../../testing/wait";
-import { PortsContext, resolvePorts } from "../context/ports";
+import { defaultPorts, PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ProjectSelector from "./project-selector";
 
@@ -88,6 +88,68 @@ test("a typed path that is no Git repository is refused under the field: nothing
     expect(setup.captureCharFrame()).not.toContain("No Git repository there.");
   } finally {
     await setup.dispose();
+  }
+});
+
+test("in the path field the footer offers no q quit (q is typed), and ↑ back to the list leaves its error behind", async () => {
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <PortsContext.Provider value={resolvePorts({ git: git(() => null) })}>
+          <ProjectSelector
+            knownRepos={[{ path: "/repo/alpha", appName: "Alpha" }]}
+            currentRepo="/repo/current"
+            onSelectRepo={() => {}}
+            onCancel={() => {}}
+          />
+        </PortsContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 110, height: 40, kittyKeyboard: true },
+  );
+  try {
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("q quit");
+    setup.mockInput.pressKey("ARROW_DOWN");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("esc list");
+    expect(setup.captureCharFrame()).not.toContain("q quit");
+    await setup.mockInput.typeText("/no/such/folder");
+    setup.mockInput.pressKey("RETURN");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("No Git repository there.");
+    setup.mockInput.pressKey("ARROW_UP");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("q quit");
+    expect(setup.captureCharFrame()).not.toContain("No Git repository there.");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a message's path under the home folder starts with ~, a sibling folder's keeps its whole path", async () => {
+  for (const [path, shown] of [
+    ["/home/alice/code/x", "~/code/x"],
+    ["/home/alice-work/x", "/home/alice-work/x"],
+  ]) {
+    const setup = await testRender(
+      () => (
+        <ThemeContext.Provider value={createThemeState()}>
+          <PortsContext.Provider
+            value={resolvePorts({ system: { ...defaultPorts().system, homeDirectory: () => "/home/alice" } })}
+          >
+            <ProjectSelector message="Doesn't look like a Git repository" messagePath={path} knownRepos={[]} />
+          </PortsContext.Provider>
+        </ThemeContext.Provider>
+      ),
+      { width: 110, height: 40 },
+    );
+    try {
+      await settle(setup);
+      expect(setup.captureCharFrame()).toContain(shown);
+    } finally {
+      await setup.dispose();
+    }
   }
 });
 

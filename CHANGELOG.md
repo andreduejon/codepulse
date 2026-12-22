@@ -2,6 +2,135 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.27.2] - 2026-12-22
+
+### Fixed
+
+- Ctrl or Alt held with a Dashboard key does nothing. Before, they acted as
+  the bare key: Ctrl+P changed and saved the mode, Ctrl+R refreshed, Ctrl+O
+  opened the browser.
+- Pressing Enter on a filtered Dashboard keeps the event it opened selected
+  through a refresh. Before, the selection could jump to another event when
+  the one selected before the filter was hidden.
+- A commit dated far in the future no longer moves "since you last looked": a
+  failure read after you left still counts as new. Before, it moved the line
+  to the time you left, and such a failure didn't count.
+- A GitHub run that finished and was deleted before the next refresh no longer
+  shows as running. Before, it stayed running forever and its commit kept
+  being asked about.
+- `r` in a CI log that fails while the view shows no lines (issues or errors
+  only) says so above "No log lines in this view.". Before, nothing showed
+  that it failed.
+- A Jenkins job address with a bare `%` (such as `100%_coverage`) shows its
+  builds. Before, its builds failed to load.
+- With Tall blocks on, the first click on the upper part of a commit's tall
+  block turns ancestry mode on. Before, that click could do nothing and only a
+  second one worked.
+- A branch junction taller than the graph shows its commit's line when the
+  cursor reaches it, so Enter opens a commit you can see. Before, only the
+  junction's connector lines showed.
+- With `diff.context=0` in Git, the diff's whole file shows every line around
+  a change, and staged blame names the right line's author. Before, the whole
+  file showed only the deleted line, and staged blame used the line above. The
+  diff dialog now always shows three lines of context.
+- Cancelling a Snyk scan while it checks out the commit also stops what Git
+  started (a checkout hook, an LFS filter). Before, on macOS and Linux, those
+  kept running after the scan stopped.
+- Menu → Providers: Enter or a click elsewhere leaves an empty `New …` field,
+  as Esc does. Before, Enter did nothing and every click on the Menu's rows
+  and tabs was ignored until Esc.
+- The guided setup's list stays below the banner when it opens above its
+  field, so the chosen value's address and `Last built from` still show.
+  Before, at 80x24 and 80x20 it covered them.
+- Snyk lets go of a replaced graph after a reload, a branch change or a
+  repository switch. Before, it could keep the whole old graph in memory
+  (about 33 MiB on 20,000 rows).
+- Snyk keeps only the last few scans opened from the cache in full, and an
+  earlier one keeps its badge and is read from the cache again when shown.
+  Before, every scan viewed stayed in memory for the whole session.
+- Sonar keeps in memory only the issues of the analyses used last, and reads
+  others from the cache when needed. Before, every issue list read stayed in
+  memory for the whole session.
+- A followed OpenShift log that never ends a line (progress output) is cut
+  from the front once it grows large, marked with `…`. Before, it grew without
+  limit.
+- Leaving OpenShift no longer keeps the previous history in memory after a
+  reload. Before, it could hold up to about 20 MB for a long history.
+- Moving through the Files list of a commit with thousands of files is quick
+  again. Before, each key checked every row against every other row (about 100
+  ms a key at 5,000 files).
+- After OpenShift replaces a pod or build under the same name, its dialog says
+  the resource was replaced instead of showing the new one's log. Before, `r`
+  in the log, or opening the log, could show the new pod's log as the old
+  one's.
+- Leaving GitHub, Jenkins or Sonar while another of its fetches runs cancels
+  the fetch the view had queued. Before, it still ran after you left and
+  showed loading.
+- Reload commit that finishes after you closed the run's details reads no jobs
+  again. Before, it started job requests that nothing could stop.
+- When GitHub refuses the token for some commits and another request fails for
+  another reason, automatic refresh stops and the token message shows. Before,
+  the general "GitHub fetch failed." hid it and refresh went on.
+- OpenShift finds the builds and deployments of SHA-256 commits. Before, the
+  cluster refused the commit selector (too long for a label) and those builds
+  were missing.
+- A cached Snyk scan stays shown when another codepulse window moves the cache
+  to its new layout at the same moment. Before, the scan could disappear from
+  the graph and wasn't looked for again.
+- OpenShift's Server can be cleared in the Menu and in the guided setup, like
+  Sonar's Server and OpenShift's Console. Before, Enter silently refused an
+  empty Server.
+- A failed `r` in an OpenShift resource dialog keeps the log, object or events
+  on screen and says why above them. Before, the error replaced what was
+  loaded.
+- Starting codepulse leaves a setting it refused (`"pageSize": "450"`) in the
+  settings file for you to correct, and only adds what is missing. Before, it
+  replaced it with the default, and the warning was gone after the next
+  reload.
+- `Already listed` goes away once ↓ has chosen a job that isn't listed.
+  Before, it stayed red while the list's choice could be added.
+- An open Dashboard shows a branch tip's Snyk scan when the scan becomes
+  stale. Before, it only showed after you left the Dashboard and came back.
+- A remote written as `https://github.com:443/…` uses GitHub's public API.
+  Before, its requests went to GitHub Enterprise addresses.
+- When Jenkins fails to return a build's stages, the message says "Jenkins
+  stages failed." Before, it said "Jenkins fetch failed."
+- `:reload` with an empty or unreadable graph clears GitHub's earlier error,
+  and a refresh reads the pull requests even then. Before, the old error
+  stayed and the refresh skipped the pull requests.
+- GitHub no longer asks for pull requests after you left while its token
+  command was still running. Before, both lists were still requested.
+- An open diff of an uncommitted file is read again when the working tree
+  changes, along with its whole file and blame, and keeps its scroll. Before,
+  it kept the old diff, and `b` and `v` then showed the file as it is now
+  beside it.
+- The lines between hunks in the diff dialog follow the dialog's width after
+  the terminal is resized. Before, they kept their old width.
+- A hunk header too long for the diff dialog ends in `…`. Before, it was cut
+  off at the dialog's edge.
+- Sonar's New project suggests the project key the scanner reads: `demo\:shop`
+  in `sonar-project.properties` is suggested as `demo:shop`, and a key on a
+  pipeline line commented out with `#` isn't suggested. Before, both were
+  offered as written.
+- OpenShift's New namespace list says the request timed out when it did.
+  Before, it said `OpenShift fetch failed.`
+- Resizing a wrapped log keeps the current search hit in view. Before, the
+  counter still said `2/4` while the hit was off screen.
+- While a command, search or path is typed, the footer no longer offers `shift
+  ←/→ switch repository`. Before, it offered it although those keys move the
+  cursor in the input there.
+- Switch repository's footer drops `q quit` while the path field is focused.
+  Before, it offered it although `q` is typed into the path.
+- `No Git repository there.` shows only while the path field is focused.
+  Before, it stayed over the list's scroll marker after ↑ back to the list.
+- Same-named repositories in Switch repository and the cache screen show the
+  folders that tell them apart on Windows too, and `~` replaces only your home
+  folder. Before, Windows paths showed whole, and a folder beside home such as
+  `/Users/alice-work` showed as `~-work`.
+- Menu → Repository's Group and App name stop at 64 characters, as in the
+  guided setup. Before, they took more, then ignored Enter without saying why
+  and blocked clicks.
+
 ## [0.27.1] - 2026-12-22
 
 ### Fixed

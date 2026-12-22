@@ -11,7 +11,7 @@ import {
   type TextRenderable,
 } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Index, on, Show } from "solid-js";
 import { commitRowHasConnections } from "../../core/git/graph";
 import type { GraphRow } from "../../core/git/types";
 import { AUTHOR_COL_WIDTH, DATE_COL_WIDTH, HASH_COL_WIDTH, UNCOMMITTED_PLACEHOLDER } from "../constants";
@@ -457,11 +457,10 @@ export function GraphLine(
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
     >
-      <For each={fanOutAboveContents()}>
-        {foContent => (
-          <ConnectorRow content={() => foContent} width={graphWidth()} node={tall() ? nodeMouse : undefined} />
-        )}
-      </For>
+      {/* By line, not by content: the node's hover draws them anew, and a line put back would lose the press on it. */}
+      <Index each={fanOutAboveContents()}>
+        {foContent => <ConnectorRow content={foContent} width={graphWidth()} node={tall() ? nodeMouse : undefined} />}
+      </Index>
 
       {/* Commit row */}
       <box flexDirection="row" width="100%">
@@ -583,14 +582,18 @@ export function GraphLine(
  */
 const rowHasConnections = (row: GraphRow) => row.hasConnections ?? commitRowHasConnections(row.connectors);
 
+/** The lines above the commit's own: its fan-out rows, less the last when it merges into the commit's line. */
+export function linesAboveCommit(row: GraphRow): number {
+  const fanOut = row.fanOutCount ?? row.fanOutRows?.length ?? 0;
+  return fanOut > 0 && !rowHasConnections(row) ? fanOut - 1 : fanOut;
+}
+
 /**
  * How many lines a row takes: its fan-out rows above the commit (the last merges into the commit's line when the commit
  * has no connections of its own), the commit's line, and the connector below it unless it is the last row.
  */
 export function graphRowHeight(row: GraphRow, isLast: boolean): number {
-  const fanOut = row.fanOutCount ?? row.fanOutRows?.length ?? 0;
-  const above = fanOut > 0 && !rowHasConnections(row) ? fanOut - 1 : fanOut;
-  return above + 1 + (isLast ? 0 : 1);
+  return linesAboveCommit(row) + 1 + (isLast ? 0 : 1);
 }
 
 /**

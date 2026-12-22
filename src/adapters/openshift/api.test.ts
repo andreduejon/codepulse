@@ -1126,6 +1126,33 @@ describe("fetchOpenShiftInventory modes", () => {
     }
   });
 
+  test("a SHA-256 commit, too long for a label value, finds its build in the full list", async () => {
+    const SHA256 = "c".repeat(64);
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      // A label value holds at most 63 characters: the cluster refuses the selector.
+      if (input.toString().includes("labelSelector=")) return new Response("invalid label value", { status: 400 });
+      return Response.json({
+        items: [
+          { metadata: { name: "api-1", annotations: { "dev/commit-sha": SHA256 } }, status: { phase: "Failed" } },
+        ],
+      });
+    }) as unknown as typeof fetch;
+    try {
+      const listed = await fetchOpenShiftResources(
+        { serverUrl: "https://sha256.example.com", namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "builds",
+        { commitShas: [SHA256] },
+      );
+      expect(listed.resources.map(r => [r.name, r.commitSha])).toEqual([["api-1", SHA256]]);
+      expect(listed.failures).toEqual([]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("a namespace with labelled builds beside builds with only the annotation lists both, each once", async () => {
     const OTHER = "b".repeat(40);
     const labelled = (name: string, sha: string) => ({
@@ -1658,6 +1685,14 @@ describe("listOpenShiftProjects", () => {
     answering(403, {});
     await expect(listOpenShiftProjects("https://api.example.com:6443", "token")).rejects.toThrow(
       OPENSHIFT_BANNER.inventoryFailed,
+    );
+  });
+  test("a timeout says it timed out", async () => {
+    globalThis.fetch = (async () => {
+      throw new Error(OPENSHIFT_BANNER.timeout);
+    }) as unknown as typeof fetch;
+    await expect(listOpenShiftProjects("https://api.example.com:6443", "token")).rejects.toThrow(
+      OPENSHIFT_BANNER.timeout,
     );
   });
 });

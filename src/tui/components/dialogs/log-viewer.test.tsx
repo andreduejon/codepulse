@@ -132,3 +132,36 @@ test("the search hit shows again once the lines wrap, and after another view of 
     await setup.dispose();
   }
 });
+
+test("a wrapped log resized keeps its search hit in view", async () => {
+  const lines = Array.from({ length: 500 }, (_, i) => ({
+    text: i === 400 ? `needle ${"x".repeat(150)}` : `line ${i} ${"y".repeat(150)}`,
+    lineNo: i + 1,
+  }));
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <LogViewer
+          title={() => [{ text: "Resize" }]}
+          lines={() => lines}
+          state={() => null}
+          searchPlaceholder={() => "Search…"}
+          initialSearch="needle"
+          onClose={() => {}}
+        />
+      </ThemeContext.Provider>
+    ),
+    { width: 200, height: 45 },
+  );
+  try {
+    setup.mockInput.pressKey("w");
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("needle xxxxx");
+    // Narrower, each line above it takes more rows: the hit is further down.
+    setup.resize(80, 20);
+    await settle(setup);
+    expect(setup.captureCharFrame()).toContain("needle xxxxx");
+  } finally {
+    await setup.dispose();
+  }
+});

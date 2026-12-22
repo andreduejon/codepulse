@@ -379,25 +379,7 @@ test("menu editable clicks preserve caret and drafts, save before navigation, re
     expect(m.app.state.menuTab()).toBe("providers");
     expect(m.input()).toBeUndefined();
     await m.click("Repository");
-    await m.click("Group");
-    await m.key("END");
-    await m.type("x".repeat(65));
-    const invalid = m.input();
-    const draft = invalid?.value;
     const writes = m.write.mock.calls.length;
-    await m.click("Fetch remote");
-    expect(m.fetch).not.toHaveBeenCalled();
-    expect(m.input()).toBe(invalid);
-    await m.click("Providers");
-    expect(m.app.state.menuTab()).toBe("repository");
-    expect(m.input()?.value).toBe(draft);
-    expect(m.write).toHaveBeenCalledTimes(writes);
-    await m.click("esc cancel", MouseButtons.RIGHT);
-    expect(m.input()).toBe(invalid);
-    await m.click("esc cancel");
-    expect(m.input()).toBeUndefined();
-    expect(m.close).not.toHaveBeenCalled();
-    expect(m.write).toHaveBeenCalledTimes(writes);
     await m.click("Group");
     expect(m.input()?.value).toBe("draft");
     await m.key("ESCAPE");
@@ -417,6 +399,22 @@ test("menu editable clicks preserve caret and drafts, save before navigation, re
     expect(m.input()).toBeUndefined();
     await m.click("esc close");
     expect(m.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("Group and App name take 64 characters at most: what is typed past them is left out, and Enter saves it", async () => {
+  await withSetup(await renderMenu(), async m => {
+    for (const [label, key] of [
+      ["Group", "group"],
+      ["App name", "appName"],
+    ] as const) {
+      await m.click(label);
+      await m.type("x".repeat(70));
+      expect(m.input()?.value).toBe("x".repeat(64));
+      await m.key("RETURN");
+      expect(m.input()).toBeUndefined();
+      expect(m.write).toHaveBeenLastCalledWith(expect.objectContaining({ [key]: "x".repeat(64) }), "/repo/menu-mouse");
+    }
   });
 });
 
@@ -471,8 +469,10 @@ test("menu footer Enter activates, starts editing and saves; Escape cancels with
     await m.click("enter edit");
     expect(m.input()?.focused).toBe(true);
     await m.click("enter save");
-    expect(m.input()?.value).toBe("");
+    // Empty, it holds nothing to add: Enter leaves it.
+    expect(m.input()).toBeUndefined();
     expect(m.write).toHaveBeenCalledTimes(1);
+    await m.click("enter edit");
     const url = "https://jenkins.example.com/job/footer/";
     await m.type(url);
     await m.click("enter save");
@@ -544,10 +544,11 @@ test("Enter saves provider additions once, exits input, retains selection and su
         await m.key("RETURN");
         expect(m.input()?.focused).toBe(true);
         expect(m.input()?.value).toBe("");
-        const input = m.input();
         await m.key("RETURN");
-        expect(m.input()).toBe(input);
+        expect(m.input()).toBeUndefined();
         expect(m.write).toHaveBeenCalledTimes(writes + index + 1);
+        await m.key("RETURN");
+        expect(m.input()?.value).toBe("");
       }
       await m.type("invalid value");
       const invalid = m.input();
@@ -556,6 +557,10 @@ test("Enter saves provider additions once, exits input, retains selection and su
       expect(m.input()?.value).toBe("invalid value");
       expect(provider.entries()).toEqual(provider.values);
       expect(m.write).toHaveBeenCalledTimes(writes + 2);
+      // A click elsewhere saves the draft first: refused, it leaves the field open.
+      await m.click("Repository");
+      expect(m.app.state.menuTab()).toBe("providers");
+      expect(m.input()).toBe(invalid);
       await m.key("ESCAPE");
       expect(m.input()).toBeUndefined();
       expect(m.close).not.toHaveBeenCalled();

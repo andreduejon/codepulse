@@ -199,15 +199,17 @@ export function useSnyk(opts: {
     state.providers.unregister("snyk");
   });
 
-  // Built when a tab or a legend first asks, and again only when the graph's rows change.
-  const parents = { rows: null as unknown, map: new Map<string, string | undefined>() };
+  // Built when a tab or a legend first asks, and again only when the graph's rows change. Keyed weakly: a graph replaced
+  // (a reload, another branch or repository) is let go even when no tab asks again.
+  const parents = new WeakMap<object, Map<string, string | undefined>>();
   const firstParentOf = (sha: string) => {
     const rows = state.graphRows();
-    if (parents.rows !== rows) {
-      parents.rows = rows;
-      parents.map = new Map(rows.map(row => [row.commit.hash, row.commit.parents[0]] as const));
+    let map = parents.get(rows);
+    if (!map) {
+      map = new Map(rows.map(row => [row.commit.hash, row.commit.parents[0]] as const));
+      parents.set(rows, map);
     }
-    return parents.map.get(sha);
+    return map.get(sha);
   };
 
   return {

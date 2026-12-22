@@ -7,6 +7,7 @@ import type { GraphRow } from "../git/types";
 import type { ProviderFailure } from "../provider-failure";
 import { ProviderAuthError } from "../provider-failure";
 import { GITHUB_BANNER } from "./banner";
+import { GQL_BATCH_SIZE } from "./commit-data";
 import type { GitHubCacheEntry } from "./merge";
 import { createGitHubService, type GitHubApiPort, type GitHubCachePort, PULLS_FULL_EVERY_MS } from "./service";
 import type { GitHubJobFetchResult, GitHubPullRequest, GitHubRepo, GitHubWorkflowRun } from "./types";
@@ -500,4 +501,72 @@ test("a pull request listed twice (the list moved while read) is held once, and 
     [5, "feat(payments): retry failed payments"],
     [7, "feat(payments): retry failed payments"],
   ]);
+});
+
+test("a running run GitHub no longer lists for its commit (finished and deleted) is gone, unless the list was cut short", async () => {
+  const h = harness();
+  h.answer({ data: [run({ status: "in_progress", conclusion: null })], error: null });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.app.badges.get(SHA)?.runningCount).toBe(1);
+  h.answer({ data: [], error: null, incomplete: [SHA] });
+  await h.lifecycle.fetchRefresh(undefined, true);
+  expect(h.app.badges.get(SHA)?.runningCount).toBe(1);
+  h.answer({ data: [], error: null });
+  await h.lifecycle.fetchRefresh(undefined, true);
+  expect(h.service.getCommitData(SHA)?.runs).toEqual([]);
+  expect(h.app.badges.get(SHA)?.runningCount ?? 0).toBe(0);
+});
+
+test("a token refused in one batch stops automatic requests and says so, also when another batch failed otherwise", async () => {
+  const h = harness();
+  const shas = Array.from({ length: GQL_BATCH_SIZE + 1 }, (_, i) => i.toString(16).padStart(40, "0"));
+  h.api.fetchCIDataForSHAs
+    .mockImplementationOnce(async () => ({ data: [], error: GITHUB_BANNER.fetchFailed }))
+    .mockImplementationOnce(async () => ({ data: [], error: GITHUB_BANNER.tokenExpired, failure: "auth" }));
+  await h.lifecycle.fetchInitial(undefined, shas, true);
+  expect(h.app.status).toEqual({ kind: "error", message: GITHUB_BANNER.tokenExpired });
+  expect(h.tokens.refusals).toHaveLength(1);
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  expect(h.api.fetchCIDataForSHAs).toHaveBeenCalledTimes(2);
+});
+
+test("a Reload with an empty graph clears an earlier error, and a refresh still reads the pull requests", async () => {
+  const h = harness();
+  h.answer({ data: [], error: GITHUB_BANNER.fetchFailed });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(h.app.status.kind).toBe("error");
+  h.app.rows = [];
+  await h.service.refreshWindow();
+  expect(h.app.status.kind).toBe("idle");
+  await settle();
+  const reads = () => h.api.fetchOpenPullRequests.mock.calls.length + h.api.fetchUpdatedPullRequests.mock.calls.length;
+  const before = reads();
+  await h.lifecycle.fetchRefresh(undefined, true);
+  await waitFor(() => reads() > before);
+});
+
+test("a Reload with an empty graph and no token says so", async () => {
+  const h = harness(fixedTokens(null));
+  h.app.status = { kind: "error", message: GITHUB_BANNER.fetchFailed };
+  h.app.rows = [];
+  await h.service.runInitialFetch({ shas: [], showStatus: true, retry: true, epoch: h.lifecycle.getEpoch() });
+  expect(h.app.status).toEqual({
+    kind: "error",
+    message: GITHUB_BANNER.missingToken(DEFAULT_GITHUB_CONFIG, null),
+  });
+});
+
+test("the pull requests aren't asked for once the fetch they run beside stopped while the token was read", async () => {
+  const token = deferred<string>();
+  const tokens = { ...fixedTokens(), get: mock(() => token.promise) };
+  const h = harness(tokens);
+  const stop = new AbortController();
+  const read = h.lifecycle.fetchInitial(stop.signal, undefined, true);
+  await waitFor(() => tokens.get.mock.calls.length > 0);
+  stop.abort();
+  token.resolve("token");
+  await read;
+  await settle();
+  expect(h.api.fetchOpenPullRequests).not.toHaveBeenCalled();
+  expect(h.api.fetchClosedPullRequests).not.toHaveBeenCalled();
 });

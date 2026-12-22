@@ -35,7 +35,7 @@ export class SonarCache extends ShaSqliteCache<SonarCacheEntry> {
     }
   }
 
-  async writeIssues(repoPath: string, sha: string, analysis: string, issues: SonarIssues): Promise<void> {
-    await this.writeLog(repoPath, sha, issuesKey(analysis), JSON.stringify(issues));
+  async writeIssues(repoPath: string, sha: string, analysis: string, issues: SonarIssues): Promise<boolean> {
+    return this.putLog(repoPath, sha, issuesKey(analysis), JSON.stringify(issues));
   }
 }

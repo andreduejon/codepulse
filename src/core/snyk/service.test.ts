@@ -412,6 +412,28 @@ test("a commit's whole cached scan is read once a tab asks, and one gone from th
   expect(h.app.badges.has(kept)).toBe(true);
 });
 
+test("of the scans read from the cache to show, only the last few are held whole; an earlier one is read again", async () => {
+  const h = harness();
+  const shas = Array.from({ length: 12 }, (_, n) => String(n).padStart(40, "a"));
+  h.readCache.mockImplementation((async (_repo: string, sha: string) => ({ ...result(), sha })) as never);
+  // One scanned here: the cache may not have it, so it is held whatever is shown after.
+  const scanned = "f".repeat(40);
+  const scanning = h.service.scanCommit(scanned);
+  await eventually(() => expect(h.scan).toHaveBeenCalled());
+  h.finish({ ...result(), sha: scanned });
+  await scanning;
+  for (const sha of shas) await h.service.readCachedScan(sha);
+  expect(shas.filter(sha => h.service.getCommitData(sha))).toEqual(shas.slice(-4));
+  expect(h.service.getCommitData(scanned)?.sha).toBe(scanned);
+  // Its badge stays.
+  expect(shas.every(sha => h.service.getSummary(sha)?.sha === sha)).toBe(true);
+  expect(shas.every(sha => h.app.badges.has(sha))).toBe(true);
+  const reads = h.readCache.mock.calls.length;
+  await h.service.readCachedScan(shas[0] as string);
+  expect(h.readCache.mock.calls.length).toBe(reads + 1);
+  expect(h.service.getCommitData(shas[0] as string)?.sha).toBe(shas[0]);
+});
+
 describe("Rescan stale", () => {
   const DAY = 24 * 60 * 60 * 1000;
   const scannedAt = Date.parse(result().scannedAt);

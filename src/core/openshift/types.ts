@@ -15,6 +15,8 @@ export type OpenShiftCacheLimit = ProviderCacheLimit;
 export type OpenShiftAutoRefreshSeconds = ProviderAutoRefreshSeconds;
 export const DEFAULT_OPENSHIFT_AUTO_REFRESH_SECONDS = DEFAULT_PROVIDER_AUTO_REFRESH_SECONDS;
 export const OPENSHIFT_LOG_FOLLOW_MAX_LINES = 1000;
+/** A followed log is cut by size too: one without line feeds is a single line. */
+export const OPENSHIFT_LOG_FOLLOW_MAX_CHARS = 1_000_000;
 export const OPENSHIFT_WATCH_KINDS = ["Deployment", "DeploymentConfig", "Pod"] as const;
 
 export interface OpenShiftProviderConfig {

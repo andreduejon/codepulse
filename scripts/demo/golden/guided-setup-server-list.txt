@@ -33,7 +33,7 @@
                    │                      └─────────────────────────────────┘
                    │
                    │
-                   │                                                  v0.27.1
+                   │                                                  v0.27.2
                    │
 
                                       enter choose · ↑/↓ navigate · esc close list

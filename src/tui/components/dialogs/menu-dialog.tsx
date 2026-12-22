@@ -205,7 +205,12 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       cancelEdit();
       return true;
     }
-    if (item?.kind === "editable" && item.isDraftValid && !item.isDraftValid(draft)) return false;
+    if (item?.kind === "editable" && item.isDraftValid && !item.isDraftValid(draft)) {
+      // A list's empty New field holds nothing to add: leaving it is no refusal.
+      if (!item.staySelectedOnSave || draft.trim()) return false;
+      cancelEdit();
+      return true;
+    }
     batch(() => {
       setEditingIdx(null);
       setEditDraft("");
@@ -236,7 +241,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   /** The draft is an entry its list has already (New job's address or path listed): it is no draft to save. */
   const draftListed = () => {
     const edited = editedField();
-    if (!edited?.item.isDraftValid || edited.item.isDraftValid(editDraft())) return false;
+    // ↓ chose a value in the list: Enter takes that one, not what was typed.
+    if (fieldList() === "chosen" || !edited?.item.isDraftValid || edited.item.isDraftValid(editDraft())) return false;
     if (typedAdded()) return true;
     const entry = (value: string) => value.trim().replace(/\/+$/, "");
     const draft = entry(editDraft());

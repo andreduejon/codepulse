@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { githubEvents } from "../github/events";
 import type { GitHubCacheEntry } from "../github/merge";
-import { type DashboardEvent, markFixed } from "./events";
+import { type DashboardEvent, eventsInWindow, markFixed } from "./events";
 import { branchOwners, type DashboardGit, type DashboardSources, isCommitHash, readAppEvents } from "./load";
 
 // main: m3 → m2 → m1; develop branched at m1: d2 → d1 → m1, merged into main at m3 (m3's second parent is d2).
@@ -124,7 +124,14 @@ test("a scan older than the window stays while it is stale and on a branch's tip
     ],
   ];
   const events = await readAppEvents("/repo", { since: 900, now: 1_000 }, { git, sources });
-  expect(events.map(event => [event.sha, event.branch, event.onBranchTip])).toEqual([["m3", "main", true]]);
+  expect(eventsInWindow(events, 900, 1_000).map(event => [event.sha, event.branch, event.onBranchTip])).toEqual([
+    ["m3", "main", true],
+  ]);
+  // A tip's scan not stale yet is kept for when it is: an open Dashboard shows it then, without reading again.
+  expect(eventsInWindow(events, 4_900, 5_000).map(event => [event.sha, event.branch])).toEqual([
+    ["m3", "main"],
+    ["d2", "develop"],
+  ]);
   // Without a time to tell, nothing older than the window stays.
   expect(await readAppEvents("/repo", { since: 900 }, { git, sources })).toEqual([]);
   // In the window: a tip's scan is marked so (an open Dashboard keeps it once stale), another commit's is not.

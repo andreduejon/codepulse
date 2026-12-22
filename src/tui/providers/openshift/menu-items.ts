@@ -49,7 +49,7 @@ export function buildOpenShiftProviderItems(
       get: () => cfg.serverUrl,
       set: v => update({ serverUrl: v.trim() }),
       valid: () => isValidOpenShiftServerUrl(cfg.serverUrl),
-      isDraftValid: isValidOpenShiftServerUrl,
+      isDraftValid: value => value.trim() === "" || isValidOpenShiftServerUrl(value),
     },
     {
       kind: "editable",

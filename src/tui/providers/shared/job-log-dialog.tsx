@@ -304,7 +304,9 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     if (loaded.loading) return { kind: "loading", text: BUSY.fetchingLog };
     if (loaded.error) return { kind: "error", title: "Failed to load log", message: loaded.error };
     if (!loaded.raw?.trim()) return { kind: "empty", text: "No log output." };
-    if (filteredLines().length === 0) return { kind: "empty", text: "No log lines in this view." };
+    // The note still shows over a view with no lines (`r` that failed says so).
+    if (filteredLines().length === 0)
+      return { kind: "empty", text: [loaded.note, "No log lines in this view."].filter(Boolean).join("\n\n") };
     return null;
   };
 

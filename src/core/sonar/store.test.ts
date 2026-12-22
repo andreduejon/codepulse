@@ -71,4 +71,26 @@ describe("Sonar's store", () => {
     store.clear();
     expect(store.commit(SHA)).toBeNull();
   });
+
+  test("of the issues the cache has, only the last few used are held; ones it couldn't keep stay", () => {
+    const store = createSonarStore();
+    const list = (total: number) => ({ issues: [], total });
+    store.keepIssues("not-on-disk", list(-1));
+    for (let n = 0; n < 50; n++) {
+      const read = list(n);
+      store.keepIssues(`read-${n}`, read);
+      store.issuesSaved(`read-${n}`, read);
+      store.keepIssues(`cached-${n}`, list(n), true);
+    }
+    expect(store.issues.size).toBe(11);
+    expect(store.issuesOf("not-on-disk")?.total).toBe(-1);
+    expect(store.issuesOf("cached-49")?.total).toBe(49);
+    expect(store.issuesOf("read-1")).toBeUndefined();
+    // Let go, still known: the cache is read for them when asked.
+    expect(store.knowsIssues("read-1")).toBe(true);
+    // A newer list read but not saved replaces the one on disk, and stays.
+    store.keepIssues("cached-0", list(100));
+    for (let n = 50; n < 70; n++) store.keepIssues(`cached-${n}`, list(n), true);
+    expect(store.issuesOf("cached-0")?.total).toBe(100);
+  });
 });

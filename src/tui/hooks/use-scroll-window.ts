@@ -18,6 +18,8 @@ export function useScrollWindow(opts: {
   /** At least the scrollbox's height; the terminal's height will do. */
   screenHeight: Accessor<number>;
   overscan?: number;
+  /** The line of an item taller than the screen that a scroll to it shows (`scrollDeltaFor`'s `focus`). */
+  focusLine?: (index: number) => number;
 }) {
   const overscan = opts.overscan ?? OVERSCAN;
   const offsets = createMemo(() => {
@@ -61,7 +63,8 @@ export function useScrollWindow(opts: {
     if (!Number.isFinite(height) || height <= 0) return false;
     const itemTop = o ? o[index] : index;
     const itemHeight = o ? o[index + 1] - o[index] : 1;
-    const delta = scrollDeltaFor(itemTop, itemHeight, box.scrollTop, height, padding);
+    const focus = untrack(() => opts.focusLine?.(index));
+    const delta = scrollDeltaFor(itemTop, itemHeight, box.scrollTop, height, padding, focus);
     if (delta !== 0) box.scrollBy({ x: 0, y: delta });
     return true;
   }

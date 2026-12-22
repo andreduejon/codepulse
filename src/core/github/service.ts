@@ -199,13 +199,15 @@ export function createGitHubService(ports: GitHubServicePorts) {
       batches.map(batch => ports.api.fetchCIDataForSHAs(repo, token, batch, { signal })),
     );
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return { firstError: null, failedSHAs: [] };
-    const failed = results.find(r => r.error);
+    // A refused token in any batch wins over another batch's error: it freezes polling and says so.
+    const failed = results.find(r => r.failure === "auth") ?? results.find(r => r.error);
     const firstError = failed?.error ?? null;
     const failedSHAs: string[] = [];
     // A batch that failed on a later page has the commits read whole before it: only the rest failed.
     for (let i = 0; i < results.length; i++)
       if (results[i]?.error) failedSHAs.push(...(results[i]?.incomplete ?? batches[i] ?? []));
     const failedShaSet = new Set(failedSHAs);
+    const cutShort = new Set(results.flatMap(result => (result.error ? [] : (result.incomplete ?? []))));
 
     // Merge all batch results (include successful batches even if others errored)
     const allRuns: GitHubWorkflowRun[] = [];
@@ -214,7 +216,10 @@ export function createGitHubService(ports: GitHubServicePorts) {
     for (const sha of shas) {
       if (failedShaSet.has(sha)) continue;
       const incoming = newCommitData.get(sha)?.runs ?? [];
-      const existing = commitDataCache.get(sha)?.runs ?? [];
+      // A commit's runs read whole: one still running it no longer lists finished and was deleted, not running on.
+      const existing = (commitDataCache.get(sha)?.runs ?? []).filter(
+        run => cutShort.has(sha) || isTerminalGitHubRun(run),
+      );
       commitDataCache.set(sha, { sha, runs: mergeGitHubRuns(existing, incoming) });
     }
     ports.onDataChange();
@@ -313,7 +318,16 @@ export function createGitHubService(ports: GitHubServicePorts) {
     // The pull requests on the first fetch and on a Reload (a refresh reads them again too), beside the runs: they
     // never hold up what the runs say.
     if (!pulls.read() || retry) void pulls.fetch(signal, true);
-    if (unqueried.length === 0) return lifecycle().noteFetchStarted();
+    if (unqueried.length === 0) {
+      lifecycle().noteFetchStarted();
+      if (!retry || app.status().kind !== "error") return;
+      // A Reload with no commit to ask about (an empty or unreadable graph): an earlier error no longer stands, unless
+      // there is still no token.
+      const token = await ports.token.get(ports.config());
+      if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+      app.setStatus(token ? providerIdle() : providerError(missingToken()));
+      return;
+    }
     if (showStatus) app.setStatus(providerLoading());
     try {
       const { firstError, failure, failedSHAs } = await fetchForSHAs(unqueried, signal);
@@ -348,10 +362,11 @@ export function createGitHubService(ports: GitHubServicePorts) {
     // where a workflow may have started since (a deploy, a re-run): one query for both.
     const runningSHAs = collectRunningSHAs(app.badges());
     const shas = [...new Set([...runningSHAs, ...collectTopSHAs(app.graphRows(), ports.config().fetchDepth)])];
+    // A Reload reads them whole: what an update since doesn't tell (one deleted, or out of the token's sight) shows.
+    // Also with no commit to ask about: the pull requests don't need the graph.
+    void pulls.fetch(signal, retry);
     if (shas.length === 0) return lifecycle().noteRefreshSettled();
     try {
-      // A Reload reads them whole: what an update since doesn't tell (one deleted, or out of the token's sight) shows.
-      void pulls.fetch(signal, retry);
       const { firstError, failure } = await fetchForSHAs(shas, signal);
       if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
       lifecycle().noteRefreshSettled();

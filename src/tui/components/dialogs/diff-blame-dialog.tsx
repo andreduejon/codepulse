@@ -1,5 +1,5 @@
 import type { ScrollBoxRenderable } from "@opentui/core";
-import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show } from "solid-js";
 import { isUncommittedBlame, oldLineOf } from "../../../core/git/diff";
 import type { BlameLine, DiffTarget, FileContent, FileDiff } from "../../../core/git/types";
 import { useGit } from "../../context/ports";
@@ -86,6 +86,8 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
   /** Tracks which target already triggered lazy blame fetch. */
   let blameFetchedForKey: string | null = null;
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  /** A quiet read's lines replace the ones shown: the scroll stays where it is. */
+  let keepScroll = false;
 
   const targetKey = () =>
     `${props.target.source}:${props.target.base ?? ""}:${props.target.commitHash}:${props.target.filePath}`;
@@ -99,27 +101,51 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     empty: T;
     setLoading: (busy: boolean) => void;
     setError: (err: string | null) => void;
+    /** What shows stays until the answer replaces it: no "reading", and the scroll where it is. */
+    quiet?: boolean;
   }) => {
     const request = startAbortableRequest(opts.slot);
-    opts.setLoading(true);
+    if (!opts.quiet) opts.setLoading(true);
     opts.setError(null);
+    const setData = (value: T) => {
+      keepScroll = !!opts.quiet;
+      try {
+        opts.setData(value);
+      } finally {
+        keepScroll = false;
+      }
+    };
     try {
       const result = await opts.fetch(request.controller.signal);
-      if (isActiveAbortableRequest(opts.slot, request)) opts.setData(result);
+      if (isActiveAbortableRequest(opts.slot, request)) setData(result);
     } catch (err) {
       if (isActiveAbortableRequest(opts.slot, request)) {
-        opts.setData(opts.empty);
+        setData(opts.empty);
         opts.setError(err instanceof Error ? err.message : String(err));
       }
     } finally {
+      // A quiet read ends a read it replaced too.
       if (isActiveAbortableRequest(opts.slot, request)) opts.setLoading(false);
       finishAbortableRequest(opts.slot, request);
     }
   };
 
+  const readDiff = (quiet = false) => {
+    const { commitHash, filePath, source, base } = props.target;
+    void runRequest({
+      slot: diffRequestState,
+      fetch: signal => git.getFileDiff(state.repoPath(), commitHash, filePath, source, signal, base),
+      setData: setDiff,
+      empty: null,
+      setLoading,
+      setError: setDiffError,
+      quiet,
+    });
+  };
+
   // Re-fetch blame when navigating files if blame is visible
   createEffect(() => {
-    const { commitHash, filePath, source, base } = props.target;
+    props.target;
     fileFetchedForKey = null;
     // Reset blame data for new file (but preserve visibility toggle)
     blameFetchedForKey = null;
@@ -131,17 +157,10 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     setBlameLoading(false);
     setFileError(null);
     setBlameError(null);
-    void runRequest({
-      slot: diffRequestState,
-      fetch: signal => git.getFileDiff(state.repoPath(), commitHash, filePath, source, signal, base),
-      setData: setDiff,
-      empty: null,
-      setLoading,
-      setError: setDiffError,
-    });
+    readDiff();
   });
 
-  const fetchFileContent = () => {
+  const fetchFileContent = (quiet = false) => {
     if (fileFetched()) return;
     fileFetchedForKey = targetKey();
     const { commitHash, filePath, source, base } = props.target;
@@ -152,11 +171,12 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
       empty: null,
       setLoading: setFileLoading,
       setError: setFileError,
+      quiet,
     });
   };
 
   // ── Lazy blame fetch ───────────────────────────────────────────────
-  const fetchBlame = () => {
+  const fetchBlame = (quiet = false) => {
     if (blameFetched()) return;
     blameFetchedForKey = targetKey();
     const { commitHash, filePath, source, base } = props.target;
@@ -167,8 +187,27 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
       empty: [],
       setLoading: setBlameLoading,
       setError: setBlameError,
+      quiet,
     });
   };
+
+  // An uncommitted file's diff, whole file and blame are read again with the working tree (a refresh, the Uncommitted
+  // row gone with the last change), quietly: else the diff stays the file as it was, beside a blame of the file now.
+  createEffect(
+    on(
+      [state.workingTreeReads, state.commits],
+      () => {
+        const { source } = props.target;
+        if (source !== "unstaged" && source !== "staged" && source !== "untracked") return;
+        fileFetchedForKey = null;
+        blameFetchedForKey = null;
+        readDiff(true);
+        if (fullFileMode()) fetchFileContent(true);
+        if (showBlame()) fetchBlame(true);
+      },
+      { defer: true },
+    ),
+  );
 
   createEffect(() => {
     props.target;
@@ -257,7 +296,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
 
   createEffect(() => {
     filteredLines();
-    scrollboxRef?.scrollTo(0);
+    if (!keepScroll) scrollboxRef?.scrollTo(0);
   });
 
   // ── File navigation ────────────────────────────────────────────────

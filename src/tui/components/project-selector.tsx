@@ -15,6 +15,7 @@ import {
   isRepoRow,
   isSelectableProjectSelectorRow,
   type ProjectSelectorRow,
+  shortPath,
 } from "../utils/project-selector-rows";
 import { scrollElementIntoView } from "../utils/scroll";
 import { clipLeft } from "../utils/terminal-text";
@@ -235,7 +236,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
             <MessageBox
               kind="info"
               message={props.message ?? ""}
-              detail={props.messagePath ? props.messagePath.replace(system.homeDirectory(), "~") : undefined}
+              detail={props.messagePath ? shortPath(props.messagePath, system.homeDirectory()) : undefined}
             />
           </box>
           <box height={1} />
@@ -360,7 +361,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
           <box height={1} />
           {/* Which way the list has more at the left, the version at the right, within the card */}
           <box flexDirection="row" paddingX={4}>
-            <Show when={pathError()} fallback={<MoreMarker text={scrollMore.more()} />}>
+            {/* The path field's error: back on the list, which way it has more. */}
+            <Show when={pathFocused() && pathError()} fallback={<MoreMarker text={scrollMore.more()} />}>
               {error => (
                 <text wrapMode="none" fg={t().error}>
                   {error()}
@@ -387,7 +389,8 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                 desc: pathFocused() && hasRepos() ? " list" : props.currentRepo ? " back" : " quit",
                 onClick: handleEscape,
               },
-              { key: "q", desc: " quit", onClick: quit },
+              // In the path field q is typed.
+              ...(pathFocused() ? [] : [{ key: "q", desc: " quit", onClick: quit }]),
             ]}
           />
         </box>

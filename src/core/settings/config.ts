@@ -391,18 +391,35 @@ export function withoutRepoSettings(document: Record<string, unknown>, repoKey: 
 
 /**
  * The settings a repository lacks, from the defaults: what to write so the file shows every setting. Never a value
- * the repository already has. Null when nothing is missing.
+ * the repository already has, nor one its entry in the file (`written`) holds that the app refused: that stays for its
+ * owner to correct, as its warning says. Null when nothing is missing.
  */
-export function missingDefaults(existing: CodepulseConfig, providers: Providers): CodepulseConfig | null {
+export function missingDefaults(
+  existing: CodepulseConfig,
+  providers: Providers,
+  written: Record<string, unknown> = {},
+): CodepulseConfig | null {
   const defaults = defaultConfig();
   // Build a partial config containing only the fields missing from the existing entry
   const missing: CodepulseConfig = {};
   for (const key of BACKFILL_KEYS) {
-    if (existing[key] === undefined) (missing as Record<string, unknown>)[key] = defaults[key];
+    if (existing[key] === undefined && written[key] === undefined)
+      (missing as Record<string, unknown>)[key] = defaults[key];
   }
   for (const provider of providers) {
-    const section = missingSettings(provider.settings, existing.providers?.[provider.key]);
-    if (section) missing.providers = { ...missing.providers, [provider.key]: section as ProviderSection };
+    // A section, or `providers`, the file has that is no object keeps all of its fields.
+    const writtenSection = isRecord(written.providers) ? written.providers[provider.key] : written.providers;
+    const lacking = Object.entries(missingSettings(provider.settings, existing.providers?.[provider.key]) ?? {}).filter(
+      ([field]) => (isRecord(writtenSection) ? writtenSection[field] : writtenSection) === undefined,
+    );
+    if (lacking.length > 0)
+      missing.providers = { ...missing.providers, [provider.key]: Object.fromEntries(lacking) as ProviderSection };
   }
   return Object.keys(missing).length > 0 ? missing : null;
+}
+
+/** A repository's entry as the document holds it, unchecked: none, empty. */
+export function repoEntryIn(document: Record<string, unknown>, repoKey: string): Record<string, unknown> {
+  const entry = reposOf(document)?.[repoKey];
+  return isRecord(entry) ? entry : {};
 }

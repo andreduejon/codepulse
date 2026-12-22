@@ -365,6 +365,43 @@ test("a Build started again under its name has its own log, not the deleted buil
   expect(await h.service.loadBuildLog(old)).toBe("kept by name");
 });
 
+test("a pod or build OpenShift replaced under its name gives no log: the log read by name is the new one's", async () => {
+  const h = harness();
+  const written: string[] = [];
+  h.cache.writeLog = async (_repo, _sha, _namespace, name) => {
+    written.push(name);
+  };
+  let uid = "new";
+  const follow = mock(async () => {});
+  Object.assign(h.api, {
+    fetchOpenShiftPodLog: mock(async () => "the new pod's log"),
+    fetchOpenShiftBuildLog: mock(async () => "the new build's log"),
+    followOpenShiftLog: follow,
+    fetchOpenShiftObject: mock(async () => ({ metadata: { uid } })),
+  });
+  const pod: OpenShiftResource = {
+    ...build,
+    id: "Pod:ns:app",
+    kind: "Pod",
+    name: "app",
+    status: "running",
+    uid: "old",
+  };
+  await expect(h.service.loadPodLog(pod)).rejects.toThrow(OPENSHIFT_BANNER.replaced("Pod", "app"));
+  await expect(h.service.followLog(pod, new AbortController().signal, () => {})).rejects.toThrow(
+    OPENSHIFT_BANNER.replaced("Pod", "app"),
+  );
+  expect(follow).not.toHaveBeenCalled();
+  await expect(h.service.loadBuildLog({ ...build, uid: "old" }, true)).rejects.toThrow(
+    OPENSHIFT_BANNER.replaced("Build", "app-1"),
+  );
+  // Not kept as the old build's log.
+  expect(written).toEqual([]);
+  uid = "old";
+  expect(await h.service.loadPodLog(pod)).toBe("the new pod's log");
+  expect(await h.service.loadBuildLog({ ...build, uid: "old" }, true)).toBe("the new build's log");
+});
+
 test("a warning about an older commit only shown from the cache is saved without marking it as used", async () => {
   const h = harness();
   const OLD = "d".repeat(40);

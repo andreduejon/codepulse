@@ -293,11 +293,9 @@ export function useDashboard(
   };
   /**
    * Keep the selected event (Enter, its details taken): until then the cursor follows the newest event, and a newer
-   * one read in would take the place of the one being looked at.
+   * one read in would take the place of the one being looked at. The row shown, not a key a filter now hides.
    */
-  const pin = () => {
-    if (selectedKey() === null) select(cursor());
-  };
+  const pin = () => select(cursor());
   /** Counted once for what shows and when it was last left: the command bar reads it at each draw. */
   const newSince = createMemo(() => eventsSince(shown(), opts.seen?.(), (opts.now ?? coarseNow)()));
 

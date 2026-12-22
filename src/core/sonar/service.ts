@@ -132,8 +132,8 @@ export interface SonarApiPort {
  */
 export interface SonarCachePort extends ShaCachePort<SonarCacheEntry> {
   readIssues: (repoPath: string, sha: string, analysis: string) => Promise<SonarIssues | null>;
-  /** Kept only while the commit's entry is: an evicted commit's issues aren't written. */
-  writeIssues: (repoPath: string, sha: string, analysis: string, issues: SonarIssues) => Promise<void>;
+  /** Kept only while the commit's entry is: an evicted commit's issues aren't written. Whether they were. */
+  writeIssues: (repoPath: string, sha: string, analysis: string, issues: SonarIssues) => Promise<boolean>;
 }
 
 /**
@@ -503,7 +503,7 @@ export function createSonarService(ports: SonarServicePorts) {
     const candidates = reads.flatMap(([, read]) =>
       read.branches.flatMap(branch => {
         const analysis = branch.latest ? store.analyses.get(branch.latest) : undefined;
-        return analysis && analysis.sonarBranch !== null && !store.issues.has(analysis.key) ? [analysis] : [];
+        return analysis && analysis.sonarBranch !== null && !store.knowsIssues(analysis.key) ? [analysis] : [];
       }),
     );
     let refused: string | null = null;
@@ -512,7 +512,7 @@ export function createSonarService(ports: SonarServicePorts) {
       const kept = await ports.cache().readIssues(repoPath, analysis.sha, analysis.key);
       if (!current()) return;
       if (kept) {
-        store.keepIssues(analysis.key, kept);
+        store.keepIssues(analysis.key, kept, true);
         return;
       }
       if (store.isNewest(analysis) !== true) return;
@@ -603,7 +603,7 @@ export function createSonarService(ports: SonarServicePorts) {
         return held ? { kind: "issues", issues: held } : { kind: "stale" };
       }
       store.keepIssues(key, issues);
-      await ports.cache().writeIssues(repoPath, analysis.sha, key, issues);
+      if (await ports.cache().writeIssues(repoPath, analysis.sha, key, issues)) store.issuesSaved(key, issues);
       return { kind: "issues", issues };
     })();
     self.promise = promise;
@@ -751,11 +751,11 @@ export function createSonarService(ports: SonarServicePorts) {
     const epoch = lifecycle().getEpoch();
     const repoPath = app.repoPath();
     const current = () => !signal?.aborted && lifecycle().isCurrent(epoch, repoPath);
-    let held = store.issues.get(analysis.key);
+    let held = store.issuesOf(analysis.key);
     if (!held) {
       held = (await ports.cache().readIssues(repoPath, analysis.sha, analysis.key)) ?? undefined;
       if (!current()) return { kind: "unknown" };
-      if (held) store.keepIssues(analysis.key, held);
+      if (held) store.keepIssues(analysis.key, held, true);
     }
     const newest = store.isNewest(analysis);
     if (held && !(force && newest === true)) return { kind: "issues", issues: held };

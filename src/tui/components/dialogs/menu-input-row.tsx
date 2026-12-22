@@ -111,6 +111,7 @@ export const renderEditable = (v: MenuRowsView, item: EditableItem, idx: () => n
           input={() => (
             <input
               width={VALUE_COL_WIDTH + HOTKEY_COL_WIDTH}
+              maxLength={item.maxLength}
               {...editInputProps(v, item.placeholder, v.t().backgroundElementActive, v.t().backgroundElementActive)}
             />
           )}

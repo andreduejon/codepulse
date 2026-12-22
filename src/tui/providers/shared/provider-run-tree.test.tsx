@@ -163,6 +163,23 @@ test("Reload commit refreshes the jobs and steps of an expanded run that was sti
   });
 });
 
+test("Reload commit that answers after the tree closed reads no jobs again", async () => {
+  const reloaded = deferred();
+  await withSetup(await renderTree({ onReloadCommit: () => reloaded.promise }), async t => {
+    t.setCursor(1);
+    t.navRef.activateCurrentItem();
+    await t.settle();
+    expect(t.fetchJobs).toHaveBeenCalledTimes(1);
+    t.setCursor(0);
+    t.navRef.activateCurrentItem();
+    t.setMounted(false);
+    await t.settle();
+    reloaded.resolve();
+    await t.settle();
+    expect(t.fetchJobs).toHaveBeenCalledTimes(1);
+  });
+});
+
 test("rows give names and marks only; a passed job is one row, a failed or running one lists its steps", async () => {
   const step = (id: string, name: string, conclusion: string, completedAt = "2026-01-01T00:01:30Z") => ({
     id,
