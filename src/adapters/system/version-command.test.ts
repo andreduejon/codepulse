@@ -68,6 +68,18 @@ test("a version command out of time is stopped with what it started, also what h
   await waitFor(() => !running(tool));
 });
 
+test("a version command out of time is stopped even where stopping its tree fails (no taskkill)", async () => {
+  const at = await root();
+  // Off Windows, taskkill.exe isn't there: stopping the tree fails as a taskkill that fails does.
+  const result = await runVersionCommand([process.execPath, "-e", "setInterval(() => {}, 1000)"], {
+    root: at,
+    platform: "win32",
+    timeoutMs: 500,
+  });
+  expect(result.exitCode).not.toBe(0);
+  expect(await readdir(at)).toEqual([]);
+});
+
 test("on Windows a .cmd or .bat launcher runs through cmd.exe with its path and fixed arguments only", async () => {
   expect(batchCommand("C:\\Program Files\\Maven\\bin\\mvn.cmd", ["--version"])).toEqual([
     "cmd.exe",

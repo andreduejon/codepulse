@@ -293,6 +293,14 @@ test("native wheel and keyboard share scroll position and suspend/resume sticky 
   });
 });
 
+test("an object read that answers nothing says so, not as a numbered null", async () => {
+  await withSetup(await renderResource("Pod", { object: null }), async d => {
+    await d.key("c");
+    await waitForFrame(d, "No object.");
+    expect(d.frame()).not.toMatch(/\b1 {2}null/);
+  });
+});
+
 test("a failed log shows its reason in an error box, and an empty log says so, neither as numbered lines", async () => {
   await withSetup(
     await renderResource("Build", {

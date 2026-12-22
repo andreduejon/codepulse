@@ -31,15 +31,18 @@ export interface SnykGraphColumnProps {
 
 /**
  * What a scan's time says under the mouse: when it ran, as other times do. A stale one's date is in the warning colour,
- * as on its row, and after a blank line it says its counts may be out of date. Also the Dashboard's, for a scan event.
+ * as on its row, and after a blank line it says its counts may be out of date. A partial one's says what its `?` means.
+ * Also the Dashboard's, for a scan event.
  */
-export function snykScanTimeTip(scannedAt: string | number, stale: boolean): HoverTipContent {
+export function snykScanTimeTip(scannedAt: string | number, stale: boolean, partial = false): HoverTipContent {
   const when = formatDateTime(scannedAt);
-  if (!stale) return { text: when };
-  return {
-    text: `${when}\n\nNew vulnerabilities may have been published since last scan. Rescan commit.`,
-    marked: { part: when, color: theme => theme.warning },
-  };
+  const text = [
+    when,
+    ...(stale ? ["New vulnerabilities may have been published since last scan. Rescan commit."] : []),
+    ...(partial ? ["? Partial scan: some projects failed. The counts cover the others."] : []),
+  ].join("\n\n");
+  if (!stale) return { text };
+  return { text, marked: { part: when, color: theme => theme.warning } };
 }
 
 const SEVERITIES: { severity: SnykSeverity; label: string }[] = [
@@ -130,23 +133,24 @@ export function SnykScanColumn(props: Readonly<SnykGraphColumnProps & { scanning
     stale() && !props.dimmed
       ? t().warning
       : providerTextColor(t(), props.active, props.dimmed, label() === UNCOMMITTED_PLACEHOLDER);
+  /** The time and its `?` say the same under the mouse: when it ran, and what makes it stale or partial. */
+  const showTip = (event: MouseEvent) =>
+    hoverTip(event.target, props.scan ? snykScanTimeTip(props.scan.scannedAt, stale(), partial()) : null);
 
   return (
     <box flexShrink={0} width={props.width} overflow="hidden" flexDirection="row">
-      <text
-        fg={fg()}
-        wrapMode="none"
-        flexShrink={1}
-        onMouseOver={(event: MouseEvent) =>
-          hoverTip(event.target, props.scan ? snykScanTimeTip(props.scan.scannedAt, stale()) : null)
-        }
-        onMouseOut={() => hoverTip(null)}
-      >
+      <text fg={fg()} wrapMode="none" flexShrink={1} onMouseOver={showTip} onMouseOut={() => hoverTip(null)}>
         {/* The partial `?` keeps its two columns. */}
         {truncateCells(label(), props.width - (partial() ? 2 : 0))}
       </text>
       {partial() ? (
-        <text flexShrink={0} wrapMode="none" fg={props.dimmed ? t().foregroundMuted : t().warning}>
+        <text
+          flexShrink={0}
+          wrapMode="none"
+          fg={props.dimmed ? t().foregroundMuted : t().warning}
+          onMouseOver={showTip}
+          onMouseOut={() => hoverTip(null)}
+        >
           {" ?"}
         </text>
       ) : null}

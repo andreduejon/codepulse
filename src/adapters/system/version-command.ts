@@ -111,7 +111,8 @@ export async function runVersionCommand(
     let timedOut = false;
     const deadline = setTimeout(() => {
       timedOut = true;
-      void killTree(proc.pid, platform);
+      // A taskkill that failed leaves the command running: it is stopped itself then, or its end is waited for forever.
+      void killTree(proc.pid, platform).then(() => proc.kill("SIGKILL"));
     }, options.timeoutMs ?? TIMEOUT_MS);
     const exited = await proc.exited;
     clearTimeout(deadline);
