@@ -34,3 +34,7 @@ theme. Every provider but Git stays off by default.
   in the address it prints) that serves the Dashboard to a browser and pushes its changes over a WebSocket. Core and
   the adapters are shared with the terminal, the server is an adapter of its own. The graph and the providers' tabs
   come after the Dashboard.
+- **The UI text rules as a check:** a test that reads the text in `src/tui` (and the help and setting explanations)
+  and refuses what the rules forbid: `...` instead of `…`, a semicolon, American spellings (`color`, `canceled`,
+  `-ize`), abbreviations but durations. Today only a reviewer catches them. Identifiers and colour names in code are
+  left alone: only the strings a user reads count.
