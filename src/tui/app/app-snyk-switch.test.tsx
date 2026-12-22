@@ -14,18 +14,30 @@ import App from "./app";
 
 const shop = "/repo/shop";
 const web = "/repo/web";
-const [first, webTip, moved] = ["a", "b", "c"].map(char => char.repeat(40)) as [string, string, string];
+const [first, webTip, moved, nextTip] = ["a", "b", "c", "d"].map(char => char.repeat(40)) as [
+  string,
+  string,
+  string,
+  string,
+];
 /** A year old: stale. */
 const staleScan = (sha: string) => makeSnykScan({ sha, scannedAt: "2025-01-01T00:00:00.000Z" });
 
 /**
- * The shop and web apps, Snyk scanning the shop's `main` while `snyk.enabled`. Git's branch read of the shop is held
- * once its `main` has moved, until `branchesRead` resolves.
+ * The shop and web apps, Snyk scanning the shop's `autoScanBranches` (`main`, not `next`) while `snyk.enabled`, which
+ * a Save writes. Git's branch read of the shop is held once its `main` has moved, until `branchesRead` resolves; with
+ * `holdFirst`, the scan of `main`'s first tip until `firstScanned` resolves.
  */
-async function launch(snyk: { enabled: boolean; readCache: (sha: string) => SnykScanResult | null }) {
+async function launch(snyk: {
+  enabled: boolean;
+  readCache: (sha: string) => SnykScanResult | null;
+  autoScanBranches?: string[];
+  holdFirst?: boolean;
+}) {
   const ports = defaultPorts();
   const repo = { tip: first, subject: "viewing shop" };
   const branchesRead = deferred();
+  const firstScanned = deferred();
   const held = { reading: false };
   const scans: string[] = [];
   const adapters: SnykAdapters = {
@@ -35,6 +47,7 @@ async function launch(snyk: { enabled: boolean; readCache: (sha: string) => Snyk
     readCache: async (_path, sha) => snyk.readCache(sha),
     scan: async options => {
       scans.push(options.sha);
+      if (snyk.holdFirst && options.sha === first) await firstScanned.promise;
       return makeSnykScan({ sha: options.sha, scannedAt: new Date().toISOString() });
     },
   };
@@ -50,10 +63,22 @@ async function launch(snyk: { enabled: boolean; readCache: (sha: string) => Snyk
     load: (path: string) => ({
       config: {
         providers:
-          path === shop ? { snyk: { enabled: snyk.enabled, autoScanBranches: ["main"], rescanStale: true } } : {},
+          path === shop
+            ? {
+                snyk: {
+                  enabled: snyk.enabled,
+                  autoScanBranches: snyk.autoScanBranches ?? ["main"],
+                  rescanStale: true,
+                },
+              }
+            : {},
       },
       warnings: [],
     }),
+    write: (next: { providers?: { snyk?: { enabled?: boolean } } }) => {
+      snyk.enabled = next.providers?.snyk?.enabled ?? snyk.enabled;
+      return true;
+    },
     backfill: () => {},
     display: () => ({ group: "g" }),
     info: (path: string) => ({ ...ports.settings.info(path), hasRepoOverrides: true }),
@@ -72,7 +97,10 @@ async function launch(snyk: { enabled: boolean; readCache: (sha: string) => Snyk
         held.reading = true;
         await branchesRead.promise;
       }
-      return [{ isRemote: false, name: "main", isCurrent: true, lastCommitHash: tipOf(path) }];
+      const main = { isRemote: false, name: "main", isCurrent: true, lastCommitHash: tipOf(path) };
+      return path === shop
+        ? [main, { isRemote: false, name: "next", isCurrent: false, lastCommitHash: nextTip }]
+        : [main];
     },
     getWorkingTreeStatus: async () => null,
     getRemoteUrl: async () => "",
@@ -99,11 +127,13 @@ async function launch(snyk: { enabled: boolean; readCache: (sha: string) => Snyk
     setup,
     scans,
     branchesRead,
+    firstScanned,
     reading: () => held.reading,
     /** `main` moves outside codepulse. */
     move: () => Object.assign(repo, { tip: moved, subject: "new shop head" }),
     dispose: async () => {
       branchesRead.resolve();
+      firstScanned.resolve();
       await setup.dispose();
       title.mockRestore();
     },
@@ -161,6 +191,70 @@ for (const [cached, readCache] of [
       await waitFor(() => scans.length > 0);
       await settle(setup);
       expect(scans).toEqual([moved]);
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test(`Snyk turned on in the setup scans the tip Git reads on its Save, not the one shown before (${cached})`, async () => {
+    const app = await launch({ enabled: false, readCache });
+    const { setup, scans } = app;
+    try {
+      await waitForFrame(setup, "viewing shop");
+      await settle(setup);
+      setup.mockInput.pressKey(":");
+      await setup.mockInput.typeText("setup");
+      setup.mockInput.pressKey("RETURN");
+      await waitForFrame(setup, "codepulse shows the builds");
+      for (let step = 0; step < 10 && !setup.captureCharFrame().includes("vulnerability scans"); step++) {
+        setup.mockInput.pressTab();
+        await settle(setup);
+      }
+      setup.mockInput.pressEnter();
+      await waitForFrame(setup, "Rescan stale");
+      // Outside codepulse, while the setup is open: `main` moves.
+      app.move();
+      for (let at = 0; at < 12; at++) setup.mockInput.pressArrow("right");
+      await waitForFrame(setup, "Changes");
+      setup.mockInput.pressEnter();
+      await waitFor(app.reading);
+      await settle(setup);
+      expect(scans).toEqual([]);
+      app.branchesRead.resolve();
+      await waitForFrame(setup, "new shop head");
+      await waitFor(() => scans.length > 0);
+      await settle(setup);
+      expect(scans).toEqual([moved]);
+    } finally {
+      await app.dispose();
+    }
+  });
+
+  test(`:reload drops the queued scan of a branch taken out of the settings, and scans the tip Git reads (${cached})`, async () => {
+    const snyk = { enabled: true, readCache, autoScanBranches: ["main", "next"], holdFirst: true };
+    const app = await launch(snyk);
+    const { setup, scans } = app;
+    try {
+      await waitForFrame(setup, "viewing shop");
+      // `main`'s scan runs, `next`'s waits behind it.
+      await waitFor(() => scans.length > 0);
+      await settle(setup);
+      expect(scans).toEqual([first]);
+      // Outside codepulse: `next` is taken out of the settings, and `main` moves.
+      snyk.autoScanBranches = ["main"];
+      app.move();
+      setup.mockInput.pressKey(":");
+      await setup.mockInput.typeText("reload");
+      setup.mockInput.pressKey("RETURN");
+      await waitFor(app.reading);
+      app.firstScanned.resolve();
+      await settle(setup);
+      expect(scans).toEqual([first]);
+      app.branchesRead.resolve();
+      await waitForFrame(setup, "new shop head");
+      await waitFor(() => scans.length > 1);
+      await settle(setup);
+      expect(scans).toEqual([first, moved]);
     } finally {
       await app.dispose();
     }

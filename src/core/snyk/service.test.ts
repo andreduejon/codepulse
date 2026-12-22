@@ -671,6 +671,24 @@ describe("Rescan stale", () => {
     }
   });
 
+  test("an automatic scan queued behind another doesn't run once a reload marks the branches for Git to read again", async () => {
+    const other = "d".repeat(40);
+    for (const method of ["autoScanTips", "rescanStaleTips"] as const) {
+      const h = harness("snyk", fixedTokens(), { config: { autoScanBranches: ["main"] } });
+      const manual = h.service.scanCommit(other);
+      await settleSoon();
+      h.service.autoScanTips("/repo", branches);
+      await settleSoon();
+      expect(h.service.isScanning(SHA)).toBe(true);
+      h.service[method]("/repo", [{ ...branches[0], restored: true as const }]);
+      h.finish({ ...result(), sha: other });
+      await manual;
+      await settleSoon();
+      expect(h.scan.mock.calls.map(([call]) => call.sha)).toEqual([other]);
+      expect(h.service.isScanning(SHA)).toBe(false);
+    }
+  });
+
   test("a branch Git deletes while its tip's cached scan is read starts nothing", async () => {
     const h = harness("snyk", fixedTokens(), { config: { autoScanBranches: ["main"] } });
     let read!: (scan: SnykScanResult | null) => void;

@@ -19,7 +19,6 @@ import type { TokenChecks } from "../providers/shared/menu-rows";
 import { lookupOf, sharedSuggestions } from "../settings/provider-suggestions";
 import {
   applyPreferences,
-  changesNeedReload,
   livePreferenceStore,
   type PreferenceChoices,
   preferencesIn,
@@ -68,7 +67,7 @@ export interface GuidedSetupControllerOptions {
   repoPath: Accessor<string>;
   /** What opening it from the app closes first: the dialog it was opened from. */
   closeDialog: () => void;
-  /** Reload as `R` does: after a Save whose preferences the graph reads again. */
+  /** The settings and the graph read again, after every Save: as `:reload` does, without the providers' reload. */
   reloadAll: () => void;
 }
 
@@ -222,7 +221,7 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
     /** Each provider changed: what changed in its section, as the Menu writes it. */
     const changedProviders = modules.flatMap(module => {
       const next = values.providers[module.definition.id];
-      return next ? [{ module, next, changes: settingsChanges(settings.of(module.definition)(), next) }] : [];
+      return next ? [{ module, changes: settingsChanges(settings.of(module.definition)(), next) }] : [];
     });
     const written = settingsPort.write(
       {
@@ -242,15 +241,13 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
       path,
     );
     if (!written) return false;
-    for (const { module, next } of changedProviders) settings.set(module.definition, next);
     if (values.dashboard) settings.setDashboard(values.dashboard);
     if (open.open()?.firstRun) settingsPort.backfill(path);
     open.close();
-    // Each changed one as the Menu changes it. The graph reads again for its own (Page size, Show all branches), and
-    // the group and app name come back with the settings.
+    // Each changed one as the Menu changes it. The providers' settings, the group and app name come back with the
+    // settings, which the reload reads after marking the branches: Snyk scans no tip Git hasn't read again.
     applyPreferences(livePreferences, values.changed);
-    if (changesNeedReload(values.changed)) opts.reloadAll();
-    else settings.reload();
+    opts.reloadAll();
     return true;
   };
 

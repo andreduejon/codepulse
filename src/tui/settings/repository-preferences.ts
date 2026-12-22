@@ -207,10 +207,6 @@ export function applyPreferences(store: PreferenceStore, changed: Partial<Reposi
   }
 }
 
-/** Whether these changes need the graph read again (Page size, Show all branches). */
-export const changesNeedReload = (changed: Partial<RepositoryPreferences>): boolean =>
-  REPOSITORY_PREFERENCES.some(definition => definition.needsReload && Object.hasOwn(changed, definition.key));
-
 /** What the app holds each preference in: its state for the graph's, the repository's settings for the rest. */
 export interface LivePreferenceSources {
   themeName: () => string;

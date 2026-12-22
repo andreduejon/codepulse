@@ -533,8 +533,12 @@ export function createSnykService(ports: SnykServicePorts) {
   /** The configured branches' tips: each new tip's cached scan, else a scan, once. */
   function autoScanTips(repoPath: string, branches: readonly SnykBranch[]): void {
     // Branches shown before Git read them again (a repository shown again, a reload) may have moved since. A Git read
-    // that fails keeps the mark: no automatic scan until the next read succeeds, as intended.
-    if (branches.some(branch => branch.restored)) return;
+    // that fails keeps the mark: no automatic scan until the next read succeeds, as intended. Their tips count as
+    // configured no longer: a queued automatic scan of one is dropped, and Git's read asks again for what is still wanted.
+    if (branches.some(branch => branch.restored)) {
+      session.configuredTips = new Set();
+      return;
+    }
     const settings = ports.config();
     const s = session;
     // Only the tips codepulse opens on have a stale scan scanned again: a branch that moves to one waits for a reload.
@@ -608,7 +612,10 @@ export function createSnykService(ports: SnykServicePorts) {
     ports.token.retry(settings);
     if (!repoPath || repoPath !== app.repoPath() || !isAvailable() || app.suspended()) return;
     // Git hasn't read them yet: its first read is the repository opening, which rescans what is stale.
-    if (branches.some(branch => branch.restored)) return;
+    if (branches.some(branch => branch.restored)) {
+      session.configuredTips = new Set();
+      return;
+    }
     const tips = collectSnykAutoScanTips(branches, settings.autoScanBranches);
     session.configuredTips = new Set(tips);
     for (const sha of tips) {
