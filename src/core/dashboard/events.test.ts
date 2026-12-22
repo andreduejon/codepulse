@@ -519,6 +519,32 @@ describe("OpenShift warnings", () => {
     expect(isOpenShiftWarningEvent(build as DashboardEvent)).toBe(false);
     expect(build?.warning).toBeUndefined();
   });
+
+  test("a build made again under its old name is an event of its own, whichever commit is read first", () => {
+    const build = (sha: string, uid: string, status: "pass" | "fail", updatedAt: string) => ({
+      sha,
+      builds: [
+        {
+          id: "Build:shop-dev:shop-api-1",
+          name: "shop-api-1",
+          namespace: "shop-dev",
+          uid,
+          status,
+          imageRefs: [],
+          commitSha: sha,
+          updatedAt,
+        },
+      ],
+    });
+    const events = openShiftEvents("/repo/shop", [
+      build(SHA, "old", "pass", "2026-03-01T10:00:00Z"),
+      build("b".repeat(40), "new", "fail", "2026-03-02T10:00:00Z"),
+    ]);
+    expect(events.map(event => [event.sha, event.status])).toEqual([
+      [SHA, "pass"],
+      ["b".repeat(40), "fail"],
+    ]);
+  });
 });
 
 describe("event details", () => {
