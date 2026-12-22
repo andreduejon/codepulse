@@ -229,6 +229,38 @@ test("another repository stops the last one's fetch, and isn't shown as fetching
   expect(signal?.aborted).toBe(true);
 });
 
+test("a fetch during a page of older history fetches: the page stops and the fetch's reload brings it", async () => {
+  const h = harness();
+  await h.service.loadData();
+  const getCommits = h.git.getCommits as unknown as ReturnType<typeof mock>;
+  let pageSignal: AbortSignal | undefined;
+  getCommits.mockImplementationOnce(
+    (_repo: string, _options: unknown, given?: AbortSignal) =>
+      new Promise((_done, fail) => {
+        pageSignal = given;
+        given?.addEventListener("abort", () => fail(new Error("aborted")));
+      }),
+  );
+  const page = h.service.loadMoreData();
+  expect(h.app.fetching).toBe(true);
+  const fetching = h.service.handleFetch();
+  expect(h.git.fetchRemote).toHaveBeenCalledTimes(1);
+  expect(pageSignal?.aborted).toBe(true);
+  await Promise.all([page, fetching]);
+  expect(h.app.fetching).toBe(false);
+});
+
+test("after dispose, a load, a page or a fetch runs no Git", async () => {
+  const h = harness();
+  h.service.dispose();
+  await h.service.loadData();
+  await h.service.loadMoreData();
+  await h.service.handleFetch();
+  expect(h.git.getCommits).not.toHaveBeenCalled();
+  expect(h.git.getWorkingTreeStatus).not.toHaveBeenCalled();
+  expect(h.git.fetchRemote).not.toHaveBeenCalled();
+});
+
 test("a fetch that works takes away the last fetch's error, also with nothing new", async () => {
   const h = harness();
   await h.service.loadData();

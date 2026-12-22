@@ -90,6 +90,8 @@ export function createGitDataService(ports: GitDataPorts) {
   let loadMoreAbortCtrl: AbortController | null = null;
   /** The fetch under way: another repository or `dispose` stops it. A fast-forward isn't stopped halfway; it is short. */
   let fetchAbortCtrl: AbortController | null = null;
+  /** The owner is gone: nothing starts any more. */
+  let disposed = false;
 
   async function loadData(
     branch?: string,
@@ -97,6 +99,7 @@ export function createGitDataService(ports: GitDataPorts) {
     silent = false,
     preserveLoaded = false,
   ): Promise<boolean> {
+    if (disposed) return false;
     const path = repoPath();
     // A quiet load that takes over a shown one shows, and ends, its loading: else nothing clears it and the graph stays
     // hidden.
@@ -307,7 +310,7 @@ export function createGitDataService(ports: GitDataPorts) {
   async function loadMoreData() {
     const path = repoPath();
     // Guards: don't load if there's nothing more, or if any fetch/load is already running
-    if (!state.hasMore()) return;
+    if (disposed || !state.hasMore()) return;
     if (state.fetching()) return; // handleFetch in-flight
     if (loadAbortCtrl !== null) return; // loadData in-flight
     if (loadMoreAbortCtrl) return;
@@ -393,7 +396,10 @@ export function createGitDataService(ports: GitDataPorts) {
   async function handleFetch(mode: "fetch" | "pull" = "fetch") {
     const path = repoPath();
     const fastForward = mode === "pull" || (autoFastForward?.() ?? false);
-    if (state.fetching()) return; // guard against double-fetch
+    if (disposed || fetchAbortCtrl) return; // guard against double-fetch
+    // A page of older history stops: the fetch's reload keeps what is loaded, and the graph asks for the page again.
+    loadMoreAbortCtrl?.abort();
+    loadMoreAbortCtrl = null;
     const operation = ++fetchOperation;
     const isCurrent = () => operation === fetchOperation && repoPath() === path;
     const ctrl = new AbortController();
@@ -426,6 +432,7 @@ export function createGitDataService(ports: GitDataPorts) {
       if (!isCurrent()) return;
       showFetchError(bannerOrFallback(err, BANNER.git.fetchFailed, "Git"));
     } finally {
+      if (fetchAbortCtrl === ctrl) fetchAbortCtrl = null;
       if (isCurrent()) actions.setFetching(false);
     }
   }
@@ -438,11 +445,13 @@ export function createGitDataService(ports: GitDataPorts) {
     /** Another repository: a fetch under way stops and no longer writes. */
     newRepository: () => {
       fetchAbortCtrl?.abort();
+      fetchAbortCtrl = null;
       fetchOperation++;
       actions.setFetching(false);
     },
-    /** The owner is gone: running work stops and writes nothing. */
+    /** The owner is gone: running work stops and writes nothing, and nothing starts. */
     dispose: () => {
+      disposed = true;
       loadAbortCtrl?.abort();
       loadMoreAbortCtrl?.abort();
       fetchAbortCtrl?.abort();

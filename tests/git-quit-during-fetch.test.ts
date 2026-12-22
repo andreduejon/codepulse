@@ -9,10 +9,16 @@ import { waitFor } from "../src/testing/wait";
 /**
  * Quitting during a fetch from a remote that never answers: the app ends within seconds, not at the fetch's limit
  * (5 minutes), and leaves no Git or helper (`git-remote-http`, an ssh) running. The quit comes as `q`, or as a signal
- * that OpenTUI answers by closing the screen (Ctrl+C in a terminal, the terminal closing).
+ * that OpenTUI answers by closing the screen (Ctrl+C in a terminal, the terminal closing). `q` from each view: the
+ * providers polling there (Jenkins, OpenShift, Sonar) keep nothing running either.
  */
-for (const how of ["q", "SIGTERM", "SIGHUP"]) {
-  test(`${how} during a fetch stops the fetch and what it started, and the app ends`, async () => {
+const runs = [
+  ...["git", "jenkins", "openshift", "sonar", "dashboard"].map(view => ({ how: "q", view })),
+  { how: "SIGTERM", view: "jenkins" },
+  { how: "SIGHUP", view: "jenkins" },
+];
+for (const { how, view } of runs) {
+  test(`${how} during a fetch in the ${view} view stops the fetch and what it started, and the app ends`, async () => {
     if (process.platform === "win32") return;
     // Accepts, and never answers: as a server behind a firewall that drops what comes after the handshake.
     let connected = false;
@@ -42,7 +48,7 @@ for (const how of ["q", "SIGTERM", "SIGHUP"]) {
       await git("commit", "-q", "-m", "the only commit");
       await git("remote", "add", "origin", url);
       const child = Bun.spawn(
-        [process.execPath, join(import.meta.dir, "fixtures", "quit-during-fetch.fixture.tsx"), repo],
+        [process.execPath, join(import.meta.dir, "fixtures", "quit-during-fetch.fixture.tsx"), repo, view],
         {
           cwd: join(import.meta.dir, ".."),
           stdin: "pipe",
