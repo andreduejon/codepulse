@@ -278,13 +278,27 @@ export function createSonarService(ports: SonarServicePorts) {
       if (point && (point.gate === null || point.gate === "none")) return false;
       return ref.key === listed[0]?.key || point?.gate !== "passed";
     };
-    // The fetch's one limit on gate requests, whatever branch asks.
+    // The fetch's one limit on gate requests, whatever branch asks. An analysis Sonar no longer has (deleted since it
+    // was listed) is left out, not the branch.
     const gates = await Promise.all(
       wanted.map(ref =>
-        needsConditions(ref) ? gateLimit(() => ports.api.gate(server, token, ref.key, signal)) : Promise.resolve(null),
+        needsConditions(ref)
+          ? gateLimit(() =>
+              ports.api.gate(server, token, ref.key, signal).catch((error: unknown) => {
+                if (
+                  signal?.aborted ||
+                  bannerOrFallback(error, SONAR_BANNER.fetchFailed, "Sonar") !== SONAR_BANNER.notFound
+                )
+                  throw error;
+                return "gone" as const;
+              }),
+            )
+          : Promise.resolve(null),
       ),
     );
     wanted.forEach((ref, index) => {
+      const gate = gates[index];
+      if (gate === "gone") return;
       const point = history.get(ref.date);
       const previousRef = before(ref);
       const previous = previousRef
@@ -299,8 +313,8 @@ export function createSonarService(ports: SonarServicePorts) {
         sha: (ref.revision as string).toLowerCase(),
         date: ref.date,
         ...(ref.build ? { build: ref.build } : {}),
-        gate: gates[index]?.gate ?? point?.gate ?? "none",
-        conditions: gates[index]?.conditions ?? [],
+        gate: gate?.gate ?? point?.gate ?? "none",
+        conditions: gate?.conditions ?? [],
         measures: point?.measures ?? EMPTY_MEASURES,
         ...(previous ? { previous } : {}),
         url: sonarProjectPage(server, project, branch.isMain ? null : branch.name),

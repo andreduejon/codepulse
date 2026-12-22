@@ -74,6 +74,14 @@ test("a project a partial scan could not resolve is left out on both sides, not 
   expect(failedInParent?.added.size).toBe(0);
 });
 
+test("a failed project's findings under its lockfile's name are left out too, not listed as fixed or new", () => {
+  const root = finding("SNYK-JS-AXIOS-1", "axios", "0.21.0");
+  const admin = finding("SNYK-JS-MINIMIST-1", "minimist", "1.2.5", { targetFile: "admin/yarn.lock" });
+  const failed = { partial: true, failedProjects: 1, failedTargets: ["admin/package.json"] };
+  expect(compareSnykScans(scanOf([root], failed), scanOf([root, admin]))?.fixed).toEqual([]);
+  expect(compareSnykScans(scanOf([root, admin]), scanOf([root], failed))?.added.size).toBe(0);
+});
+
 test("nothing is compared when a partial scan does not say which projects failed", () => {
   const root = finding("SNYK-JS-AXIOS-1", "axios", "0.21.0");
   expect(compareSnykScans(scanOf([]), scanOf([root], { partial: true, failedProjects: 1 }))).toBeNull();
