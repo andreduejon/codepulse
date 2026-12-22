@@ -91,6 +91,14 @@ test("p lists the next mode on the Dashboard and saves it for the repository; m 
   });
 });
 
+test("ctrl+p and alt+p on the Dashboard neither change its mode nor save it", async () => {
+  await withSetup(await launch({ startView: "dashboard" }), async a => {
+    await a.key("p", { ctrl: true });
+    await a.key("p", { meta: true });
+    expect(configWrite.writeConfig).not.toHaveBeenCalled();
+  });
+});
+
 test("a mode that couldn't be saved still switches, and the Dashboard says it holds for this session only", async () => {
   await withSetup(
     await mountApp({ repo, config: { startView: "dashboard" }, height: 50, writeResult: false }),

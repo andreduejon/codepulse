@@ -96,6 +96,9 @@ describe("deriveJenkinsJobLabel", () => {
   test("URL-decodes segment", () => {
     expect(deriveJenkinsJobLabel({ url: "https://jenkins.example.com/job/my%20job" })).toBe("my job");
   });
+  test("keeps a bare % as it is", () => {
+    expect(deriveJenkinsJobLabel({ url: "https://jenkins.example.com/job/100%_coverage" })).toBe("100%_coverage");
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -1241,7 +1244,7 @@ describe("fetchJenkinsConsoleLog failures", () => {
     try {
       globalThis.fetch = (async () => new Response("nope", { status: 401 })) as unknown as typeof fetch;
       await expect(fetchJenkinsConsoleLog(run, "user", "token")).rejects.toThrow(JENKINS_BANNER.authFailed);
-      globalThis.fetch = (async () => new Response("boom", { status: 500 })) as unknown as typeof fetch;
+      globalThis.fetch = (async () => new Response("boom", { status: 403 })) as unknown as typeof fetch;
       await expect(fetchJenkinsConsoleLog(run, "user", "token")).rejects.toThrow(JENKINS_BANNER.logFailed);
       globalThis.fetch = (async () => new Response("", { status: 200 })) as unknown as typeof fetch;
       expect(await fetchJenkinsConsoleLog(run, "user", "token")).toBe("");
@@ -1331,6 +1334,29 @@ describe("fetchJenkinsRunJobs failures", () => {
       globalThis.fetch = (async () => {
         throw new Error("socket hang up");
       }) as unknown as typeof fetch;
+      const run = {
+        id: "1",
+        name: "app",
+        status: "completed",
+        conclusion: "success",
+        headSha: "a".repeat(40),
+        runNumber: 1,
+        startedAt: null,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        url: "https://jenkins.example.com/job/app/1/",
+        jobLabel: "app",
+        jobUrl: "https://jenkins.example.com/job/app",
+      };
+      expect((await fetchJenkinsRunJobs(run, "user", "token")).error).toBe(JENKINS_BANNER.stagesFailed);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("a stage request Jenkins answers with an error says stages failed", async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () => new Response("boom", { status: 403 })) as unknown as typeof fetch;
       const run = {
         id: "1",
         name: "app",

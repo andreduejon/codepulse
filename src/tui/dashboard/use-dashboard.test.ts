@@ -177,6 +177,22 @@ test("the newest event is selected until one is chosen: Enter or the details kee
   expect(d.state.selected()?.id).toBe("/shop:4");
 });
 
+test("Enter keeps the event it opened while a filter hides the one selected before", async () => {
+  const events = [event("/shop", 5), { ...event("/shop", 10), text: "deploy a" }];
+  const d = dashboard(events);
+  d.setActive(true);
+  await settle();
+  d.state.moveToEnd("first");
+  d.state.setFilter("deploy");
+  expect(d.state.activate()?.id).toBe("/shop:10");
+  events.push({ ...event("/shop", 1), text: "deploy b" });
+  const before = d.loads.length;
+  d.setGraph(1);
+  await waitFor(() => d.loads.length > before);
+  await settle();
+  expect(d.state.selected()?.id).toBe("/shop:10");
+});
+
 test("the details taken (→, a click) keep their event while newer events arrive", async () => {
   const events = [event("/shop", 5)];
   const d = dashboard(events);

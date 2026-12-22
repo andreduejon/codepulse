@@ -156,8 +156,8 @@ const quietly = async <T>(read: () => Promise<T[]>): Promise<T[]> => {
 
 /**
  * One app's events since the window starts (`since`, ms): the commits on its main branch, and the finished runs,
- * builds and scans its providers stored. An older one stale at `now` (a scan, `staleAt`) stays while its commit is a
- * branch's tip: what that branch has is no longer known to be safe. Nothing is fetched.
+ * builds and scans its providers stored. An older one that goes stale (a scan, `staleAt`) stays while its commit is a
+ * branch's tip, to show once stale: what that branch has is no longer known to be safe. Nothing is fetched.
  */
 export async function readAppEvents(
   app: string,
@@ -175,10 +175,9 @@ export async function readAppEvents(
   ]);
   const all = [...main.flatMap(({ commits, branch }) => gitEvents(app, commits, branch.name)), ...stored.flat()];
   const events = all.filter(event => event.time >= since);
-  // Older, but stale now: kept below only on a branch's tip.
-  const stale = all.filter(
-    event => event.time < since && now !== undefined && event.staleAt !== undefined && event.staleAt <= now,
-  );
+  // Older, but stale by the clock: kept below only on a branch's tip. One stale later too, for an open Dashboard to
+  // show then without reading again (`eventsInWindow` hides it until).
+  const stale = all.filter(event => event.time < since && now !== undefined && event.staleAt !== undefined);
   const unnamed = new Set(events.filter(event => !event.branch).map(event => event.sha));
   const scans = events.some(event => event.staleAt !== undefined);
   // Runs of the same thing on their own branch: put in their commits' order, for a pass to fix only what came before.
