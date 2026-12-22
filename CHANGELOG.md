@@ -2,6 +2,65 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Snyk's scans no longer run the repository's Git hooks when they check out a
+  commit. Before, a failing post-checkout hook failed every scan, and every
+  hook ran with the tokens the scan withholds.
+- On Windows, a tool's version check that runs out of time ends even when
+  stopping its processes fails. Before, it could wait forever.
+- `:reload`, Page size and Show all branches keep the selected commit selected
+  and in view. Before, the cursor went to the checked-out branch and the graph
+  to its top.
+- A branch viewed on its own and deleted outside codepulse gives way to the
+  usual graph. Before, its old graph stayed under a `Log failed` that came
+  back after ✕.
+- Blame keeps authors with wide characters, such as Chinese or Japanese names,
+  inside their column, and `blame error` goes when `b` hides the blame.
+  Before, those names spilled out of the column and the error stayed.
+- A refresh at the end of history knows there is no more. Before, each refresh
+  near the bottom ran one more `git log`.
+- An empty untracked file shows `No changes`. Before, it showed an empty hunk.
+- A skipped or queued GitHub job's log says `No log output.` Before, it said
+  `Failed to load log`.
+- An OpenShift object read that answers nothing keeps what was shown, or says
+  `No object.` Before, it showed `1  null`.
+- A time that can't be read shows no duration. Before, it showed `NaNs`.
+- A drag over Menu → Prompts' Copy row while its list is open copies the text
+  and leaves the list open. Before, the list closed as soon as the mouse was
+  pressed.
+- The cache screen's repository rows (name, size and clean-up date) can be
+  dragged over to copy. Before, nothing on them could be selected.
+- Help's footer says `page up/down`. Before, it said `pgup/pgdn`.
+- A field's open list is as wide as its `Last built from …` line needs, up to
+  its room. Before, the list was as narrow as its values and cut that line
+  with room to spare.
+- Closing a pull request file's diff opened from the Dashboard's details in a
+  narrow terminal keeps the cursor on that file. Before, it jumped to another
+  row.
+- At 80 columns, opening or closing the bar with ▴ or ▾ shows no tooltip for
+  the badge that moves under the resting mouse until the mouse moves. Before,
+  a provider badge's tooltip covered the bar straight away.
+- A field's list that holds only its server's line, such as a failure, no
+  longer offers `↑/↓ navigate`. Before, the footer offered it with nothing to
+  move to.
+- The `?` after a partial Snyk scan's time in the graph says what it means
+  under the mouse. Before, nothing on screen explained it.
+- Jenkins Help says Basic authentication. Before, it said Basic auth.
+- A file name with a line break stays on one line in the file list and the
+  diff's title, the break shown as ␊. Before, it took two lines.
+- Help's Dashboard `enter` and `s` rows wrap between words. Before, a line
+  broke inside `(wide)` and `(compact details)`.
+- The guided setup's Copy from shows the whole name while its list is open.
+  Before, the start of a name that fitted was cut, as in
+  `er-notification-service`.
+
+At 80 columns, hiding a provider on the Dashboard still moves the filter badge
+and can cut the repository's name to `…`: what gives way there is a design
+choice, moved to 0.28.0.
+
 ## [0.27.2] - 2026-12-22
 
 ### Fixed
