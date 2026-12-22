@@ -80,6 +80,9 @@ All notable changes to this project will be documented in this file.
 - Cache reads wait out a moment's lock from another codepulse window. Before,
   scanned commits could show as unscanned, cached logs went missing, and the
   Dashboard's badges failed to load.
+- On Windows, a settings change, or the Dashboard's "since you last looked",
+  is saved when another program (a virus scanner, the search indexer) holds
+  the file for a moment. Before, the change could be lost.
 - `r` in a pod's or build's dialog after OpenShift replaced it under the same
   name says so ("OpenShift replaced … Reopen it to see the new one."). Before,
   the dialog showed the new pod's object beside the old pod's events.

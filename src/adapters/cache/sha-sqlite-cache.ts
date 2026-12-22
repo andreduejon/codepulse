@@ -156,8 +156,9 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
         return read();
       } catch (error) {
         const pause = this.registry.writePause(this.root);
-        // A lock that outlasts the pause is no moment's: the read gives up.
-        if (attempt >= BUSY_ATTEMPTS || !isCacheBusyRead(error) || (paused && pause > 0)) throw error;
+        // A lock that outlasts the pause is no moment's: the read gives up. A few milliseconds left is a timer that
+        // fired a moment early (Windows): waited out too.
+        if (attempt >= BUSY_ATTEMPTS || !isCacheBusyRead(error) || (paused && pause > BUSY_READ_WAIT_MS)) throw error;
         paused ||= pause > 0;
         await new Promise(done => setTimeout(done, Math.max(BUSY_READ_WAIT_MS, pause)));
       }

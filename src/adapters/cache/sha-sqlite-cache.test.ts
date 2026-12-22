@@ -883,6 +883,30 @@ test("every read that meets a lock as the file opens waits out the pause after i
   }
 });
 
+test("a read woken a moment before its pause ends (a timer early on Windows) waits that moment out, not giving up", async () => {
+  const root = await cacheRoot();
+  const sha = "d".repeat(40);
+  const registry = new ProviderCacheRegistry();
+  const disk = new ShaSqliteCache<Entry>({ root, provider: "test", isEntry, invalidMessage: "bad", registry });
+  await disk.write("/repo", { sha, value: "kept" });
+  registry.close();
+  const open = registry.database.bind(registry);
+  let opens = 0;
+  spyOn(registry, "database").mockImplementation(at => {
+    opens++;
+    if (opens === 1) throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" });
+    if (opens === 2) throw new CachePausedError();
+    return open(at);
+  });
+  // The first wait is for a pause; woken, 3 ms of it are left.
+  spyOn(registry, "writePause").mockImplementation(() => (opens === 1 ? 20 : opens === 2 ? 3 : 0));
+  try {
+    expect((await disk.read("/repo", sha, { touch: false }))?.value).toBe("kept");
+  } finally {
+    registry.close();
+  }
+});
+
 describe("merge without touch", () => {
   test("writes the merged snapshot and leaves its last access alone; one the cache no longer has stays gone", async () => {
     const root = await cacheRoot();

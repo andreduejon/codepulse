@@ -36,14 +36,16 @@ test("waitFor doesn't count a stalled process against its time: the app couldn't
   let ready = false;
   // The runner stops the process past the wait's whole time; what the app had under way finishes a turn after, behind
   // the poll that was due during the stall (Windows runs due timers before finished I/O).
+  // The stall outlasts the wait (600 ms against 500): a wait counting it would fail. The wait's cap, twice its time,
+  // leaves 400 ms for a slow runner after it.
   setTimeout(() => {
-    const end = performance.now() + 300;
+    const end = performance.now() + 600;
     while (performance.now() < end) {}
     setTimeout(() => {
       ready = true;
     }, 0);
   }, 10);
-  expect(await waitFor(() => ready, { timeoutMs: 200 })).toBe(true);
+  expect(await waitFor(() => ready, { timeoutMs: 500 })).toBe(true);
 });
 
 test("waitFor still fails, with what it waited for, when the app keeps blocking itself", async () => {
