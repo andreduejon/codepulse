@@ -640,7 +640,12 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
       expect(d.frame()).toContain("20 / 23 events");
       await d.click({ x: d.rows()[d.top + 2].indexOf("filter") + 1, y: d.top + 2 });
       expect(d.selected).toEqual(["/repo/web", "mode:search"]);
-      expect(badge(d.top + 2, "filter")?.fg).toEqual(rgba(t.foregroundMuted));
+      // Under the mouse it lightens once a frame shows the hover; moved away, it is muted: nothing filters yet.
+      await d.move();
+      await eventually(async () => {
+        await d.flush();
+        expect(badge(d.top + 2, "filter")?.fg).toEqual(rgba(t.foregroundMuted));
+      });
       d.dashboard.setFilter("github fail");
       await d.flush();
       expect(d.rows()[d.top + 2]).toMatch(/Snyk {3}filter · github fa… {3}20 \/ 23 events\s*$/);
