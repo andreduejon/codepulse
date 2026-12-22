@@ -45,6 +45,7 @@ function harness(pageSize = 3, log: Commit[] = history) {
     rowsSet: 0,
     currentBranch: "",
     workingTreeReads: 0,
+    viewing: null as string | null,
   };
   /** What `git status` answers: a clean tree (null), changes, or a failure. */
   let status: WorkingTreeStatus | null | Error = null;
@@ -54,11 +55,14 @@ function harness(pageSize = 3, log: Commit[] = history) {
   let stashes: Commit[] = [];
   const git = {
     // Copies, as Git gives new ones each time: a load marks its commits (a stash's badge).
-    getCommits: mock(async (_repo: string, options: { maxCount?: number; skip?: number } = {}) =>
-      log
+    getCommits: mock(async (_repo: string, options: { maxCount?: number; skip?: number; branch?: string } = {}) => {
+      if (options.branch && !branches.some(b => b.name === options.branch)) {
+        throw new Error(`fatal: ambiguous argument '${options.branch}': unknown revision`);
+      }
+      return log
         .slice(options.skip ?? 0, (options.skip ?? 0) + (options.maxCount ?? log.length))
-        .map(c => ({ ...c, refs: [...c.refs] })),
-    ),
+        .map(c => ({ ...c, refs: [...c.refs] }));
+    }),
     getBranches: async () => branches,
     getCurrentBranch: mock(async () => "main"),
     getRemoteUrl: async () => remote,
@@ -84,7 +88,7 @@ function harness(pageSize = 3, log: Commit[] = history) {
       stashByParent: () => app.stashes,
       cursorIndex: () => app.cursor,
       selectedCommit: () => app.rows[app.cursor]?.commit ?? null,
-      viewingBranch: () => null,
+      viewingBranch: () => app.viewing,
       error: () => app.error,
       showAllBranches: () => true,
       maxCount: () => pageSize,
@@ -135,6 +139,9 @@ function harness(pageSize = 3, log: Commit[] = history) {
         app.hasMore = hasMore;
       },
       setHistoryError: () => {},
+      setViewingBranch: branch => {
+        app.viewing = branch;
+      },
     },
     batch: fn => fn(),
   });
@@ -439,4 +446,54 @@ test("a refresh that moves HEAD with a change left reads the selected Uncommitte
   expect(isUncommittedHash(h.app.rows[h.app.cursor]?.commit.hash ?? "")).toBe(true);
   expect(h.app.commits[0]?.parents).toEqual([commit(0).hash]);
   expect(h.app.workingTreeReads).toBe(reads + 1);
+});
+
+test("a branch viewed on its own and deleted outside codepulse gives way to the usual graph, with no error", async () => {
+  const h = harness();
+  const branch = (name: string, isCurrent = false): Branch => ({
+    name,
+    isCurrent,
+    isRemote: false,
+    lastCommitHash: "",
+  });
+  h.branches([branch("main", true), branch("feature")]);
+  h.app.viewing = "feature";
+  await h.service.loadData();
+  expect(h.app.rows.length).toBe(3);
+  // `git branch -D feature` in another terminal, then a refresh.
+  h.branches([branch("main", true)]);
+  await h.service.loadData(undefined, undefined, true, true);
+  expect(h.app.viewing).toBeNull();
+  expect(h.app.error).toBeNull();
+  const getCommits = h.git.getCommits as unknown as ReturnType<typeof mock>;
+  expect(getCommits.mock.calls.at(-1)?.[1]).toMatchObject({ branch: undefined, all: true });
+});
+
+test("a branch viewed on its own whose log fails for another reason keeps the view and says so", async () => {
+  const h = harness();
+  h.app.viewing = "main";
+  const getCommits = h.git.getCommits as unknown as ReturnType<typeof mock>;
+  getCommits.mockImplementationOnce(async () => {
+    throw new Error("fatal: bad object");
+  });
+  await h.service.loadData();
+  expect(h.app.viewing).toBe("main");
+  expect(h.app.error).toBe(BANNER.git.logFailed);
+});
+
+test("a quiet refresh at the end of history leaves no more history to read", async () => {
+  const h = harness();
+  await h.service.loadData();
+  await h.service.loadMoreData();
+  expect(h.app.hasMore).toBe(false);
+  await h.service.loadData(undefined, h.app.rows[4]?.commit.hash, true, true);
+  expect(h.app.hasMore).toBe(false);
+  // A commit made since: the history read again as deep stops one short of the end, and the end is further.
+  const log = [...history];
+  const s = harness(3, log);
+  await s.service.loadData();
+  await s.service.loadMoreData();
+  log.unshift(commit(0, [1], [{ name: "main", type: "branch", isCurrent: true }]));
+  await s.service.loadData(undefined, undefined, true, true);
+  expect(s.app.hasMore).toBe(true);
 });

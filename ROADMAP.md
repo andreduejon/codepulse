@@ -12,7 +12,9 @@ theme. Every provider but Git stays off by default.
 ## Later
 
 - **The Dashboard in a narrow terminal:** two rows per event below about 50 columns for the event (commit and branch
-  under it).
+  under it). At 80 columns, hiding a provider moves the filter badge and cuts the repository's name to `…`: shorter
+  mode labels, or the filter somewhere else. A partial Snyk scan's `?` on an event is explained under the mouse, as
+  it is in the graph.
 - **Solid 2,** when `@opentui/solid` supports it (0.9.12 still needs Solid 1). First read how Solid 2 changes what
   `AGENTS.md`'s Solid rules rely on (eager memos, deferred effects, `batch`). Then recheck the workarounds the newer
   OpenTUI may make unneeded: the `WrongContext` closing and the frame timing.
@@ -22,6 +24,21 @@ theme. Every provider but Git stays off by default.
   command.
 - **Performance, the plan's rest:** pull request bytes as one GraphQL query, OpenShift namespaces side by side, a
   Jenkins listing kept per job, history read past the first page in the background.
+- **Performance from the v0.27 review** ([docs/bug-hunt-0.27](docs/bug-hunt-0.27/README.md)), measured before and
+  after with `bun run bench --compare`:
+  - the Dashboard: its Git reads side by side (up to half its opening time), rows without a size listener and width
+    each, only the rows it needs (7 to 9 MB), an ancestry question answered without a map per branch (25 MB for a
+    moment), a key that builds neither the side panel's tab nor every row's key, no reads for a provider turned off;
+  - startup: `git log` before the screen is set up, three `git rev-parse` fewer (about a fifth faster);
+  - the settings file written only when something changed, read once per switch, not nine times; switching back to a
+    cached app without eight Git commands;
+  - a provider's cached commits read and unpacked once, not twice (about twice as fast);
+  - requests side by side where one waits for another for nothing: Sonar's projects and the first load's issues,
+    OpenShift's warnings and a cold start's extra build request, a pull request's two fetches, Jenkins' stages and
+    test report;
+  - a CI log's lines parsed through a fast path (a third off a 20,000-line log), the logs of jobs visited let go
+    before the dialog closes;
+  - a commit's Files list drawing only the rows in view, a long history without its one-element arrays.
 - **Scans without opening codepulse:** `codepulse scan [repo] [--branch …]` for cron, `launchd` or Task Scheduler.
   It scans each branch tip that has no cached scan into the same cache, so codepulse shows it at once when it opens,
   prints one line per branch and exits 0 when clean, 1 with findings and 2 when a scan fails. The default branches are

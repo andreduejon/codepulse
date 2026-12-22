@@ -150,8 +150,8 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
   /** The field's own room for the list's content: its width less the list's frame and padding. */
   const fieldInner = () => Math.max(1, props.width + (props.listOverhang ?? 0) - 4);
   /**
-   * The list's content: as wide as the field, wider only as its longest value, header, muted line or `↑↓ more` needs,
-   * up to its room. Measured on all it offers, so narrowing it by typing doesn't change it.
+   * The list's content: as wide as the field, wider only as its longest value, header, muted line, `about` or
+   * `↑↓ more` needs, up to its room. Measured on all it offers, so narrowing it by typing doesn't change it.
    */
   const inner = createMemo(() => {
     const whole = dropdownList(props.suggestions, "").lines;
@@ -159,13 +159,23 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       MORE_WIDTH,
       props.status?.length ?? 0,
       ...whole.map(line => ("header" in line ? line.header.length : 0)),
-      ...props.suggestions.map(s => Math.max(shownOf(s).length + noteWidth(s), s.group?.length ?? 0)),
+      ...props.suggestions.map(s =>
+        Math.max(shownOf(s).length + noteWidth(s), s.group?.length ?? 0, props.showAbout ? (s.about?.length ?? 0) : 0),
+      ),
     );
     return Math.max(fieldInner(), Math.min(longest, props.listRoom ?? fieldInner()));
   });
 
   const listState = (): ListState =>
-    shown() ? (index() >= 0 ? "chosen" : "open") : listable() && !props.readOnly ? "closed" : "none";
+    shown()
+      ? index() >= 0
+        ? "chosen"
+        : items().length > 0
+          ? "open"
+          : "empty"
+      : listable() && !props.readOnly
+        ? "closed"
+        : "none";
   createEffect(() => props.onListChange?.(listState()));
   createEffect(() => props.onChosen?.(shown() ? (items()[index()] ?? null) : null));
   onCleanup(() => props.onChosen?.(null));
@@ -281,10 +291,13 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
             </box>
           }
         >
-          <box width={inputWidth()} paddingX={1} backgroundColor={t().backgroundElementActive}>
+          {/* No padding at its right: OpenTUI keeps a column after the cursor, a fifth of the width without `scrollMargin`,
+              so a value that fits would lose its start. */}
+          <box width={inputWidth()} paddingLeft={1} backgroundColor={t().backgroundElementActive}>
             <input
               focused
-              width={Math.max(1, inputWidth() - 2)}
+              width={Math.max(1, inputWidth() - 1)}
+              scrollMargin={0}
               value={value()}
               placeholder={props.placeholder}
               maxLength={props.maxLength}

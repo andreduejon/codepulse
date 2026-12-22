@@ -1,4 +1,5 @@
 import type { FileChange } from "../../core/git/types";
+import { showControls } from "./terminal-text";
 
 /** Tree node for building the file tree structure */
 export interface FileTreeNode {
@@ -99,7 +100,7 @@ export function flattenFileTree(root: FileTreeNode, collapsedDirs: ReadonlySet<s
       rows.push({
         prefix,
         connector,
-        name: isDir ? `${child.name}/` : child.name,
+        name: showControls(isDir ? `${child.name}/` : child.name),
         isDir,
         dirPath: isDir ? child.fullPath : node.fullPath,
         file: child.file,

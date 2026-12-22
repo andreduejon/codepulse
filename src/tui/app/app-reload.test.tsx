@@ -50,7 +50,7 @@ function serverList() {
 
 async function launch(opts: MountAppOptions = {}) {
   const watched = watchReloads();
-  const loadData = mock(async () => {});
+  const loadData = mock(async (..._args: unknown[]) => {});
   const app = await mountApp({
     commits,
     height: 70,
@@ -206,6 +206,21 @@ test("changing Page size on the Dashboard reads only the graph: no provider relo
     await settle();
     expect(a.refreshes).toEqual([]);
     expect(a.reloads).toEqual([]);
+  });
+});
+
+test(":reload and Page size keep the selected commit selected", async () => {
+  const two = [...commits, makeCommit({ hash: "b".repeat(40), subject: "older commit" })];
+  await withSetup(await launch({ commits: two }), async a => {
+    await a.key("j");
+    await waitFor(() => a.state.selectedCommit()?.hash === "b".repeat(40));
+    await command(a, "reload");
+    await waitFor(() => a.loadData.mock.calls.length === 1);
+    expect(a.loadData.mock.calls[0]).toEqual([undefined, "b".repeat(40), false, true]);
+    await openPreference(a, "Page size");
+    await a.click("Page size");
+    await waitFor(() => a.loadData.mock.calls.length === 2);
+    expect(a.loadData.mock.calls[1]).toEqual([undefined, "b".repeat(40), false, true]);
   });
 });
 

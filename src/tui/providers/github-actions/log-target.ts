@@ -1,4 +1,5 @@
 import type { GitHubJob, GitHubJobFetchResult, GitHubWorkflowRun } from "../../../core/github/types";
+import { categorize } from "../../../core/status";
 import type { JobLogTarget } from "../shared/job-log-dialog";
 import { githubJobLogEntries, githubJobSummary } from "./job-summary";
 
@@ -28,9 +29,12 @@ export function githubJobLogTarget(
     search,
     jobs: entries,
     fetchLog: async (current, signal) => {
-      const log = await ci.fetchJobLogForJob(Number(current.id), run, signal);
       const latest = await ci.fetchJobsForRun(run, signal).catch(() => null);
       const shown = [...(latest?.jobs ?? []), ...known].find(candidate => candidate.id === current.id);
+      // GitHub has no log for a job that never ran or hasn't started: asking fails.
+      const noLog =
+        shown && (shown.conclusion === "skipped" || categorize(shown.status, shown.conclusion) === "queued");
+      const log = noLog ? "" : await ci.fetchJobLogForJob(Number(current.id), run, signal);
       if (!shown) return { log, summary: [] };
       return { log, summary: githubJobSummary(shown), detail: githubJobLogEntries([shown])[0]?.detail };
     },

@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import type { DiffTarget } from "../../../core/git/types";
 import type { GitHubPullRequest } from "../../../core/github/types";
 import { deferred, makeNavRef } from "../../../testing/fixtures";
@@ -8,6 +8,7 @@ import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
 import { settle, waitForFrame } from "../../../testing/wait";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { createDetailMemory } from "../../hooks/detail-memory";
 import { type GitHubDetailSource, githubPullsDetail } from "./detail-entry";
 import type { PullFiles } from "./pulls-model";
 import { PullRequestsTab } from "./pulls-tab";
@@ -340,4 +341,56 @@ test("the Dashboard's pull request has the cursor each time its tab gets the key
       expect(t.cursor()).toBe(2);
     },
   );
+});
+
+test("mounted again (the compact Dashboard's details after a file's diff), the cursor stays on the file it opened", async () => {
+  const theme = createThemeState();
+  const memory = createDetailMemory();
+  const [cursor, setCursor] = createSignal(1);
+  const [shown, setShown] = createSignal(true);
+  const navRef = makeNavRef();
+  const files: PullFiles = {
+    mergeBase: "b".repeat(40),
+    files: [
+      { path: "src/api/metrics.ts", status: "A", additions: 40, deletions: 0 },
+      { path: "README.md", status: "M", additions: 2, deletions: 1 },
+    ],
+  };
+  const loadFiles = mock(async () => files);
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <Show when={shown()}>
+          <box width={90} flexDirection="column">
+            <PullRequestsTab
+              sha={SHA}
+              pullRequestsAt={() => [pull()]}
+              navRef={navRef}
+              memory={memory}
+              loadFiles={loadFiles}
+              onOpenDiff={() => {}}
+              detailCursorIndex={cursor}
+              detailFocused={() => true}
+              setDetailCursorAction={() => {}}
+              setDetailCursorIndex={setCursor}
+            />
+          </box>
+        </Show>
+      </ThemeContext.Provider>
+    ),
+    { width: 94, height: 14 },
+  );
+  await withSetup({ ...setup, ...screenHelpers(setup) }, async t => {
+    navRef.activateCurrentItem();
+    await settle(t);
+    // Reload commit, PR #124, src/api/, metrics.ts, README.md.
+    setCursor(4);
+    setShown(false);
+    await settle(t);
+    setShown(true);
+    await settle(t);
+    expect(cursor()).toBe(4);
+    expect(t.normLines().slice(-1)).toEqual(["└─ README.md M +2 -1"]);
+    expect(loadFiles).toHaveBeenCalledTimes(1);
+  });
 });

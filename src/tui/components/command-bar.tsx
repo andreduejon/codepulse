@@ -75,10 +75,30 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const providerDisplayName = (view: ProviderView) => state.providers.set.displayName(view);
   const t = useT();
   const dimensions = useTerminalDimensions();
+  /**
+   * ▴ or ▾ clicked: the bar's rows moved under the resting mouse, and what came under it explains itself only once the
+   * mouse moves. `held` is what it would explain.
+   */
+  const settling: { still: boolean; held: (() => void) | null } = { still: false, held: null };
+  const quiet =
+    <A extends unknown[]>(tip: (...args: A) => (target: Renderable | null) => void) =>
+    (...args: A) => {
+      const over = tip(...args);
+      return (target: Renderable | null) => {
+        settling.held = settling.still && target ? () => over(target) : null;
+        if (!settling.held) over(target);
+      };
+    };
+  const moved = () => {
+    if (!settling.still) return;
+    settling.still = false;
+    settling.held?.();
+    settling.held = null;
+  };
   /** A `◂N`/`N▸`'s hidden projects, or a cut name or term, whole in the app's tooltip. */
-  const hoverBadges = useBadgeTip();
+  const hoverBadges = quiet(useBadgeTip());
   /** What a click on a badge does, under the mouse. */
-  const hoverHint = useHintTip();
+  const hoverHint = quiet(useHintTip());
   const [projectWindow, setProjectWindow] = createSignal<{
     members: KnownRepoInfo[];
     currentRepo: string;
@@ -340,6 +360,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       border={["left"]}
       borderStyle="single"
       borderColor={props.detailFocused() ? t().border : t().accent}
+      onMouseMove={moved}
     >
       <Show when={props.commandBarMode() !== "idle"}>
         <box height={1} flexShrink={0} flexDirection="row">
@@ -408,7 +429,10 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
                   ? "b or a click shows only the views"
                   : "b or a click shows the modes, the projects and the branch",
               )}
-              onClick={toggleOpened}
+              onClick={() => {
+                settling.still = true;
+                toggleOpened();
+              }}
             />
           </box>
         </Show>

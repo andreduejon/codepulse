@@ -375,8 +375,9 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'c wait:"No saved log" shot:no-saved-log',
         // No commit holds a ReplicaSet: its warning opens it all the same.
         'esc click:"30m ago" enter wait:"exceeded quota" shot:replicaset',
-        // shop-cache-0 is recreated once more: a (cached) row for each earlier one, then today's.
-        'esc advance type::reload enter wait:"5   5   3   8" click:64ddc8a enter right wait:"5m ago" ' +
+        // shop-cache-0 is recreated once more: a (cached) row for each earlier one, then today's. The reload keeps
+        // 64ddc8a selected, on its Events tab.
+        'esc advance type::reload enter wait:"5   5   3   8" click:64ddc8a enter wait:"5m ago" ' +
           'wait:"No permission to list events" shot:recreated',
       ].join("\n"),
     ],

@@ -42,16 +42,16 @@ export function setupFooter(
       action: [],
       widest: [],
       rest:
-        state.list === "chosen" || state.list === "open"
+        state.list === "chosen" || state.list === "open" || state.list === "empty"
           ? [
               // A value chosen goes into the field to be edited, but a list it takes only from (Copy from) takes it. None
               // chosen, Enter takes what was typed.
               {
                 key: "enter",
-                desc: state.list === "open" || (row?.kind === "text" && row.listFirst) ? " confirm" : " choose",
+                desc: state.list !== "chosen" || (row?.kind === "text" && row.listFirst) ? " confirm" : " choose",
                 rank: 1,
               },
-              { key: "↑/↓", desc: " navigate", rank: 1 },
+              ...(state.list === "empty" ? [] : [{ key: "↑/↓", desc: " navigate", rank: 1 }]),
               { key: "esc", desc: " close list", rank: 1 },
             ]
           : [

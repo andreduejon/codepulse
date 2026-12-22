@@ -4,6 +4,9 @@ import type { JSX } from "solid-js";
 import type { GraphBadge } from "../../../core/provider-model";
 import type { SnykScanResult } from "../../../core/snyk/types";
 import { testRender } from "../../../testing/render";
+import { MOUSE_RENDER_OPTS } from "../../../testing/ui-harness";
+import { waitForFrame } from "../../../testing/wait";
+import { HoverTipHost } from "../../components/hover-tip";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { ActionsCountsColumn, ActionsDateColumn } from "../shared/ci-columns";
@@ -150,5 +153,29 @@ test("on the selected row a date column's placeholder stays muted, as the chips'
     expect(spanFor(dated, "Jan")?.fg).toEqual(RGBA.fromHex(theme.theme().accent));
   } finally {
     await dated.dispose();
+  }
+});
+
+test("a partial Snyk scan's ? says what it means under the mouse, as its time does", async () => {
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <HoverTipHost>
+          <box flexDirection="row" paddingTop={8}>
+            <SnykScanColumn scan={scan(true)} scanning={false} active={false} dimmed={false} width={11} />
+          </box>
+        </HoverTipHost>
+      </ThemeContext.Provider>
+    ),
+    { ...MOUSE_RENDER_OPTS, width: 100, height: 12 },
+  );
+  try {
+    await setup.flush();
+    const lines = setup.captureCharFrame().split("\n");
+    const y = lines.findIndex(line => line.includes("?"));
+    await setup.mockMouse.moveTo(lines[y]?.indexOf("?") ?? 0, y);
+    await waitForFrame(setup, "Partial scan: some projects failed.");
+  } finally {
+    await setup.dispose();
   }
 });

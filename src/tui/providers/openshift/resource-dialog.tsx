@@ -139,6 +139,8 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
     try {
       const object = await props.loadObject(props.resource, force);
       if (closed) return;
+      // No answer (another repository's by now): what shows stays, or the view says there is none.
+      if (object == null) return;
       setObjectValue(object);
       setObjectText(JSON.stringify(object, null, 2));
       read("json");
@@ -285,6 +287,7 @@ export default function OpenShiftResourceDialog(props: Readonly<OpenShiftResourc
     if (objectLoading()) return { kind: "loading", text: BUSY.fetchingObject };
     const error = objectError();
     if (error) return { kind: "error", title: "Failed to load object", message: error };
+    if (objectText() === null) return { kind: "empty", text: "No object." };
     return null;
   };
 

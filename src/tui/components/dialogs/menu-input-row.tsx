@@ -31,7 +31,7 @@ function ListedInput(props: Readonly<{ v: MenuRowsView; item: EditableItem; inpu
     shared: () => shared,
     accepts: () => props.item.isDraftValid,
     adds: () => props.item.staySelectedOnSave === true,
-    listOpen: () => list() === "chosen" || list() === "open",
+    listOpen: () => list() === "chosen" || list() === "open" || list() === "empty",
   });
   const listed = untrack(() => shared.length > 0 || props.item.lookup?.() !== undefined);
   if (!listed) return props.input();

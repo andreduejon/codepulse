@@ -23,17 +23,17 @@
     │ █ │           4848     Fetch size                                       [20]              ien    3d ago
     │ │ │                    Auto refresh                                     [2m]
     │ █ │           3ad1     New job             Enter job address…                      ▴      ien    3d ago
-    │ │ │                    · https://jenkins.d┌─────────────────────────────────────────┐
-    █─┼─┼─╮         fe7d                        │ Built from shop                         │            2d ago
-    │ │ │ │                  OpenShift          │ demo/shop-nightly                       │
-    │ │ │ █         9d1b     Enabled            │ shop                                  ✓ │            2d ago
-    │ │ │ │                  Last refresh       │ Named after demo                        │
-    │ │ │ █         cce9     Server             │ demo/shop-web                           │            4d ago
-    │ │ │ │                  Console            │ Used by other repositories              │
-    │ │ │ █─╮       ae57     Token from         │ shop-web                                │            6d ago
-    │ │ │ │ │                Token variable     │ 2 more · type to find one               │
-    │ │ │ █ │       a89a     Cache count        │ Last built from github.com/demo/shop.   │            6d ago
-                             Fetch size         └─────────────────────────────────────────┘
+    │ │ │                    · https://jenk┌──────────────────────────────────────────────┐
+    █─┼─┼─╮         fe7d                   │ Built from shop                              │            2d ago
+    │ │ │ │                  OpenShift     │ demo/shop-nightly                            │
+    │ │ │ █         9d1b     Enabled       │ shop                                       ✓ │            2d ago
+    │ │ │ │                  Last refresh  │ Named after demo                             │
+    │ │ │ █         cce9     Server        │ demo/shop-web                                │            4d ago
+    │ │ │ │                  Console       │ Used by other repositories                   │
+    │ │ │ █─╮       ae57     Token from    │ shop-web                                     │            6d ago
+    │ │ │ │ │                Token variable│ 2 more · type to find one                    │
+    │ │ │ █ │       a89a     Cache count   │ Last built from github.com/demo/shop.        │            6d ago
+                             Fetch size    └──────────────────────────────────────────────┘
   │
   │   Dashboard   Git        ↑↓ more           enter choose · ↑/↓ navigate · esc close list
   │

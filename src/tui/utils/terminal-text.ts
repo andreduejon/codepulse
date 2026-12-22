@@ -108,3 +108,8 @@ export const clipLeft = (value: string, width: number) =>
 /** Cuts a string to `width` characters (not terminal columns), keeping its start: `…` stands for what is cut. */
 export const clipRight = (value: string, width: number) =>
   value.length <= width ? value : `${value.slice(0, width - 1)}…`;
+
+/** `text` with each control character (a line break, a tab) as its picture (␊, ␉): a file name stays on one line. */
+export const showControls = (text: string) =>
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the purpose.
+  text.replace(/[\x00-\x1f\x7f]/g, c => String.fromCharCode(c === "\x7f" ? 0x2421 : 0x2400 + c.charCodeAt(0)));
