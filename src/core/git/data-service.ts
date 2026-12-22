@@ -88,8 +88,8 @@ export function createGitDataService(ports: GitDataPorts) {
   /** Whether the running load shows its loading (not a quiet one). */
   let loadVisible = false;
   let loadMoreAbortCtrl: AbortController | null = null;
-  /** Aborted by `dispose`: a fetch stops with the app. A fast-forward isn't stopped halfway; it is short. */
-  const disposed = new AbortController();
+  /** The fetch under way: another repository or `dispose` stops it. A fast-forward isn't stopped halfway; it is short. */
+  let fetchAbortCtrl: AbortController | null = null;
 
   async function loadData(
     branch?: string,
@@ -396,9 +396,11 @@ export function createGitDataService(ports: GitDataPorts) {
     if (state.fetching()) return; // guard against double-fetch
     const operation = ++fetchOperation;
     const isCurrent = () => operation === fetchOperation && repoPath() === path;
+    const ctrl = new AbortController();
+    fetchAbortCtrl = ctrl;
     actions.setFetching(true);
     try {
-      const result = await git.fetchRemote(path, disposed.signal);
+      const result = await git.fetchRemote(path, ctrl.signal);
       if (!isCurrent()) return;
       if (result.ok) {
         if (fetchError !== null && state.error() === fetchError) actions.setError(null);
@@ -433,8 +435,9 @@ export function createGitDataService(ports: GitDataPorts) {
     refreshWorkTree,
     loadMoreData,
     handleFetch,
-    /** Another repository: a fetch under way no longer writes. */
+    /** Another repository: a fetch under way stops and no longer writes. */
     newRepository: () => {
+      fetchAbortCtrl?.abort();
       fetchOperation++;
       actions.setFetching(false);
     },
@@ -442,7 +445,7 @@ export function createGitDataService(ports: GitDataPorts) {
     dispose: () => {
       loadAbortCtrl?.abort();
       loadMoreAbortCtrl?.abort();
-      disposed.abort();
+      fetchAbortCtrl?.abort();
       fetchOperation++;
     },
   };

@@ -213,14 +213,20 @@ test("the app quitting stops a fetch under way: dispose aborts its signal", asyn
   expect(h.app.error).toBeNull();
 });
 
-test("another repository isn't shown as fetching while the last one's fetch runs on", async () => {
+test("another repository stops the last one's fetch, and isn't shown as fetching", async () => {
   const h = harness();
   const fetchRemote = h.git.fetchRemote as unknown as ReturnType<typeof mock>;
-  fetchRemote.mockImplementationOnce(() => new Promise(() => {}));
+  let signal: AbortSignal | undefined;
+  fetchRemote.mockImplementationOnce((_repo: string, given?: AbortSignal) => {
+    signal = given;
+    return new Promise(() => {});
+  });
   void h.service.handleFetch();
   expect(h.app.fetching).toBe(true);
   h.service.newRepository();
   expect(h.app.fetching).toBe(false);
+  // Else back in it, `f` would start a second Git fetch beside it in the same repository.
+  expect(signal?.aborted).toBe(true);
 });
 
 test("a fetch that works takes away the last fetch's error, also with nothing new", async () => {

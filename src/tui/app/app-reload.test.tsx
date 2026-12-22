@@ -142,6 +142,45 @@ test(":reload whose Git answer comes after another repository opened leaves that
   );
 });
 
+test(":reload and :fetch that end after a switch away and back leave the providers alone", async () => {
+  const shop = resolve("/repo/shop");
+  const web = resolve("/repo/web");
+  const answers: (() => void)[] = [];
+  const later = () => new Promise<void>(done => answers.push(done));
+  const loadData = mock(later);
+  const knownRepos = [
+    { path: shop, group: "g" },
+    { path: web, group: "g" },
+  ];
+  await withSetup(
+    await launch({
+      repo: shop,
+      width: 120,
+      displayConfig: { group: "g" },
+      knownRepos,
+      loadData,
+      config: TWO_ON_DASHBOARD,
+    }),
+    async a => {
+      a.handleFetch.mockImplementation(later);
+      await command(a, "reload");
+      await command(a, "fetch");
+      await waitFor(() => answers.length === 2);
+      await a.key("ARROW_RIGHT", { shift: true });
+      await waitFor(() => resolve(a.state.repoPath()) === web);
+      await a.key("ARROW_LEFT", { shift: true });
+      await waitFor(() => resolve(a.state.repoPath()) === shop);
+      expect(a.state.activeProviderView()).toBe("dashboard");
+      a.reloads.length = 0;
+      a.refreshes.length = 0;
+      for (const answer of answers) answer();
+      await settle();
+      expect(a.reloads).toEqual([]);
+      expect(a.refreshes).toEqual([]);
+    },
+  );
+});
+
 test("changing Page size or Show all branches reads the graph again, and no provider reloads", async () => {
   await withSetup(await launch(), async a => {
     const list = serverList();

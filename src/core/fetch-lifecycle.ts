@@ -120,11 +120,17 @@ export class FetchLifecycle {
   private consecutiveErrors = 0;
   private backoffUntil = 0;
   private activeFetches = 0;
+  private disposed = false;
 
   constructor(
     private readonly env: LifecycleEnvironment,
     private readonly provider: LifecycleProvider,
   ) {}
+
+  /** Suspended or disposed: nothing starts, and what returns late writes nothing. */
+  private stopped(): boolean {
+    return this.disposed || this.env.suspended();
+  }
 
   private now(): number {
     return (this.env.now ?? monotonicNow)();
@@ -157,11 +163,11 @@ export class FetchLifecycle {
   readonly getEpoch = () => this.cacheEpoch;
 
   readonly isCurrent = (epoch: number, repoPath: string): boolean =>
-    !this.env.suspended() && epoch === this.cacheEpoch && repoPath === this.env.repoPath();
+    !this.stopped() && epoch === this.cacheEpoch && repoPath === this.env.repoPath();
 
   readonly runRequest = async <T>(run: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> => {
     const ctrl = new AbortController();
-    if (this.env.suspended()) ctrl.abort();
+    if (this.stopped()) ctrl.abort();
     const onAbort = () => ctrl.abort(signal?.reason);
     if (signal?.aborted) onAbort();
     else signal?.addEventListener("abort", onAbort, { once: true });
@@ -221,7 +227,7 @@ export class FetchLifecycle {
   }
 
   private finishFetch(epoch: number) {
-    if (this.env.suspended() || epoch !== this.cacheEpoch) return;
+    if (this.stopped() || epoch !== this.cacheEpoch) return;
     this.fetchInFlight = false;
     const next = this.pendingFetch;
     if (!next) return;
@@ -251,7 +257,7 @@ export class FetchLifecycle {
   }
 
   readonly fetchInitial = async (signal?: AbortSignal, shas?: string[], showStatus = false, retry = false) => {
-    if (this.env.suspended()) return;
+    if (this.stopped()) return;
     const epoch = this.cacheEpoch;
     if (!showStatus && this.inBackoff()) return;
     if (this.fetchInFlight)
@@ -275,7 +281,7 @@ export class FetchLifecycle {
   };
 
   readonly fetchRefresh = async (signal?: AbortSignal, showStatus = false, retry = false) => {
-    if (this.env.suspended()) return;
+    if (this.stopped()) return;
     const epoch = this.cacheEpoch;
     if (!showStatus && this.inBackoff()) return;
     if (this.fetchInFlight) return this.queueFetch({ kind: "refresh", shas: [], window: true, showStatus, retry });
@@ -308,7 +314,7 @@ export class FetchLifecycle {
   }
 
   readonly startAutoRefresh = () => {
-    if (this.env.suspended()) return;
+    if (this.stopped()) return;
     if (this.autoRefreshTimer) return;
     const interval = this.currentInterval();
     if (interval <= 0) return;
@@ -376,7 +382,7 @@ export class FetchLifecycle {
 
   /** The view, the suspension or the provider's data changed: a watched view fetches, others stop refreshing. */
   readonly onViewChange = () => {
-    if (this.env.suspended()) return;
+    if (this.stopped()) return;
     const view = this.env.view();
     if (!this.watched()) {
       // Leaving both views cancels what entering them started (stopAutoRefresh aborts fetchAbortCtrl).
@@ -406,7 +412,7 @@ export class FetchLifecycle {
   readonly onGraphLoad = () => {
     if (!this.provider.fetchOnLoad) return;
     // Suspension cancels it: the fetch starts again after.
-    if (this.env.suspended()) {
+    if (this.stopped()) {
       if (!this.hasFetchedOnce) this.loadFetchStarted = false;
       return;
     }
@@ -431,7 +437,7 @@ export class FetchLifecycle {
 
   /** The graph changed: commits not asked about yet are fetched quietly. */
   readonly onGraphCommits = () => {
-    if (this.env.suspended()) return;
+    if (this.stopped()) return;
     if (this.provider.skipShaBackground) return;
     const rows = this.env.graphRows();
     if (rows.length === 0) return;
@@ -456,7 +462,7 @@ export class FetchLifecycle {
    * after failures: focus is no retry (a failing or rate-limited server isn't asked on every focus).
    */
   readonly onFocusChange = () => {
-    if (this.env.unfocused?.() || this.env.suspended() || !this.watched()) return;
+    if (this.env.unfocused?.() || this.stopped() || !this.watched()) return;
     if (!this.hasFetchedOnce || this.fetchInFlight || this.inBackoff()) return;
     // Only what auto refresh would have fetched by now: none with it off, and not before its own interval.
     const interval = this.currentInterval();
@@ -468,7 +474,7 @@ export class FetchLifecycle {
 
   /** The auto refresh period changed: a watched view restarts its timer with it. */
   readonly onIntervalChange = () => {
-    if (this.env.suspended()) return;
+    if (this.stopped()) return;
     this.provider.refreshInterval?.();
     this.env.autoRefreshInterval();
     if (this.watched()) {
@@ -477,6 +483,9 @@ export class FetchLifecycle {
     }
   };
 
-  /** The adapter's owner is gone: nothing runs on. */
-  readonly dispose = () => this.cancelRequests();
+  /** The adapter's owner is gone: nothing runs on, and nothing starts again (a refresh that returns late, a Reload). */
+  readonly dispose = () => {
+    this.disposed = true;
+    this.cancelRequests();
+  };
 }
