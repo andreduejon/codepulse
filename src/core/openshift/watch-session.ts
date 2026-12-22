@@ -152,7 +152,8 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
               // One watch that ends ends the others too: the list is read again and every watch starts from it, so
               // none stays stale behind ones still open. A refused one is said at once and the others go on. A quiet
               // one (a namespace where nothing happens, on a cluster that sends no bookmarks) watches again on its
-              // own from the last version it heard: the server says if that is gone.
+              // own from the last version it heard: the server says if that is gone. After a list that partly
+              // failed, a quiet one reads the list again instead, so what failed is asked again on a quiet cluster.
               const watch = (from: string): Promise<OpenShiftWatchResult> => {
                 let heard = from;
                 return ports.api
@@ -167,7 +168,9 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
                       onEvent(event);
                     },
                   )
-                  .then(result => (result === "quiet" && !child.signal.aborted ? watch(heard) : result));
+                  .then(result =>
+                    result === "quiet" && !child.signal.aborted && listed.failures.length === 0 ? watch(heard) : result,
+                  );
               };
               return watch(resourceVersion).then(result => {
                 if (result !== "forbidden") child.abort();

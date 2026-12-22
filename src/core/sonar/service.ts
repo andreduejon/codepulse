@@ -278,13 +278,27 @@ export function createSonarService(ports: SonarServicePorts) {
       if (point && (point.gate === null || point.gate === "none")) return false;
       return ref.key === listed[0]?.key || point?.gate !== "passed";
     };
-    // The fetch's one limit on gate requests, whatever branch asks.
+    // The fetch's one limit on gate requests, whatever branch asks. An analysis Sonar no longer has (deleted since it
+    // was listed) is left out, not the branch.
     const gates = await Promise.all(
       wanted.map(ref =>
-        needsConditions(ref) ? gateLimit(() => ports.api.gate(server, token, ref.key, signal)) : Promise.resolve(null),
+        needsConditions(ref)
+          ? gateLimit(() =>
+              ports.api.gate(server, token, ref.key, signal).catch((error: unknown) => {
+                if (
+                  signal?.aborted ||
+                  bannerOrFallback(error, SONAR_BANNER.fetchFailed, "Sonar") !== SONAR_BANNER.notFound
+                )
+                  throw error;
+                return "gone" as const;
+              }),
+            )
+          : Promise.resolve(null),
       ),
     );
     wanted.forEach((ref, index) => {
+      const gate = gates[index];
+      if (gate === "gone") return;
       const point = history.get(ref.date);
       const previousRef = before(ref);
       const previous = previousRef
@@ -299,8 +313,8 @@ export function createSonarService(ports: SonarServicePorts) {
         sha: (ref.revision as string).toLowerCase(),
         date: ref.date,
         ...(ref.build ? { build: ref.build } : {}),
-        gate: gates[index]?.gate ?? point?.gate ?? "none",
-        conditions: gates[index]?.conditions ?? [],
+        gate: gate?.gate ?? point?.gate ?? "none",
+        conditions: gate?.conditions ?? [],
         measures: point?.measures ?? EMPTY_MEASURES,
         ...(previous ? { previous } : {}),
         url: sonarProjectPage(server, project, branch.isMain ? null : branch.name),
@@ -654,9 +668,9 @@ export function createSonarService(ports: SonarServicePorts) {
 
   async function settle(
     run: () => Promise<{ error: string | null; failure?: ProviderFailure; stale: boolean; partial?: boolean }>,
-  ) {
+  ): Promise<boolean> {
     const result = await run();
-    if (result.stale) return;
+    if (result.stale) return false;
     auth.record(result.failure, result.error);
     // One project's failure while the others answered is said, but asks no less often.
     lifecycle().noteFetchResult(!result.error || !!result.partial);
@@ -665,6 +679,7 @@ export function createSonarService(ports: SonarServicePorts) {
       app.noteSuccess();
       app.setStatus(providerIdle());
     }
+    return true;
   }
 
   const runInitialFetch = async ({ signal, shas, showStatus, retry, epoch }: ProviderFetchArgs) => {
@@ -674,9 +689,10 @@ export function createSonarService(ports: SonarServicePorts) {
     const repoPath = app.repoPath();
     await hydrate(repoPath, window, epoch, true);
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
+    // Noted once it answers: one stopped (the view left) reads again when the view is back.
+    if (!(await settle(() => fetchProjects(signal, retry)))) return;
     lifecycle().noteFetchStarted();
-    await settle(() => fetchProjects(signal, retry));
-    if (lifecycle().isCurrent(epoch, repoPath)) for (const sha of window) queriedSHAs.add(sha);
+    for (const sha of window) queriedSHAs.add(sha);
   };
 
   const runRefresh = async ({ signal, showStatus, retry, epoch }: ProviderFetchArgs) => {
@@ -684,8 +700,7 @@ export function createSonarService(ports: SonarServicePorts) {
     if (showStatus) app.setStatus(providerLoading());
     const repoPath = app.repoPath();
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    await settle(() => fetchProjects(signal, retry));
-    lifecycle().noteRefreshSettled();
+    if (await settle(() => fetchProjects(signal, retry))) lifecycle().noteRefreshSettled();
   };
 
   const onResetCaches = () => {

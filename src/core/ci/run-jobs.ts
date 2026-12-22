@@ -105,6 +105,8 @@ export function createRunJobsLoader<TRaw, TJobRaw>(options: RunJobsLoaderOptions
     controllers.set(run.id, ctrl);
     store.loading.set(new Set([...store.loading.get(), run.id]));
     store.errors.set(without(store.errors.get(), run.id));
+    // Loaded again only once this read brings them: one stopped leaves the run to load when it opens.
+    store.loaded.set(withoutKey(store.loaded.get(), run.id));
     try {
       const outcome = await fetchProviderJobs(
         () => options.fetchJobs(run, ctrl.signal),

@@ -5,12 +5,12 @@
  * with older events never sets the newest seen back.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { debugError } from "../../core/banner";
 import { type DashboardSeen, seenTime } from "../../core/dashboard/events";
 import { folderKey } from "../../core/paths";
-import { withFileLock } from "../file-lock";
+import { replaceFile, withFileLock } from "../file-lock";
 
 const FOLDER = "dashboard-seen";
 
@@ -58,7 +58,7 @@ export function writeSeen(root: string, repoPath: string, seen: DashboardSeen): 
         const newest = Math.max(seen.newest, seenTime(stored?.newest ?? seen.newest, seen.left));
         const left = Math.max(seen.left, seenTime(stored?.left ?? seen.left, seen.left));
         writeFileSync(tmp, JSON.stringify({ newest, left }), { mode: 0o600 });
-        renameSync(tmp, file);
+        replaceFile(tmp, file);
       },
       { waitMs: 200 },
     );

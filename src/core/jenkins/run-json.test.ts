@@ -221,3 +221,25 @@ test("a stage that failed in a build that passed (catchError) has its log", asyn
   );
   expect(json.logs).toMatchObject([{ stage: "Unit tests", source: "stage's part of the console" }]);
 });
+
+test("a failed stage named as one that passed before it has its own part of the console", async () => {
+  const twice = {
+    ...PIPELINE,
+    steps: [
+      { ...stage("Test", "success"), id: "7" },
+      { ...stage("Test", "failure"), id: "10" },
+    ],
+  };
+  const console_ = [
+    "[Pipeline] { (Test)",
+    "first passes",
+    "[Pipeline] }",
+    "[Pipeline] { (Test)",
+    "ERROR: second fails",
+    "[Pipeline] }",
+  ];
+  const json = JSON.parse(await jenkinsBuildJson(RUN, twice, { readConsole: async () => console_.join("\r\n") }));
+  expect(json.logs).toMatchObject([
+    { stage: "Test", source: "stage's part of the console", firstErrorInExcerpt: { line: 2 } },
+  ]);
+});

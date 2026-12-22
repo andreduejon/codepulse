@@ -293,9 +293,13 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
       ...loaded.peeked.filter(entry => !targets.has(entry.sha.toLowerCase()) && !known.has(entry.sha.toLowerCase())),
     ];
     let changed = false;
+    const configured = ports.config().jobs;
     for (const entry of entries) {
       if (!entry) continue;
-      for (const run of entry.runs) runCache.set(`${run.id}:${run.headSha}`, run);
+      // As the Dashboard reads the cache: a job no longer configured takes its builds along, also when discovery
+      // was incomplete and they are not dropped after it.
+      for (const run of entry.runs)
+        if (isConfiguredJob(run.jobUrl, configured)) runCache.set(`${run.id}:${run.headSha}`, run);
       for (const [id, jobs] of Object.entries(entry.jobs ?? {}))
         if (!jobsCache.has(id)) jobsCache.set(id, { jobs, error: null });
       changed = true;
@@ -360,13 +364,14 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     await hydrateCachedCandidates(repoPath, window, epoch, true);
     if (signal?.aborted || !lifecycle().isCurrent(epoch, repoPath)) return;
     // An explicit retry asks again for every target, also when a fetch it waited behind just marked them queried.
-    const target = retry ? window : window.filter(sha => !queriedSHAs.has(sha));
-    if (target.length === 0) {
+    if (!retry && window.every(sha => queriedSHAs.has(sha))) {
       if (showStatus) app.setStatus(settledStatus());
       lifecycle().noteFetchStarted();
       return;
     }
-    const { firstError, failure, stale } = await fetchForSHAs(target, "shallow", signal, retry);
+    // A new commit lists every job's builds, and their numbers are kept as seen: they are matched to the whole window,
+    // not only the new commits, so a newer build of a commit asked about before isn't skipped from then on.
+    const { firstError, failure, stale } = await fetchForSHAs(window, "shallow", signal, retry);
     if (stale || !lifecycle().isCurrent(epoch, repoPath)) return;
     lifecycle().noteFetchStarted();
     auth.record(failure, firstError ?? null);

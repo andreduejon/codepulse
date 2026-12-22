@@ -385,10 +385,11 @@ async function scanDependencyProjects(
   try {
     const scan = await runCommand(["snyk", "test", "--print-graph", "--all-projects", "--dev"], commandOptions);
     throwIfAborted(commandOptions.signal);
-    graphs = parseSnykDepGraphs(scan.stdout);
     // Snyk prints realpaths (macOS `/var` is `/private/var`), so match both spellings of the worktree.
     const roots = [commandOptions.cwd, await realpath(commandOptions.cwd).catch(() => commandOptions.cwd)];
+    // Before the graphs: a project Snyk says failed stays failed when the graph output is unusable.
     failures = parseSnykProjectFailures(scan.stderr ?? "", roots);
+    graphs = parseSnykDepGraphs(scan.stdout);
     if (scan.exitCode !== 0 && scan.exitCode !== 1)
       reason = "Snyk dependency graph scan was incomplete. Returned graphs are partial results.";
   } catch (error) {
@@ -532,8 +533,9 @@ export async function scanSnykCommit(
     return kept ?? result;
   });
   if (!kept) return result;
-  // A newer scan stored meanwhile (another window's) is what shows; only a partial result losing says so.
-  if (result.partial) throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
+  // A newer scan stored meanwhile (another window's) is what shows; only a partial result losing to a complete one says so.
+  if (result.partial && !(kept as SnykScanResult).partial)
+    throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
   return kept;
 }
 

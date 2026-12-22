@@ -7,7 +7,12 @@ import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import { onClick } from "../../utils/click";
-import { scrollIndexedItemIntoView } from "../../utils/scroll";
+import {
+  scheduleScrollAfterLayout,
+  scrollElementIntoView,
+  scrollIndexedItemIntoView,
+  useScrollSchedule,
+} from "../../utils/scroll";
 import { cutTo, FitText } from "../fit-text";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import MoreMarker from "../more-marker";
@@ -165,9 +170,19 @@ export default function ThemeDialog(
     const opt = themeOptions[cursor()];
     if (opt) setTheme(opt.key);
   });
+  /** The selected theme's row in view once laid out: the list shown again after the details, or shrunk, has its rows' places only then. */
+  const listSchedule = useScrollSchedule();
+  const showSelected = () =>
+    scheduleScrollAfterLayout(listSchedule, () => {
+      const row = itemRefs[cursor()];
+      return showDetails() || !scrollboxRef || !row || scrollElementIntoView(scrollboxRef, row);
+    });
   createEffect(() => {
-    if (!showDetails()) scrollIndexedItemIntoView(scrollboxRef, itemRefs, cursor());
+    if (showDetails()) return;
+    scrollIndexedItemIntoView(scrollboxRef, itemRefs, cursor());
+    showSelected();
   });
+  onCleanup(() => scrollboxRef?.viewport.off("resize", showSelected));
 
   const moveCursor = (delta: number) => setCursor(c => Math.max(0, Math.min(themeOptions.length - 1, c + delta)));
   const selectTheme = () => {
@@ -231,6 +246,7 @@ export default function ThemeDialog(
             ref={box => {
               scrollboxRef = box;
               scrollMore.attach(box);
+              box.viewport.on("resize", showSelected);
             }}
             {...SCROLL_PROPS}
           >

@@ -46,6 +46,7 @@ interface JenkinsMultibranchChildApi {
   lastBuild?: { number?: number; timestamp?: number; building?: boolean } | null;
 }
 interface JenkinsWfapiDescribe {
+  status?: string;
   startTimeMillis?: number;
   durationMillis?: number;
   stages?: { id?: string; name?: string; status?: string; startTimeMillis?: number; durationMillis?: number }[];
@@ -673,20 +674,26 @@ export async function fetchJenkinsRunJobs(
       if ((err as { status?: number }).status === 404) return {};
       throw err;
     });
-    const stages: JenkinsStage[] = (wfapi.stages ?? []).map(stage => ({
-      id: stage.id ?? stage.name ?? "stage",
-      name: stage.name ?? "stage",
-      ...mapWfapiStatus(stage.status),
-      startedAt: isoOrNull(stage.startTimeMillis),
-      completedAt: endIsoOrNull(stage.startTimeMillis, stage.durationMillis),
-    }));
+    // Something still running has no end: its duration so far would stay in the titles as if it had ended.
+    const stages: JenkinsStage[] = (wfapi.stages ?? []).map(stage => {
+      const status = mapWfapiStatus(stage.status);
+      return {
+        id: stage.id ?? stage.name ?? "stage",
+        name: stage.name ?? "stage",
+        ...status,
+        startedAt: isoOrNull(stage.startTimeMillis),
+        completedAt: status.status === "completed" ? endIsoOrNull(stage.startTimeMillis, stage.durationMillis) : null,
+      };
+    });
+    // Jenkins' own status is newer than the build's as listed (one that ran may have ended since).
+    const ended = wfapi.status ? mapWfapiStatus(wfapi.status).status === "completed" : run.status === "completed";
     const job: JenkinsJob = {
       id: run.id,
       name: "Pipeline",
       status: run.status,
       conclusion: run.conclusion,
       startedAt: isoOrNull(wfapi.startTimeMillis) ?? run.startedAt,
-      completedAt: endIsoOrNull(wfapi.startTimeMillis, wfapi.durationMillis),
+      completedAt: ended ? endIsoOrNull(wfapi.startTimeMillis, wfapi.durationMillis) : null,
       steps: stages,
     };
     // Reports are written when the build ends, so only a finished build is asked for one.

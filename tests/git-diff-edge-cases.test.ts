@@ -135,6 +135,26 @@ test("a diff is read as a plain patch when the user's Git hands diffs to an exte
   }
 });
 
+test("a blank unchanged line keeps its line number when the user's Git leaves out its space (diff.suppressBlankEmpty)", async () => {
+  const { root, git } = await repo();
+  try {
+    await writeFile(join(root, "a.txt"), "one\n\nthree\n");
+    await git("add", ".");
+    await git(...ME, "commit", "-q", "-m", "base");
+    await writeFile(join(root, "a.txt"), "one\n\nnew\nthree\n");
+    await git("add", ".");
+    await git(...ME, "commit", "-q", "-m", "adds a line");
+    await git("config", "diff.suppressBlankEmpty", "true");
+    const added = (diff: Awaited<ReturnType<typeof getFileDiff>>) =>
+      diff.hunks[0]?.lines.find(line => line.type === "add")?.newLineNo;
+    expect(added(await getFileDiff(root, await git("rev-parse", "HEAD"), "a.txt", "commit"))).toBe(3);
+    await writeFile(join(root, "a.txt"), "one\n\nnew\nnewer\nthree\n");
+    expect(added(await getFileDiff(root, "", "a.txt", "unstaged"))).toBe(4);
+  } finally {
+    await removeFolder(root);
+  }
+});
+
 test("blame of a working-tree change is the file on disk: a new line is not credited to an old commit", async () => {
   const { root, git } = await repo();
   try {

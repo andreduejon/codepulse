@@ -111,8 +111,37 @@ export function missingSettings<Settings extends SettingsSection>(
 }
 
 /**
- * What a change to a provider's settings writes: the fields that changed, and a field emptied as null so the file
- * drops it. Fields that didn't change are left as the file has them.
+ * A list's change (jobs, namespaces): the entries removed and added since the list was read, applied to the list the
+ * file has as it is written, so what another window added or removed meanwhile stays. A file without the list (it
+ * showed the defaults) gets the list `whole`, as changed.
+ */
+export class ListChange {
+  constructor(
+    readonly removed: readonly unknown[],
+    readonly added: readonly unknown[],
+    readonly whole: readonly unknown[],
+  ) {}
+
+  /** The file's list (`current`) with this change made. */
+  applyTo(current: unknown): unknown[] {
+    if (!Array.isArray(current)) return [...this.whole];
+    const removed = new Set(this.removed.map(entry => JSON.stringify(entry)));
+    const kept = current.filter(entry => !removed.has(JSON.stringify(entry)));
+    const listed = new Set(kept.map(entry => JSON.stringify(entry)));
+    return [...kept, ...this.added.filter(entry => !listed.has(JSON.stringify(entry)))];
+  }
+}
+
+/** The entries of `list` that `other` lacks, by their content. */
+const lacking = (list: readonly unknown[], other: readonly unknown[]) => {
+  const has = new Set(other.map(entry => JSON.stringify(entry)));
+  return list.filter(entry => !has.has(JSON.stringify(entry)));
+};
+
+/**
+ * What a change to a provider's settings writes: the fields that changed, a list as what was added to and removed from
+ * it (`ListChange`), and a field emptied as null so the file drops it. Fields that didn't change are left as the file
+ * has them.
  */
 export function settingsChanges<Settings extends object>(previous: Settings, next: Settings): Record<string, unknown> {
   const changes: Record<string, unknown> = {};
@@ -120,7 +149,9 @@ export function settingsChanges<Settings extends object>(previous: Settings, nex
     const before = (previous as Record<string, unknown>)[field];
     const after = (next as Record<string, unknown>)[field];
     if (JSON.stringify(before) === JSON.stringify(after)) continue;
-    changes[field] = after === undefined ? null : after;
+    if (Array.isArray(before) && Array.isArray(after))
+      changes[field] = new ListChange(lacking(before, after), lacking(after, before), after);
+    else changes[field] = after === undefined ? null : after;
   }
   return changes;
 }

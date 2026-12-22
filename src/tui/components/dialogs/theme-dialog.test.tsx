@@ -4,7 +4,7 @@ import { MouseButtons } from "@opentui/core/testing";
 import { createSignal, Show } from "solid-js";
 import { testRender } from "../../../testing/render";
 import { descendants, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { eventually, waitFor } from "../../../testing/wait";
+import { eventually, waitFor, waitForFrame } from "../../../testing/wait";
 import { type CustomTheme, createThemeState, ThemeContext, themeNames, themes } from "../../context/theme";
 import { getStandardDialogFrame, NOT_SAVED } from "./dialog-chrome";
 import ThemeDialog from "./theme-dialog";
@@ -691,5 +691,22 @@ test("a theme the settings file couldn't take holds for the session, and the foo
     await d.key("RETURN");
     expect(d.onSelect).toHaveBeenCalledTimes(1);
     expect(d.frame()).toContain(NOT_SAVED);
+  });
+});
+
+test("the selected theme stays in view after the details and back, and after the dialog shrinks", async () => {
+  const last = themes[themeNames[themeNames.length - 1]].name;
+  await withSetup(await mountTheme({ initial: "codepulse-original", height: 22 }), async d => {
+    for (let i = 0; i < themeNames.length; i++) await d.key("ARROW_DOWN");
+    await waitForFrame(d, last);
+    await d.key("d");
+    await d.key("d");
+    await waitForFrame(d, frame => frame.includes("d details") && frame.includes(last));
+  });
+  await withSetup(await mountTheme({ initial: "codepulse-original", height: 45 }), async d => {
+    for (let i = 0; i < themeNames.length; i++) await d.key("ARROW_DOWN");
+    await waitForFrame(d, last);
+    d.resize(80, 20);
+    await waitForFrame(d, last);
   });
 });

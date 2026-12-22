@@ -181,6 +181,46 @@ test("an expired token on a run's jobs freezes automatic requests too, and says 
   expect(h.api.fetchCIDataForSHAs).toHaveBeenCalledTimes(1);
 });
 
+test("a token refused for a run's jobs while the runs are read again stays said: an answer after it hides nothing", async () => {
+  const h = harness();
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  const answer = deferred();
+  h.api.fetchCIDataForSHAs.mockImplementationOnce(async () => {
+    await answer.promise;
+    return { data: [run()], error: null };
+  });
+  const refresh = h.lifecycle.fetchRefresh(undefined, true, false);
+  await waitFor(() => h.api.fetchCIDataForSHAs.mock.calls.length === 2);
+  h.api.fetchRunJobs.mockResolvedValue({ jobs: [], error: GITHUB_BANNER.tokenExpired, failure: "auth" });
+  await h.service.fetchJobsForRun(run({ id: 8, status: "in_progress", conclusion: null }));
+  answer.resolve();
+  await refresh;
+  expect(h.app.status).toEqual({ kind: "error", message: GITHUB_BANNER.tokenExpired });
+  await h.lifecycle.fetchRefresh(undefined, true, false);
+  expect(h.api.fetchCIDataForSHAs).toHaveBeenCalledTimes(2);
+});
+
+test("leaving GitHub before its first read answers: coming back reads again", async () => {
+  const h = harness();
+  const answer = deferred();
+  h.api.fetchCIDataForSHAs.mockImplementationOnce(async () => {
+    await answer.promise;
+    return { data: [run()], error: null };
+  });
+  h.lifecycle.onViewChange();
+  await waitFor(() => h.api.fetchCIDataForSHAs.mock.calls.length === 1);
+  h.app.view = "git";
+  h.lifecycle.onViewChange();
+  answer.resolve();
+  await settle();
+  expect(h.service.getCommitData(SHA)).toBeNull();
+  h.app.view = "github-actions";
+  h.lifecycle.onViewChange();
+  await waitFor(() => h.service.getCommitData(SHA));
+  expect(h.api.fetchCIDataForSHAs).toHaveBeenCalledTimes(2);
+  h.lifecycle.dispose();
+});
+
 test("a run's jobs answered after the settings changed say so: not a run with no jobs", async () => {
   const h = harness();
   await h.lifecycle.fetchInitial(undefined, undefined, true);
@@ -200,6 +240,23 @@ test("a finished run's jobs are read from GitHub once, then kept", async () => {
   expect((await h.service.fetchJobsForRun(run())).jobs.map(j => j.id)).toEqual([70]);
   expect(h.api.fetchRunJobs).toHaveBeenCalledTimes(1);
   expect(h.saved.get(SHA)?.jobs?.["7"]?.map(j => j.id)).toEqual([70]);
+});
+
+test("opening a run's jobs saves the commit's runs, but never over a newer attempt another window saved", async () => {
+  const h = harness();
+  const deploy = run({ id: 9, name: "Deploy", runNumber: 3 });
+  h.answer({ data: [run(), deploy], error: null });
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  await h.service.fetchJobsForRun(run());
+  // Another window saves CI's re-run: its second attempt failed, an hour later.
+  const rerun = run({ conclusion: "failure", updatedAt: "2026-03-02T10:05:00Z" });
+  const rerunJob = { ...job, id: 71, conclusion: "failure", runAttempt: 2 };
+  h.saved.set(SHA, { sha: SHA, runs: [deploy, rerun], jobs: { "7": [rerunJob] } });
+  await h.service.fetchJobsForRun(deploy);
+  const saved = h.saved.get(SHA);
+  expect(saved?.runs.find(r => r.id === 7)?.conclusion).toBe("failure");
+  expect(saved?.jobs?.["7"]).toEqual([rerunJob]);
+  expect(saved?.jobs?.["9"]?.map(j => j.id)).toEqual([70]);
 });
 
 test("each fetch reads the open pull requests: a commit has those whose branch points at it, by number", async () => {

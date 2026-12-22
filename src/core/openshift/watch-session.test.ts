@@ -203,6 +203,22 @@ test("a quiet watch watches again from the last version it heard, alone: no list
   await session;
 });
 
+test("after a list that partly failed, a quiet watch reads the list again: what failed is asked again", async () => {
+  const partial = list({
+    failures: [{ namespace: "ns", kind: "Deployment", path: "", error: "500" }],
+    error: "partial",
+  });
+  const h = harness([partial, list()]);
+  const stop = new AbortController();
+  const session = h.sessions.run(stop.signal, () => true);
+  await waitFor(() => h.watches.length === 1);
+  h.watches[0].end("quiet");
+  await waitFor(() => h.listCalls() === 2 && h.watches.length === 2);
+  expect(h.statuses).toEqual(["warning: partial", "clear"]);
+  stop.abort();
+  await session;
+});
+
 test("an expired token on the list or a watch freezes and says so", async () => {
   const onList = harness([list({ failure: "auth", error: "401", successfulRequests: 0 })]);
   await onList.sessions.run(new AbortController().signal, () => true);

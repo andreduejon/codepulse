@@ -1,3 +1,4 @@
+import { posixDirname } from "../../../core/paths";
 import { findingIdentity } from "../../../core/snyk/parser";
 import type { SnykFinding, SnykScanResult } from "../../../core/snyk/types";
 
@@ -46,10 +47,12 @@ export function compareSnykScans(
   const here = failedTargets(scan);
   const there = failedTargets(parent);
   if (!here || !there) return null;
-  const failed = new Set([...here, ...there]);
+  // By directory: Snyk names a project by its manifest (package.json) or its lockfile (yarn.lock).
+  const failed = new Set([...here, ...there].map(posixDirname));
   const findings = [...scan.findings, ...parent.findings];
   if (failed.size > 0 && findings.some(finding => finding.targetFile === null)) return null;
-  const compared = (finding: SnykFinding) => finding.targetFile === null || !failed.has(finding.targetFile);
+  const compared = (finding: SnykFinding) =>
+    finding.targetFile === null || !failed.has(posixDirname(finding.targetFile));
   return diffSnykScans(scan.findings.filter(compared), parent.findings.filter(compared));
 }
 

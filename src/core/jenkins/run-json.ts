@@ -10,7 +10,7 @@ import { ARTIFACTS_UNREADABLE, listedArtifacts } from "../ci/artifacts";
 import { failureExcerpt, LOG_UNREADABLE, type LogExcerpt, type LogOrigin, logOrigin } from "../ci/log-excerpt";
 import { mapLimited } from "../limited";
 import { categorize } from "../status";
-import { sliceStageLog } from "./stage-log";
+import { sameNamedBefore, sliceStageLog } from "./stage-log";
 import type { JenkinsArtifact, JenkinsFailedStep, JenkinsJob, JenkinsRun } from "./types";
 
 /** The build's console, read for the copy. */
@@ -46,6 +46,8 @@ async function failedStageLog(
   failedStage: JenkinsJob["steps"][number] | undefined,
   readers: BuildReaders,
   signal?: AbortSignal,
+  /** Which of the stages named alike it is (`sameNamedBefore`). */
+  occurrence = 0,
 ): Promise<BuildLog> {
   const stage = failedStage?.name ?? null;
   try {
@@ -66,7 +68,7 @@ async function failedStageLog(
         ...failureExcerpt(step.log),
       };
     const output = await readers.readConsole(run, signal);
-    const part = stage ? sliceStageLog(output, stage).log : undefined;
+    const part = stage ? sliceStageLog(output, stage, occurrence).log : undefined;
     return {
       stage,
       ...logOrigin(part === undefined ? "whole console" : "stage's part of the console"),
@@ -117,7 +119,9 @@ export async function jenkinsBuildJson(
   const [logs, artifacts] = await Promise.all([
     // A stage can fail in a build that passes (`catchError` with buildResult SUCCESS): its log is read too.
     failed || failedStages.length > 0
-      ? mapLimited(stages, STAGES_AT_ONCE, stage => failedStageLog(run, stage, reading, signal))
+      ? mapLimited(stages, STAGES_AT_ONCE, stage =>
+          failedStageLog(run, stage, reading, signal, stage ? sameNamedBefore(pipeline?.steps ?? [], stage.id) : 0),
+        )
       : [],
     buildArtifacts(run, readers, signal),
   ]);

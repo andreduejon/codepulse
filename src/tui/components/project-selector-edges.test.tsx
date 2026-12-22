@@ -90,3 +90,38 @@ test("a typed path that is no Git repository is refused under the field: nothing
     await setup.dispose();
   }
 });
+
+test("f forgets the selected repository, f held with ctrl or alt doesn't", async () => {
+  const removed: string[] = [];
+  const ports = resolvePorts({});
+  const settings = { ...ports.settings, remove: (path: string) => removed.push(path) > 0 };
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={createThemeState()}>
+        <PortsContext.Provider value={{ ...ports, settings }}>
+          <ProjectSelector
+            knownRepos={[{ path: "/repo/alpha", appName: "Alpha" }]}
+            currentRepo="/repo/current"
+            onSelectRepo={() => {}}
+            onCancel={() => {}}
+          />
+        </PortsContext.Provider>
+      </ThemeContext.Provider>
+    ),
+    { width: 110, height: 40, kittyKeyboard: true },
+  );
+  try {
+    await settle(setup);
+    for (const modifiers of [{ ctrl: true }, { meta: true }]) {
+      setup.mockInput.pressKey("f", modifiers);
+      await settle(setup);
+    }
+    expect(removed).toEqual([]);
+    expect(setup.captureCharFrame()).toContain("Alpha");
+    setup.mockInput.pressKey("f");
+    await settle(setup);
+    expect(removed).toEqual(["/repo/alpha"]);
+  } finally {
+    await setup.dispose();
+  }
+});

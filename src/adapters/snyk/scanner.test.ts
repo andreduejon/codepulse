@@ -501,6 +501,39 @@ process.exit(1);
     expect(await cache.read("/repo", SHA)).toEqual(newer);
   });
 
+  test("a partial scan losing to a newer partial one another window stored returns the stored scan", async () => {
+    const cacheRoot = await root();
+    const cache = new SnykCache({ root: cacheRoot });
+    const newer: SnykScanResult = {
+      sha: SHA,
+      scannedAt: "2026-09-10T10:00:00.000Z",
+      counts: { critical: 0, high: 0, medium: 0, low: 0 },
+      findings: [],
+      includesDev: true,
+      dependencyProjects: [],
+      partial: true,
+      failedProjects: 1,
+    };
+    const runner: SnykCommandRunner = async command => {
+      if (command[1] === "rev-parse") return { stdout: SHA, exitCode: 0 };
+      if (command[0] === "snyk") {
+        await cache.write("/repo", newer);
+        return {
+          stdout: JSON.stringify([{ error: "unsupported project" }, { projectName: "working", vulnerabilities: [] }]),
+          exitCode: 2,
+        };
+      }
+      return { stdout: "", exitCode: 0 };
+    };
+
+    const result = await scanSnykCommit(
+      { repoPath: "/repo", sha: SHA, force: true, replace: true },
+      { cacheRoot, runCommand: runner, now: () => new Date("2026-09-09T10:00:00.000Z") },
+    );
+
+    expect(result).toEqual(newer);
+  });
+
   test("converts Bun only in the worktree, scans sequentially with dev dependencies and caches graphs", async () => {
     const f = await dependencyFixture({
       "package.json": '{"packageManager":"bun@1.4.3"}',
@@ -1185,6 +1218,25 @@ process.exit(1);
       reason: "yarn.lock is out of sync with package.json.",
     });
     expect(result.failureReasons).toEqual({ "package.json": "yarn.lock is out of sync with package.json." });
+  });
+
+  test("a project Snyk names as failed still makes the scan partial when the graph run prints no graph", async () => {
+    const f = await dependencyFixture({ "package.json": "{}", "yarn.lock": "# yarn lockfile v1\n" });
+    const runner: SnykCommandRunner = async (command, options) => {
+      const output = await f.runner(command, options);
+      if (!command.includes("--print-graph")) return output;
+      const manifest = join(await realpath(options.cwd), "package.json");
+      return {
+        stdout: "",
+        exitCode: 2,
+        stderr: `${manifest}:\r\n  Failed to resolve dependencies.\r\n✗ 1/2 potential projects failed to get dependencies.\r\n`,
+      };
+    };
+    const result = await scanSnykCommit(
+      { repoPath: f.repoPath, sha: SHA },
+      { cacheRoot: f.cacheRoot, runCommand: runner },
+    );
+    expect(result).toMatchObject({ partial: true, failedProjects: 1, failedTargets: ["package.json"] });
   });
 
   test("graph-run failures add to findings failures without counting them twice", async () => {

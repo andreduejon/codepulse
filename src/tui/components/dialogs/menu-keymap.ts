@@ -21,6 +21,7 @@ export interface MenuKeyInput {
   shift?: boolean;
   ctrl?: boolean;
   meta?: boolean;
+  option?: boolean;
   selectedKind: MenuSelectableKind;
   /** The field edited has several lines (a prompt): ↑/↓ move in it. */
   multiline?: boolean;
@@ -69,7 +70,9 @@ export function routeMenuKey(input: MenuKeyInput): MenuKeyDecision {
     case "return":
       return { action: selectedKind === "editable" ? "start-edit" : "activate", consume: true };
     case "f":
-      return { action: input.ctrl ? "pull" : "forget", consume: true };
+      if (input.ctrl) return { action: "pull", consume: true };
+      // Only a bare f forgets: alt+f is another key.
+      return input.meta || input.option ? { action: "none", consume: false } : { action: "forget", consume: true };
     default:
       return { action: "none", consume: false };
   }

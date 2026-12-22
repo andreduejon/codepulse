@@ -64,7 +64,7 @@
    Git          main                    docs: rewrite the README for the new cart flow 🚀 and explain how discounts are…   3447db9  08:30     └─ ▸ CVE-2024-4068                                 7.5 ●
    OpenShift    main                    ! FailedCreate · replica set shop-api-7d9f8 in shop-test · 3 times                 64ddc8a  08:30     · MEDIUM                                               0
    OpenShift    main                    ! ProgressDeadlineExceeded · deployment shop-api in shop-test                      64ddc8a  08:20     · LOW                                                  0
-   Sonar        main                    ✗ shop quality gate failed                                                         64ddc8a  07:55
+   Sonar        main                    ✗ shop quality gate failed · fixed by 3447db9                                      64ddc8a  07:55
    OpenShift    main                    ! BuildFailed · build shop-api-41 in shop-dev                                      64ddc8a  06:15
    OpenShift    main                    ! FailedMount · pod shop-api-41-build in shop-dev · 2 times                        64ddc8a  06:12
    Sonar        feature/payments-re…    ✓ shop quality gate passed                                                         6adc455  04:00

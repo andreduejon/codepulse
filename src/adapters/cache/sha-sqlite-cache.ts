@@ -133,14 +133,35 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
   async list(repoPath: string): Promise<string[]> {
     const { hash } = await repositoryIdentity(repoPath);
     try {
-      return this.registry
-        .database(this.root)
-        .query<{ sha: string }, [string, string]>("SELECT sha FROM cache_rows WHERE provider = ? AND repo_hash = ?")
-        .all(this.provider, hash)
-        .map(row => row.sha);
+      return await this.waitingOutLocks(() =>
+        this.registry
+          .database(this.root)
+          .query<{ sha: string }, [string, string]>("SELECT sha FROM cache_rows WHERE provider = ? AND repo_hash = ?")
+          .all(this.provider, hash)
+          .map(row => row.sha),
+      );
     } catch (error) {
       this.registry.reportError(this.root, error);
       return [];
+    }
+  }
+
+  /**
+   * A read, tried again while another codepulse holds the file a moment (a few times at most, the first after a busy
+   * open once its pause is over): none would read as an empty cache, and scanned commits show as not scanned.
+   */
+  private async waitingOutLocks<R>(read: () => R): Promise<R> {
+    for (let attempt = 0, paused = false; ; attempt++) {
+      try {
+        return read();
+      } catch (error) {
+        const pause = this.registry.writePause(this.root);
+        // A lock that outlasts the pause is no moment's: the read gives up. A few milliseconds left is a timer that
+        // fired a moment early (Windows): waited out too.
+        if (attempt >= BUSY_ATTEMPTS || !isCacheBusyRead(error) || (paused && pause > BUSY_READ_WAIT_MS)) throw error;
+        paused ||= pause > 0;
+        await new Promise(done => setTimeout(done, Math.max(BUSY_READ_WAIT_MS, pause)));
+      }
     }
   }
 
@@ -205,15 +226,17 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
   async peekAll(repoPath: string): Promise<T[]> {
     const { hash } = await repositoryIdentity(repoPath);
     try {
-      const db = this.registry.database(this.root);
-      const held = db
-        .query<{ sha: string; body: Uint8Array }, [string, string]>(`
-          SELECT e.sha, b.body FROM entries e JOIN entry_bodies b ON b.entry_id = e.id
-          WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`)
-        .all(this.provider, hash)
-        .map(row => ({ sha: row.sha, text: decodeBody(row.body) }));
-      // By commit, as the old layout's index gave them: events of one time keep their order.
-      return [...held, ...this.legacyRows(db, hash)].sort(bySha).flatMap(row => this.parse(row.text, row.sha) ?? []);
+      return await this.waitingOutLocks(() => {
+        const db = this.registry.database(this.root);
+        const held = db
+          .query<{ sha: string; body: Uint8Array }, [string, string]>(`
+            SELECT e.sha, b.body FROM entries e JOIN entry_bodies b ON b.entry_id = e.id
+            WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`)
+          .all(this.provider, hash)
+          .map(row => ({ sha: row.sha, text: decodeBody(row.body) }));
+        // By commit, as the old layout's index gave them: events of one time keep their order.
+        return [...held, ...this.legacyRows(db, hash)].sort(bySha).flatMap(row => this.parse(row.text, row.sha) ?? []);
+      });
     } catch (error) {
       this.registry.reportError(this.root, error);
       return [];
@@ -240,12 +263,15 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     const epoch = this.registry.writeEpoch(this.root);
     const { hash } = await repositoryIdentity(repoPath);
     try {
-      const db = this.registry.database(this.root);
-      const rows = db
-        .query<{ id: number; sha: string; summary: string | null }, [string, string]>(
-          `SELECT e.id, e.sha, e.summary FROM entries e WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`,
-        )
-        .all(this.provider, hash);
+      const { db, rows } = await this.waitingOutLocks(() => {
+        const db = this.registry.database(this.root);
+        const rows = db
+          .query<{ id: number; sha: string; summary: string | null }, [string, string]>(
+            `SELECT e.id, e.sha, e.summary FROM entries e WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`,
+          )
+          .all(this.provider, hash);
+        return { db, rows };
+      });
       const summaries: { sha: string; summary: S }[] = [];
       /** Summaries made here, written back for next time: each as read (its commit, old summary and body). */
       const filled: { id: number; sha: string; was: string | null; body: Uint8Array; text: string }[] = [];
@@ -308,8 +334,8 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     const { hash } = await repositoryIdentity(repoPath);
     // Another codepulse holding the file a moment: waited out (a few times at most), as a write does. None would say
     // the commit has no entry, and a scanned one would show as not scanned until the provider starts over.
-    for (let attempt = 0; ; attempt++) {
-      try {
+    try {
+      return await this.waitingOutLocks(() => {
         const db = this.registry.database(this.root);
         const found = this.find(db, hash, sha);
         if (!found) return null;
@@ -321,15 +347,11 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
         }
         if (options?.touch !== false) this.touch(db, found, epoch);
         return value;
-      } catch (error) {
-        if (attempt < BUSY_ATTEMPTS && isCacheBusyRead(error)) {
-          await new Promise(done => setTimeout(done, BUSY_READ_WAIT_MS));
-          continue;
-        }
-        this.registry.reportError(this.root, error);
-        if (options?.strict) throw error;
-        return null;
-      }
+      });
+    } catch (error) {
+      this.registry.reportError(this.root, error);
+      if (options?.strict) throw error;
+      return null;
     }
   }
 
@@ -564,27 +586,29 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
     try {
       const sha = assertExactSha(revision);
       const { hash } = await repositoryIdentity(repoPath);
-      const db = this.registry.database(this.root);
-      // The old layout's log first: where both layouts hold the commit, its row is the newer. Its other logs are the
-      // new layout's until it moves over (then they are one entry's).
-      const legacy = db
-        .query<{ id: number; content: string; accessed_at: number }, [string, string, string, string]>(`
-          SELECT s.id, a.content, s.accessed_at FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
-          WHERE s.provider = ? AND s.repo_hash = ? AND s.sha = ? AND a.kind = 'log' AND a.artifact_key = ?`)
-        .get(this.provider, hash, sha, key);
-      if (legacy) {
-        this.touch(db, { id: legacy.id, legacy: true, accessedAt: legacy.accessed_at }, epoch);
-        return legacy.content;
-      }
-      const row = db
-        .query<{ id: number; accessed_at: number; body: Uint8Array }, [string, string, string, string]>(`
-          SELECT e.id, e.accessed_at, l.body FROM entries e JOIN entry_logs l ON l.entry_id = e.id AND l.log_key = ?
-          WHERE e.provider = ? AND e.repo_hash = ? AND e.sha = ?`)
-        .get(key, this.provider, hash, sha);
-      const log = decodeBody(row?.body);
-      if (!row || log === null) return null;
-      this.touch(db, { id: row.id, legacy: false, accessedAt: row.accessed_at }, epoch);
-      return log;
+      return await this.waitingOutLocks(() => {
+        const db = this.registry.database(this.root);
+        // The old layout's log first: where both layouts hold the commit, its row is the newer. Its other logs are the
+        // new layout's until it moves over (then they are one entry's).
+        const legacy = db
+          .query<{ id: number; content: string; accessed_at: number }, [string, string, string, string]>(`
+            SELECT s.id, a.content, s.accessed_at FROM artifacts a JOIN snapshots s ON s.id = a.snapshot_id
+            WHERE s.provider = ? AND s.repo_hash = ? AND s.sha = ? AND a.kind = 'log' AND a.artifact_key = ?`)
+          .get(this.provider, hash, sha, key);
+        if (legacy) {
+          this.touch(db, { id: legacy.id, legacy: true, accessedAt: legacy.accessed_at }, epoch);
+          return legacy.content;
+        }
+        const row = db
+          .query<{ id: number; accessed_at: number; body: Uint8Array }, [string, string, string, string]>(`
+            SELECT e.id, e.accessed_at, l.body FROM entries e JOIN entry_logs l ON l.entry_id = e.id AND l.log_key = ?
+            WHERE e.provider = ? AND e.repo_hash = ? AND e.sha = ?`)
+          .get(key, this.provider, hash, sha);
+        const log = decodeBody(row?.body);
+        if (!row || log === null) return null;
+        this.touch(db, { id: row.id, legacy: false, accessedAt: row.accessed_at }, epoch);
+        return log;
+      });
     } catch (error) {
       this.registry.reportError(this.root, error);
       return null;

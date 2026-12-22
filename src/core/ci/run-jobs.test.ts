@@ -261,4 +261,29 @@ describe("createRunJobsLoader", () => {
     await settle();
     expect(calls).toBe(2);
   });
+
+  test("a run closed while its jobs load again, after it moved, reads them again when it opens: the old ones aren't copied", async () => {
+    let reads = 0;
+    const t = setup(
+      (_run, signal) =>
+        new Promise((resolve, reject) => {
+          if (++reads === 1) resolve({ jobs: [job("a", "in_progress")], error: null });
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+    const signatures = new Map<string, string>();
+    const first = run("r", "in_progress", "10:00");
+    t.open.add("r");
+    t.loader.runsMoved([first], signatures);
+    await t.loader.load(first);
+    // It finished: its jobs load again, and it closes before they come.
+    t.loader.runsMoved([{ ...first, status: "completed", conclusion: "success", updatedAt: "10:05" }], signatures);
+    expect(t.store.loading.get().has("r")).toBe(true);
+    t.open.delete("r");
+    t.loader.abort("r");
+    await settle();
+    expect(t.loader.has("r")).toBe(false);
+    // Still shown until the new ones come.
+    expect(t.store.jobs.get().get("r")?.[0]?.status).toBe("in_progress");
+  });
 });

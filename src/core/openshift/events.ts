@@ -26,7 +26,8 @@ export function openShiftEvents(app: string, entries: readonly OpenShiftCacheEnt
     const completed = text("completionTimestamp");
     const time = timeOf(completed) ?? timeOf(build.updatedAt);
     const reason = [text("reason"), text("message")].filter(Boolean).join(": ");
-    const id = `${app}:${OPENSHIFT_ID}:${build.namespace}/${build.id}`;
+    // A build made again under its name (a new uid) is its own event; a row saved without a uid goes by its commit.
+    const id = `${app}:${OPENSHIFT_ID}:${build.namespace}/${build.id}@${build.uid ?? build.commitSha}`;
     if (time === null || events.has(id)) continue;
     const status = cachedBuildStatus(build);
     // The Git ref its BuildConfig builds, when it names one (`develop`, `refs/heads/develop`); else Git finds it.
