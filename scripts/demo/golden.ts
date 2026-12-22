@@ -671,9 +671,10 @@ export const keptScreens = (name: string): string => readFileSync(join(goldenDir
  * With `templateDir` the world is copied from the template the run made once (its Git repositories and their SHAs),
  * not built again for each play. demo.test.ts builds its world afresh, so the kept end-to-end screens hold for both.
  */
-async function playOnce(
-  play: GoldenPlay,
+export async function playOnce(
+  play: Pick<GoldenPlay, "args">,
   templateDir?: string,
+  limitMs = PLAY_LIMIT_MS,
 ): Promise<{ code: number; stdout: string; stderr: string }> {
   const args = play.args.includes("--latency") ? play.args : ["--latency", "0", ...play.args];
   const child = Bun.spawn([process.execPath, join(here, "run.ts"), ...args], {
@@ -682,12 +683,27 @@ async function playOnce(
     stdout: "pipe",
     stderr: "pipe",
   });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { code, stdout, stderr };
+  // Read as it comes: a play stopped at its limit still shows how far it got.
+  const read = async (stream: ReadableStream<Uint8Array>, into: string[]) => {
+    const decoder = new TextDecoder();
+    for await (const chunk of stream) into.push(decoder.decode(chunk, { stream: true }));
+  };
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  const reading = Promise.all([read(child.stdout, stdout), read(child.stderr, stderr)]);
+  let overdue = false;
+  const limit = setTimeout(() => {
+    overdue = true;
+    // The launcher passes a signal on to the app; on Windows nothing is passed on, so the whole tree goes at once.
+    if (process.platform === "win32") Bun.spawnSync(["taskkill", "/pid", String(child.pid), "/T", "/F"]);
+    else child.kill("SIGTERM");
+  }, limitMs);
+  const code = await child.exited;
+  clearTimeout(limit);
+  // An app the launcher couldn't stop may still hold the output open: what came so far is enough.
+  await Promise.race([reading, Bun.sleep(1000)]);
+  if (overdue) stderr.push(`\nThe play took more than ${limitMs / 1000} s and was stopped.\n`);
+  return { code: overdue ? 124 : code, stdout: stdout.join(""), stderr: stderr.join("") };
 }
 
 /**
@@ -736,6 +752,12 @@ export function screenDifferences(kept: string, now: string): string[] {
   }
   return out;
 }
+
+/**
+ * One play's limit: a play takes seconds, a slow runner's a minute. A play that hangs fails alone, with its output,
+ * instead of holding the whole run until the job's limit, which says nothing of which play it was.
+ */
+const PLAY_LIMIT_MS = 180_000;
 
 async function main(argv: string[]): Promise<number> {
   const update = argv.includes("--update");

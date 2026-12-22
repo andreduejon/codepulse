@@ -77,7 +77,7 @@ jobs:
       - name: Run golden plays
         if: ${{ !cancelled() }}
         shell: bash
-        timeout-minutes: 8
+        timeout-minutes: 15
         run: |
           status=0
           echo "flake-hunt: golden plays" >> "run-${{ matrix.run }}.txt"
