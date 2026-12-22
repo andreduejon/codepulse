@@ -139,7 +139,9 @@ export async function getFileDiff(
 async function getUntrackedFileDiff(repoPath: string, filePath: string): Promise<FileDiff> {
   try {
     const content = await readWorktreeFile(repoPath, filePath);
-    if (!content || content.isBinary) return { filePath, hunks: [], isBinary: content?.isBinary ?? false };
+    // Empty, it has no hunk: Git shows an empty new file without one too.
+    if (!content || content.isBinary || content.lines.length === 0)
+      return { filePath, hunks: [], isBinary: content?.isBinary ?? false };
     const displayLines = content.lines;
 
     const diffLines: import("../../core/git/types").DiffLine[] = displayLines.map((line, idx) => ({

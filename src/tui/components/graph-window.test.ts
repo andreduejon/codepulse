@@ -114,6 +114,26 @@ test("each row is as tall as its computed height", async () => {
   }
 });
 
+test("a shown load that keeps the selected row brings it into view again", async () => {
+  const { app, setup, show } = await mount(20);
+  try {
+    await show(line(200));
+    app.actions.moveCursor(150);
+    await waitForFrame(setup, "Commit 150");
+    app.actions.setLoading(true);
+    await setup.renderOnce();
+    // As a load ends: the new rows and the loading's end in one go, no frame between.
+    const rows = buildGraph(line(200));
+    app.actions.setGraphRows(rows);
+    app.actions.setCursorIndex(150);
+    app.actions.setScrollTargetIndex(150);
+    app.actions.setLoading(false);
+    await waitForFrame(setup, "Commit 150", { timeoutMs: 1_000 });
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("a branch junction taller than the screen shows its commit's line when the cursor comes to it", async () => {
   const { app, setup, show } = await mount(12);
   try {

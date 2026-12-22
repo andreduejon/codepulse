@@ -63,6 +63,8 @@ export interface GitDataActions {
   setFetching: (fetching: boolean, history?: boolean) => void;
   setHasMore: (hasMore: boolean) => void;
   setHistoryError: (failed: boolean) => void;
+  /** The branch the graph shows on its own, or null for the usual view. */
+  setViewingBranch: (branch: string | null) => void;
 }
 
 export interface GitDataPorts {
@@ -119,6 +121,8 @@ export function createGitDataService(ports: GitDataPorts) {
     }
 
     if (!silent) actions.setLoading(true);
+    // The end of history as loaded: a read that ends on the same commit has no more either.
+    const loadedEnd = state.hasMore() ? undefined : state.commits().at(-1)?.hash;
     // Reset pagination on every fresh load, including a failed older page from before (or another repository)
     actions.setHasMore(true);
     actions.setHistoryError(false);
@@ -177,7 +181,7 @@ export function createGitDataService(ports: GitDataPorts) {
       // Compare raw git result count against the requested page size (not silentMaxCount,
       // which may be larger — we only care about the configured page size for hasMore).
       const rawCount = commits.length;
-      actions.setHasMore(rawCount >= pageSize);
+      actions.setHasMore(rawCount >= pageSize && commits.at(-1)?.hash !== loadedEnd);
 
       // Capture the HEAD commit hash before any synthetic commits are injected.
       const headHash = findCurrentHeadHash(commits);
@@ -244,6 +248,16 @@ export function createGitDataService(ports: GitDataPorts) {
       return !statusError;
     } catch (err) {
       if (ctrl.signal.aborted) return false; // superseded — ignore
+      // The branch viewed on its own was deleted: the usual graph, instead of its last one under an error.
+      const viewed = state.viewingBranch();
+      if (viewed && repoPath() === path) {
+        const branches = await git.getBranches(path, ctrl.signal).catch(() => null);
+        if (ctrl.signal.aborted || repoPath() !== path) return false;
+        if (branches && !branches.some(branch => branch.name === viewed)) {
+          actions.setViewingBranch(null);
+          return loadData(undefined, stickyHash, silent, preserveLoaded);
+        }
+      }
       actions.setError(bannerOrFallback(err, BANNER.git.logFailed, "Git"));
       return false;
     } finally {
