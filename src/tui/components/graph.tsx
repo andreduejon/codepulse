@@ -13,7 +13,7 @@ import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
 import { scheduleScrollIntoView, useScrollSchedule } from "../utils/scroll";
 import { cutTo, FitText } from "./fit-text";
 import { useGraphGeometry } from "./graph-geometry";
-import { GraphLine, graphRowHeight } from "./graph-line";
+import { GraphLine, graphRowHeight, linesAboveCommit } from "./graph-line";
 import { useHoverTip } from "./hover-tip";
 
 export default function GraphView(
@@ -62,6 +62,11 @@ export default function GraphView(
       return rows.map((row, index) => graphRowHeight(row, index === rows.length - 1));
     },
     screenHeight: () => dimensions().height,
+    // A row taller than the screen (a branch junction's fan-out) shows its commit's line.
+    focusLine: index => {
+      const row = state.graphRows()[index];
+      return row ? linesAboveCommit(row) : 0;
+    },
   });
   const shownRows = createMemo(() => {
     const { start, end } = rowWindow.range();

@@ -3,15 +3,16 @@ import { ScrollBoxRenderable, TextRenderable } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { createSignal, Show } from "solid-js";
 import * as repo from "../../../adapters/git/repo";
-import type { BlameLine, DiffLine, DiffTarget } from "../../../core/git/types";
+import type { BlameLine, DiffLine, DiffSource, DiffTarget } from "../../../core/git/types";
 import { testRender } from "../../../testing/render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { eventually, settle } from "../../../testing/wait";
+import { eventually, settle, waitForFrame } from "../../../testing/wait";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { getStandardDialogFrame } from "./dialog-chrome";
 import DiffBlameDialog from "./diff-blame-dialog";
 
-async function renderDiff(long = false, height = 30) {
+async function renderDiff(long = false, height = 30, source: DiffSource = "commit") {
   const lines: DiffLine[] = long
     ? Array.from({ length: 200 }, (_, i) => ({
         type: "context",
@@ -48,7 +49,7 @@ async function renderDiff(long = false, height = 30) {
     filePath: "first.ts",
     fileIndex: 0,
     fileList: ["first.ts", "second.ts"],
-    source: "commit",
+    source,
   });
   const [open, setOpen] = createSignal(true);
   const close = mock(() => setOpen(false));
@@ -59,10 +60,11 @@ async function renderDiff(long = false, height = 30) {
     blameSpy.mockRestore();
   };
   let setup: Awaited<ReturnType<typeof testRender>>;
+  let app!: ReturnType<typeof createAppState>;
   try {
     setup = await testRender(
       () => {
-        const app = createAppState(100, 0, 0);
+        app = createAppState(100, 0, 0);
         app.actions.setRepoPath("/repo/diff-mouse");
         return (
           <ThemeContext.Provider value={theme}>
@@ -86,6 +88,7 @@ async function renderDiff(long = false, height = 30) {
   return {
     ...setup,
     ...screen,
+    app,
     scrollbox,
     rowTexts: () => descendants(scrollbox()).flatMap(node => (node instanceof TextRenderable ? [node.plainText] : [])),
     target,
@@ -362,5 +365,80 @@ test("at 80 columns a title that just doesn't fit drops its mode before it reach
     d.setTarget({ ...d.target(), filePath: path, fileList: [path], fileIndex: 0 });
     await d.flush();
     expect(d.line("esc close")).toMatch(/Diff · 1234567 · x{24}\.ts {2,}esc close/);
+  });
+});
+
+test("an uncommitted file's open diff is read again with the working tree, its blame too, and keeps its scroll", async () => {
+  await withSetup(await renderDiff(true, 30, "unstaged"), async d => {
+    await waitForFrame(d, "row-001");
+    await d.key("b");
+    await waitForFrame(d, "abc1234");
+    await d.keys("j", "j", "j");
+    const top = d.scrollbox().scrollTop;
+    expect(top).toBe(3);
+    d.diffSpy.mockImplementation(async (_repo, _hash, filePath) => ({
+      filePath,
+      isBinary: false,
+      hunks: [
+        {
+          oldStart: 1,
+          oldCount: 200,
+          newStart: 1,
+          newCount: 200,
+          header: "@@ -1,200 +1,200 @@",
+          lines: Array.from({ length: 200 }, (_, i) => ({
+            type: "context" as const,
+            content: `saved-${String(i + 1).padStart(3, "0")}`,
+            oldLineNo: i + 1,
+            newLineNo: i + 1,
+          })),
+        },
+      ],
+    }));
+    d.app.actions.noteWorkingTreeRead();
+    await waitForFrame(d, "saved-005");
+    expect(d.scrollbox().scrollTop).toBe(top);
+    expect(d.blameSpy).toHaveBeenCalledTimes(2);
+    // The last change undone: the Uncommitted row goes, and the diff says so.
+    d.diffSpy.mockImplementation(async (_repo, _hash, filePath) => ({ filePath, isBinary: false, hunks: [] }));
+    d.app.actions.setCommits([]);
+    await waitForFrame(d, "No changes");
+  });
+});
+
+test("a commit's open diff isn't read again with the working tree", async () => {
+  await withSetup(await renderDiff(), async d => {
+    d.app.actions.noteWorkingTreeRead();
+    d.app.actions.setCommits([]);
+    await settle(d);
+    expect(d.diffSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("the hunks' rules follow the dialog's width as it resizes", async () => {
+  await withSetup(await renderDiff(), async d => {
+    const rule = () => d.rowTexts().find(text => text.startsWith("─"))?.length;
+    expect(rule()).toBe(getStandardDialogFrame({ width: 80, height: 30 }).width - 10);
+    d.resize(160, 30);
+    await settle(d);
+    expect(rule()).toBe(getStandardDialogFrame({ width: 160, height: 30 }).width - 10);
+  });
+});
+
+test("a hunk header too long for the dialog ends in …, also beside the blame", async () => {
+  await withSetup(await renderDiff(), async d => {
+    const header = `@@ -2,2 +2,2 @@ ${"word ".repeat(30)}end`;
+    d.diffSpy.mockImplementation(async (_repo, _hash, filePath) => ({
+      filePath,
+      isBinary: false,
+      hunks: [{ oldStart: 2, oldCount: 1, newStart: 2, newCount: 1, header, lines: [] }],
+    }));
+    d.setTarget({ ...d.target(), filePath: "long.ts" });
+    await waitForFrame(d, "Lines 2");
+    expect(d.line("Lines 2")).toContain("…");
+    expect(d.line("Lines 2")).not.toContain("end");
+    await d.key("b");
+    await settle(d);
+    expect(d.line("Lines 2")).toContain("…");
   });
 });

@@ -67,7 +67,8 @@ export function keepsRange(
 
 /**
  * How far to scroll so an item (from `itemTop`, `itemHeight` lines) shows with `padding` lines around it on a screen
- * from `viewTop`, `viewHeight` lines; 0 when it shows. An item taller than the screen shows from its top.
+ * from `viewTop`, `viewHeight` lines; 0 when it shows. An item taller than the screen shows from its top, or shows its
+ * line `focus` (lines from its top) when it has one: the graph's commit line below a tall fan-out.
  */
 export function scrollDeltaFor(
   itemTop: number,
@@ -75,10 +76,12 @@ export function scrollDeltaFor(
   viewTop: number,
   viewHeight: number,
   padding: number,
+  focus?: number,
 ): number {
   const viewBottom = viewTop + viewHeight;
   const usable = Math.max(1, viewHeight - padding * 2);
   if (itemHeight > usable) {
+    if (focus !== undefined) return scrollDeltaFor(itemTop + focus, 1, viewTop, viewHeight, padding);
     return itemTop < viewTop + padding || itemTop >= viewBottom - padding ? itemTop - viewTop - padding : 0;
   }
   if (itemTop < viewTop + padding) return itemTop - viewTop - padding;

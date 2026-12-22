@@ -12,6 +12,7 @@
  */
 import { Show } from "solid-js";
 import type { Theme } from "../../context/theme";
+import { truncateCells } from "../../utils/terminal-text";
 import {
   buildGutter,
   type DisplayLine,
@@ -36,20 +37,13 @@ interface DiffLineRowProps {
 }
 
 export function DiffLineRow(props: Readonly<DiffLineRowProps>) {
-  const colors = {
-    diffAdded: props.t.diffAdded,
-    diffRemoved: props.t.diffRemoved,
-    accent: props.t.accent,
-    foreground: props.t.foreground,
-    diffAddedBg: props.t.diffAddedBg,
-    diffRemovedBg: props.t.diffRemovedBg,
-  };
+  // A row stays mounted while the dialog resizes or the theme changes: what follows them is read where it is drawn.
+  const ruleWidth = () => props.dialogWidth - 10;
 
   if (props.line.kind === "spacer") {
-    const ruleWidth = props.dialogWidth - 10;
     return (
       <text wrapMode="none" fg={props.t.border}>
-        {"─".repeat(ruleWidth)}
+        {"─".repeat(ruleWidth())}
       </text>
     );
   }
@@ -66,7 +60,9 @@ export function DiffLineRow(props: Readonly<DiffLineRowProps>) {
           </box>
         </Show>
         <text wrapMode="none" fg={props.t.accent}>
-          <strong>{formatHunkHeader(hunkLine.content)}</strong>
+          <strong>
+            {truncateCells(formatHunkHeader(hunkLine.content), ruleWidth() - (props.showBlame ? BLAME_COL_WIDTH : 0))}
+          </strong>
         </text>
       </box>
     );
@@ -74,10 +70,9 @@ export function DiffLineRow(props: Readonly<DiffLineRowProps>) {
 
   if (props.line.kind === "continuation") {
     const contLine = props.line as { kind: "continuation"; content: string; originalKind: DisplayLineKind };
-    const gutterSpaces = " ".repeat(gutterWidth(props.maxOldLineNo) + 1 + gutterWidth(props.maxNewLineNo));
     const origKind = contLine.originalKind;
     return (
-      <box flexDirection="row" width="100%" backgroundColor={diffLineBg(origKind, colors)}>
+      <box flexDirection="row" width="100%" backgroundColor={diffLineBg(origKind, props.t)}>
         <Show when={props.showBlame}>
           <box flexShrink={0} width={BLAME_COL_WIDTH} backgroundColor={props.t.backgroundElement}>
             <text wrapMode="none" fg={props.t.foregroundMuted}>
@@ -86,12 +81,12 @@ export function DiffLineRow(props: Readonly<DiffLineRowProps>) {
           </box>
         </Show>
         <text flexShrink={0} wrapMode="none" fg={props.t.foregroundMuted}>
-          {gutterSpaces}
+          {" ".repeat(gutterWidth(props.maxOldLineNo) + 1 + gutterWidth(props.maxNewLineNo))}
         </text>
-        <text flexShrink={0} wrapMode="none" fg={diffLineColor(origKind, colors)}>
+        <text flexShrink={0} wrapMode="none" fg={diffLineColor(origKind, props.t)}>
           {"  ↵ "}
         </text>
-        <text flexGrow={1} wrapMode="none" fg={diffLineColor(origKind, colors)}>
+        <text flexGrow={1} wrapMode="none" fg={diffLineColor(origKind, props.t)}>
           {contLine.content}
         </text>
       </box>
@@ -103,7 +98,7 @@ export function DiffLineRow(props: Readonly<DiffLineRowProps>) {
   const prefix = diffLinePrefix(regularLine.kind);
 
   return (
-    <box flexDirection="row" width="100%" backgroundColor={diffLineBg(regularLine.kind, colors)}>
+    <box flexDirection="row" width="100%" backgroundColor={diffLineBg(regularLine.kind, props.t)}>
       <Show when={props.showBlame}>
         <box flexShrink={0} width={BLAME_COL_WIDTH} backgroundColor={props.t.backgroundElement}>
           <text wrapMode="none" fg={props.t.foregroundMuted}>
@@ -114,10 +109,10 @@ export function DiffLineRow(props: Readonly<DiffLineRowProps>) {
       <text flexShrink={0} wrapMode="none" fg={props.t.foregroundMuted}>
         {buildGutter(regularLine, gutterWidth(props.maxOldLineNo), gutterWidth(props.maxNewLineNo))}
       </text>
-      <text flexShrink={0} wrapMode="none" fg={diffLineColor(regularLine.kind, colors)}>
+      <text flexShrink={0} wrapMode="none" fg={diffLineColor(regularLine.kind, props.t)}>
         {`  ${prefix} `}
       </text>
-      <text flexGrow={1} wrapMode="none" fg={diffLineColor(regularLine.kind, colors)}>
+      <text flexGrow={1} wrapMode="none" fg={diffLineColor(regularLine.kind, props.t)}>
         {regularLine.content}
       </text>
     </box>

@@ -8,6 +8,7 @@ import { getFileBlame, getFileContent, getFileDiff } from "../src/adapters/git/r
 import { gitEnvironment } from "../src/adapters/git/repo-git";
 import { oldLineOf, parseBlameOutput, parseUnifiedDiff, textToFileContent } from "../src/core/git/diff";
 import { removeFolder } from "../src/testing/remove-folder";
+import { buildFileDisplayLines } from "../src/tui/components/dialogs/diff-utils";
 
 const ME = ["-c", "user.name=Alice", "-c", "user.email=alice@example.test"];
 
@@ -150,6 +151,32 @@ test("a blank unchanged line keeps its line number when the user's Git leaves ou
     expect(added(await getFileDiff(root, await git("rev-parse", "HEAD"), "a.txt", "commit"))).toBe(3);
     await writeFile(join(root, "a.txt"), "one\n\nnew\nnewer\nthree\n");
     expect(added(await getFileDiff(root, "", "a.txt", "unstaged"))).toBe(4);
+  } finally {
+    await removeFolder(root);
+  }
+});
+
+test("with the user's diff.context=0 the whole file keeps every line around a deletion, and staged blame its old line", async () => {
+  const { root, git } = await repo();
+  try {
+    await writeFile(join(root, "a.txt"), "one\ntwo\nthree\nfour\n");
+    await git("add", ".");
+    await git(...ME, "commit", "-q", "-m", "base");
+    await git("config", "diff.context", "0");
+    await writeFile(join(root, "a.txt"), "one\nthree\nfour\n");
+    const unstaged = await getFileDiff(root, "", "a.txt", "unstaged");
+    const file = await getFileContent(root, "", "a.txt", "unstaged");
+    const rows = buildFileDisplayLines(file, unstaged).filter(row => row.kind !== "spacer");
+    expect(rows.map(row => `${row.kind} ${row.content}`)).toEqual([
+      "context one",
+      "delete two",
+      "context three",
+      "context four",
+    ]);
+    await writeFile(join(root, "a.txt"), "one\nnew\ntwo\nthree\nfour\n");
+    await git("add", ".");
+    // HEAD's line 3 ("three") is the staged file's line 4.
+    expect(oldLineOf(await getFileDiff(root, "", "a.txt", "staged"), 4)).toBe(3);
   } finally {
     await removeFolder(root);
   }
