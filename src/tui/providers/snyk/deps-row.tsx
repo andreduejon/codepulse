@@ -82,7 +82,7 @@ export function DependencyRow(props: {
   const cursored = () => props.rows.cursored(props.index());
   const prefix = () => dependencyRowPrefix(row, props.layout);
   const muted = (text: string) => (
-    <text selectable={!props.mouseEnabled} flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
+    <text flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
       {text}
     </text>
   );
@@ -99,22 +99,16 @@ export function DependencyRow(props: {
       >
         {/* Empty text still takes a column; headers have no connector. */}
         <Show when={prefix()}>
-          <text selectable={!props.mouseEnabled} flexShrink={0} fg={t().border} wrapMode="none">
+          <text flexShrink={0} fg={t().border} wrapMode="none">
             {prefix()}
           </text>
         </Show>
         <Show when={markerWidth(row) > 0}>
-          <text
-            selectable={!props.mouseEnabled}
-            flexShrink={0}
-            fg={cursored() ? t().accent : t().foregroundMuted}
-            wrapMode="none"
-          >
+          <text flexShrink={0} fg={cursored() ? t().accent : t().foregroundMuted} wrapMode="none">
             {row.expandable ? (row.expanded ? "▾ " : "▸ ") : "· "}
           </text>
         </Show>
         <FitText
-          selectable={!props.mouseEnabled}
           fg={cursored() ? t().accent : empty ? t().foregroundMuted : t().foreground}
           onMouseOver={(event: MouseEvent) => cutTip.over(event.target, props.fullLabel)}
           onMouseOut={() => cutTip.out()}
@@ -126,20 +120,20 @@ export function DependencyRow(props: {
         {/* Closed rows while filtering: matches below, like header counts. */}
         <Show when={matchesText(row)}>{muted(matchesText(row))}</Show>
         <Show when={props.layout.gap}>
-          <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none">
+          <text flexShrink={0} wrapMode="none">
             {"  "}
           </text>
         </Show>
         {/* Vulnerable package: a triangle in its worst severity colour; `v` opens its findings. */}
         <Show when={row.vulnerability}>
           {severity => (
-            <text selectable={!props.mouseEnabled} flexShrink={0} fg={severityColor(t(), severity())} wrapMode="none">
+            <text flexShrink={0} fg={severityColor(t(), severity())} wrapMode="none">
               {" ▲"}
             </text>
           )}
         </Show>
         <Show when={props.copied}>
-          <text selectable={!props.mouseEnabled} flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
+          <text flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
             {" ✓ copied "}
           </text>
         </Show>

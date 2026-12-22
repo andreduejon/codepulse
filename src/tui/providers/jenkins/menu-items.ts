@@ -1,4 +1,5 @@
 import type { JenkinsSettings } from "../../../core/jenkins/definition";
+import { jenkinsJobPath } from "../../../core/jenkins/job-list";
 import { isValidJenkinsJobUrl } from "../../../core/jenkins/validation";
 import type { SettingItem } from "../../hooks/menu-items-types";
 import { listSection, type ProviderSetup } from "../module";
@@ -82,5 +83,8 @@ export const JENKINS_SETUP: ProviderSetup<JenkinsSettings> = {
     ...TOKEN_SETUP.suggest,
     Username: other => other.username,
     "New job": other => other.jobs?.map(job => job.url),
+  },
+  labels: {
+    "New job": jenkinsJobPath,
   },
 };

@@ -1,5 +1,5 @@
 import type { KnownRepoInfo } from "../../core/settings/config";
-import { repoDisplayName } from "./group-repos";
+import { isSameRepo, repoDisplayName } from "./group-repos";
 
 export type ProjectSelectorRow =
   | { kind: "group"; label: string }
@@ -39,6 +39,7 @@ export function buildProjectSelectorRows(
   repos: KnownRepoInfo[],
   currentRepo?: string,
   home = "",
+  platform?: NodeJS.Platform,
 ): ProjectSelectorRow[] {
   const parentDetailsByPath = duplicateNameDetails(repos, repoDisplayName, home);
 
@@ -69,7 +70,7 @@ export function buildProjectSelectorRows(
               label,
               ...(parentDetailsByPath.has(repo.path) ? { detail: parentDetailsByPath.get(repo.path) } : {}),
               repo,
-              current: repo.path === currentRepo,
+              current: !!currentRepo && isSameRepo(repo.path, currentRepo, platform),
             };
           }),
       );

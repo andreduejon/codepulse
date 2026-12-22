@@ -129,6 +129,8 @@ export interface SnykScanOptions {
   withheld?: readonly string[];
   signal?: AbortSignal;
   force?: boolean;
+  /** A partial result may replace a complete cached one: only a rescan the user started (`force` alone doesn't). */
+  replace?: boolean;
   maxCachedScans?: SnykCacheLimit;
 }
 

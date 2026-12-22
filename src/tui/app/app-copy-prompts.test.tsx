@@ -350,6 +350,26 @@ test("on a small screen the Menu follows the prompt's cursor up and down, and af
   });
 });
 
+test("a resize drawn late (a slow machine) still brings the cursor's line and the counter into view", async () => {
+  const long = Array.from({ length: 14 }, (_, at) => `Line ${at + 1}.`).join("\n");
+  using _file = promptsFile({ copyPrompts: { prompts: { "github.run": long } } });
+  await withSetup(await mountApp({ commits, width: 100, height: 30 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 4);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, frame => frame.includes("Line 14.") && frame.includes("/1000"));
+    // No frame is drawn before the Menu's first look after the resize: the rows are still where they were.
+    const { renderer } = a.setup;
+    const requestRender = renderer.requestRender;
+    renderer.requestRender = () => {};
+    a.setup.resize(80, 20);
+    await pause(100);
+    renderer.requestRender = requestRender;
+    renderer.requestRender();
+    await waitForFrame(a.setup, frame => frame.includes("Line 14.") && frame.includes("/1000"), { timeoutMs: 1500 });
+  });
+});
+
 test("a click on the counter while the prompt is edited keeps the editor's keys", async () => {
   using file = promptsFile();
   await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
@@ -535,7 +555,7 @@ test("ctrl+j as a terminal without Kitty keys sends it, a line feed, starts a ne
   });
 });
 
-test("at 80×24 Copy's list opens on the chosen copy, and the Menu's footer stays whole under it", async () => {
+test("at 80×24 Copy's list opens on the chosen copy, and the Menu's footer stays whole", async () => {
   using _file = promptsFile();
   await withSetup(await mountApp({ commits, width: 80, height: 24 }), async a => {
     await openPrompts(a);
@@ -548,8 +568,9 @@ test("at 80×24 Copy's list opens on the chosen copy, and the Menu's footer stay
     await waitForFrame(a.setup, frame => /Copy +Sonar · analysis +$/m.test(frame));
     a.setup.mockInput.pressEnter();
     await waitForFrame(a.setup, "↑  more");
+    // No room below, it opens above over the Menu's title: the chosen copy among its lines, the footer whole.
     const copy = a.lineIndex("Copy");
-    expect(a.rows().findIndex((row, at) => at > copy && row.includes("Sonar · analysis"))).toBeGreaterThan(copy);
+    expect(a.rows().findIndex((row, at) => at !== copy && row.includes("│ Sonar · analysis"))).toBeGreaterThan(-1);
     expect(a.frame()).toContain("↑/↓ navigate · enter choose · esc cancel");
   });
 });

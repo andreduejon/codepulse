@@ -15,6 +15,7 @@ const PREFERENCES: RepositoryPreferences = {
   startView: "git",
   pageSize: 200,
   showAllBranches: true,
+  tallCommitBlocks: false,
   autoRefreshSeconds: 30,
   autoFetchSeconds: 0,
   autoFastForward: false,

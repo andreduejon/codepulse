@@ -2,9 +2,11 @@ import { type Accessor, createEffect, createMemo, createSignal, onCleanup, untra
 import {
   type DashboardEvent,
   type DashboardRow,
+  type DashboardSeen,
   dashboardFilterWords,
   dashboardRows,
   eventsInWindow,
+  eventsSince,
   isDashboardProblem,
   keepUnchangedRows,
   markFixed,
@@ -19,7 +21,6 @@ import {
   nextDashboardMode,
 } from "../../core/dashboard-settings";
 import type { EventSource } from "../../core/provider-model";
-import { RECENT_APPS } from "../constants";
 import { clockNow } from "../utils/clock";
 
 /**
@@ -28,7 +29,7 @@ import { clockNow } from "../utils/clock";
  */
 const coarseNow = () => clockNow("coarse");
 
-import { rememberRecent } from "../utils/recent";
+import { RECENT_APPS, rememberRecent } from "../../core/recent";
 
 export interface DashboardApp {
   path: string;
@@ -62,6 +63,8 @@ export interface DashboardState {
   setFilter: (filter: string) => void;
   /** The events shown: all but the hidden providers', the filtered out and, in `problems only`, all but the problems. */
   eventCount: Accessor<number>;
+  /** Those events. */
+  shownEvents: Accessor<readonly DashboardEvent[]>;
   /** Every event read, shown or not. */
   totalCount: Accessor<number>;
   /** The events counted in `totalCount`: the columns fit any of them, so a filter or a hidden provider moves none. */
@@ -81,8 +84,12 @@ export interface DashboardState {
   pin: () => void;
   /** Enter: the selected event, for the caller to show, kept while newer ones arrive. */
   activate: () => DashboardEvent | null;
+  /** The events shown that came in since the Dashboard was last left (above its line), and how many of them failed. */
+  since: Accessor<{ count: number; failed: number }>;
   /** Reading the app's events for the first time: nothing to show yet. Re-reads don't count. */
   loading: Accessor<boolean>;
+  /** The app's events were read: what shows is theirs (also while they are read again). */
+  read: Accessor<boolean>;
   reload: () => Promise<void>;
 }
 
@@ -114,6 +121,8 @@ export function useDashboard(
     shownSources?: Accessor<ReadonlySet<EventSource>>;
     /** A provider's name as the Dashboard shows it, which the filter matches too. Its id without. */
     sourceName?: (source: EventSource) => string;
+    /** When the open app's Dashboard was last left: a line goes under what came in since. None without. */
+    seen?: Accessor<DashboardSeen | null>;
   }>,
 ): DashboardState {
   const settings = () => opts.settings?.() ?? DEFAULT_DASHBOARD_SETTINGS;
@@ -238,7 +247,14 @@ export function useDashboard(
   // A row read again unchanged stays the same row, so the view keeps it mounted.
   const rows = createMemo<DashboardRow[]>(previous => {
     if (!opts.active()) return previous;
-    return keepUnchangedRows(previous, dashboardRows(shown(), { problemsFirst: mode() === "problems first" }));
+    return keepUnchangedRows(
+      previous,
+      dashboardRows(shown(), {
+        problemsFirst: mode() === "problems first",
+        seen: opts.seen?.(),
+        now: (opts.now ?? coarseNow)(),
+      }),
+    );
   }, []);
   const setMode = (next: DashboardMode) => {
     if (next !== mode()) opts.onSettingsChange?.({ ...settings(), mode: next });
@@ -282,6 +298,8 @@ export function useDashboard(
   const pin = () => {
     if (selectedKey() === null) select(cursor());
   };
+  /** Counted once for what shows and when it was last left: the command bar reads it at each draw. */
+  const newSince = createMemo(() => eventsSince(shown(), opts.seen?.(), (opts.now ?? coarseNow)()));
 
   return {
     app: opts.app,
@@ -293,6 +311,8 @@ export function useDashboard(
     filter,
     setFilter: (next: string) => setFilter(next.trim()),
     eventCount: () => shown().length,
+    shownEvents: shown,
+    since: newSince,
     totalCount: () => all().length,
     allEvents: all,
     hidden,
@@ -310,6 +330,7 @@ export function useDashboard(
     // Only the first read of an app shows as reading: a re-read (a provider wrote, r, the graph changed, back from
     // another app) keeps the events on screen, so it needs no label and doesn't make the footer blink.
     loading: () => loading() && !loaded().has(opts.app().path),
+    read: () => loaded().has(opts.app().path),
     reload,
   };
 }

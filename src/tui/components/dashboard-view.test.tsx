@@ -2,17 +2,17 @@ import { expect, spyOn, test } from "bun:test";
 import { TextAttributes } from "@opentui/core";
 import { MouseButtons } from "@opentui/core/testing";
 import { createRoot, createSignal } from "solid-js";
-import type { DashboardEvent } from "../../core/dashboard/events";
+import type { DashboardEvent, DashboardSeen } from "../../core/dashboard/events";
 import type { DashboardSettings } from "../../core/dashboard-settings";
 import { testRender } from "../../testing/render";
 import { rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
-import { settle } from "../../testing/wait";
+import { eventually, settle, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { useDashboard } from "../dashboard/use-dashboard";
 import { getColorForColumn } from "../graph/render";
 import * as dates from "../utils/date";
 import { hoverFill } from "../utils/hover-fill";
-import { DashboardView } from "./dashboard-view";
+import { DashboardView, seenLabel, seenLine } from "./dashboard-view";
 import { HoverTipHost } from "./hover-tip";
 
 const NOW = new Date(2026, 2, 2, 11, 0).getTime();
@@ -34,6 +34,7 @@ async function mountDashboard(
     tips?: boolean;
     settings?: DashboardSettings;
     now?: () => number;
+    seen?: DashboardSeen;
     props?: Omit<Parameters<typeof DashboardView>[0], "dashboard" | "now">;
   } = {},
 ) {
@@ -54,6 +55,7 @@ async function mountDashboard(
         : {}),
       now,
       load,
+      ...(opts.seen ? { seen: () => opts.seen ?? null } : {}),
     }),
   );
   const themeState = createThemeState();
@@ -362,9 +364,14 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
       { width: 90, mouse: true, tips: true },
     ),
     async d => {
-      const hover = async (target: string | { x: number; y: number }) => {
+      const hover = async (
+        target: string | { x: number; y: number },
+        shows?: string | ((frame: string) => boolean),
+      ) => {
         const p = typeof target === "string" ? d.point(target) : target;
         await d.mockMouse.moveTo(p.x, p.y);
+        // Its tooltip shows (or the last one goes): on a slow runner a frame later.
+        if (shows) await waitForFrame(d, shows);
         await settle(d);
         return d.frame();
       };
@@ -372,11 +379,11 @@ test("an event's cut branch and text show whole under the mouse; what fits has n
       expect(d.frame()).not.toContain(TEXT);
       expect(d.line("deploy of")).toMatch(/✓ deploy of payments-api to the[^.]*…/);
       expect(d.line("deploy of")).not.toContain("...");
-      expect(await hover("feature/")).toContain(`│ ${BRANCH} │`);
-      const shown = await hover("deploy of");
+      await hover("feature/", `│ ${BRANCH} │`);
+      const shown = await hover("deploy of", frame => /│ a rollout +│/.test(frame));
       expect(shown).toMatch(/│ deploy of payments-api to the staging cluster finished after +│/);
       expect(shown).toMatch(/│ a rollout +│/);
-      expect(await hover(shortPt)).not.toContain("│ deploy");
+      await hover(shortPt, frame => !frame.includes("│ deploy"));
       expect(await hover(shortPt)).not.toContain("│ short │");
     },
   );
@@ -392,24 +399,22 @@ test("an event's mark says what it means, its time the date and year", async () 
       { width: 90, mouse: true, tips: true },
     ),
     async d => {
-      const hover = async (row: string, text: string, dx = 0) => {
+      const hover = async (row: string, text: string, dx: number, shows: string) => {
         await d.mockMouse.moveTo(0, 15);
         await d.renderOnce();
         const p = d.at(row, text, dx);
         await d.mockMouse.moveTo(p.x, p.y);
-        await settle(d);
-        return d.frame();
+        // Its tooltip: on a slow runner a frame later.
+        await waitForFrame(d, shows);
       };
-      expect(await hover("CI #812", "✗")).toContain("│ failed │");
-      expect(await hover("dev #6", "○")).toContain("│ aborted │");
-      expect(await hover("CI #812", "10:59", 1)).toContain("│ 02. Mar 2026 10:59 │");
+      await hover("CI #812", "✗", 0, "│ failed │");
+      await hover("dev #6", "○", 0, "│ aborted │");
+      await hover("CI #812", "10:59", 1, "│ 02. Mar 2026 10:59 │");
       const p = d.at("CI #812", "10:59", 1);
-      await hover("CI #812", "10:59", 1);
-      expect(d.frame()).toContain("02. Mar 2026 10:59");
+      await hover("CI #812", "10:59", 1, "02. Mar 2026 10:59");
       await d.mockMouse.click(p.x, p.y);
       await d.mockMouse.click(p.x, p.y);
-      await d.renderOnce();
-      expect(d.frame()).not.toContain("02. Mar 2026 10:59");
+      await waitForFrame(d, frame => !frame.includes("02. Mar 2026 10:59"));
     },
   );
 });
@@ -492,18 +497,25 @@ test("an event's provider badge says and does Show in: lighter under the mouse, 
       dashRef = d.dashboard;
       const selected = d.at("CI #812", "GitHub");
       await d.mockMouse.moveTo(selected.x, selected.y);
-      await settle(d);
-      expect(d.spanAt(selected.y, "GitHub")?.bg).toEqual(
-        rgba(hoverFill(d.theme.githubActionsBg, { foreground: d.theme.foreground, background: d.theme.background })),
-      );
+      // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+      await eventually(async () => {
+        await settle(d);
+        expect(d.spanAt(selected.y, "GitHub")?.bg).toEqual(
+          rgba(hoverFill(d.theme.githubActionsBg, { foreground: d.theme.foreground, background: d.theme.background })),
+        );
+      });
       expect(d.frame()).toContain("click to show it in GitHub");
       await d.mockMouse.moveTo(0, 15);
-      await settle(d);
-      expect(d.spanAt(selected.y, "GitHub")?.bg).toEqual(rgba(d.theme.githubActionsBg));
+      await eventually(async () => {
+        await settle(d);
+        expect(d.spanAt(selected.y, "GitHub")?.bg).toEqual(rgba(d.theme.githubActionsBg));
+      });
       const other = d.at("dev #6", "Jenkins");
       await d.mockMouse.moveTo(other.x, other.y);
-      await settle(d);
-      expect(d.spanAt(other.y, "Jenkins")?.fg).toEqual(rgba(d.theme.foreground));
+      await eventually(async () => {
+        await settle(d);
+        expect(d.spanAt(other.y, "Jenkins")?.fg).toEqual(rgba(d.theme.foreground));
+      });
       expect(d.frame()).toContain("click to show it in Jenkins");
       await d.mockMouse.click(other.x, other.y);
       expect(d.dashboard.selected()?.id).toBe("b");
@@ -534,17 +546,21 @@ test("an event's branch badge opens its Info: lighter under the mouse, saying so
       dashRef = d.dashboard;
       const main = d.at("CI #812", "main");
       await d.mockMouse.moveTo(main.x, main.y);
-      await settle(d);
-      expect(d.spanAt(main.y, "main")?.bg).toEqual(
-        rgba(hoverFill(d.theme.accent, { foreground: d.theme.foreground, background: d.theme.background })),
-      );
+      await eventually(async () => {
+        await settle(d);
+        expect(d.spanAt(main.y, "main")?.bg).toEqual(
+          rgba(hoverFill(d.theme.accent, { foreground: d.theme.foreground, background: d.theme.background })),
+        );
+      });
       expect(d.frame()).toContain("click to open the Info tab");
       await d.mockMouse.moveTo(0, 15);
       await settle(d);
       const cut = d.at("dev #6", "feature/");
       await d.mockMouse.moveTo(cut.x, cut.y);
-      await settle(d);
-      expect(d.spanAt(cut.y, "feature/")?.fg).toEqual(rgba(d.theme.foreground));
+      await eventually(async () => {
+        await settle(d);
+        expect(d.spanAt(cut.y, "feature/")?.fg).toEqual(rgba(d.theme.foreground));
+      });
       expect(d.frame()).toContain("feature/payments-retry-with-a-really-long-branch-name");
       expect(d.frame()).toContain("click to open the Info tab");
       await d.mockMouse.click(cut.x, cut.y);
@@ -619,6 +635,8 @@ test("an event its provider calls too old to trust (an old scan) shows its time 
       expect(d.spanAt(old.row, old.clock)?.fg).toEqual(rgba(d.theme.warning));
       expect(d.spanAt(recent.row, recent.clock)?.fg).not.toEqual(rgba(d.theme.warning));
       await d.mockMouse.moveTo(old.x + 1, old.row);
+      // Its tooltip: on a slow runner a frame later.
+      await waitForFrame(d, "Scanned long ago");
       await settle(d);
       const tip = d.lineIndex("Scanned long ago");
       expect(d.rows()[tip + 1]).toMatch(/│\s+│/);
@@ -628,4 +646,27 @@ test("an event its provider calls too old to trust (an old scan) shows its time 
       expect(span?.fg).toEqual(rgba(d.theme.warning));
     },
   );
+});
+
+test("the line says when the Dashboard was last left: the time today, the weekday within a week, else the date", () => {
+  expect(seenLabel(new Date(2026, 2, 2, 8, 35).getTime(), NOW)).toBe("08:35");
+  expect(seenLabel(new Date(2026, 2, 1, 16, 40).getTime(), NOW)).toBe("Sun 16:40");
+  expect(seenLabel(new Date(2026, 1, 24, 9, 5).getTime(), NOW)).toBe("Tue 09:05");
+  expect(seenLabel(new Date(2026, 1, 23, 9, 5).getTime(), NOW)).toBe("Mon, 23 Feb 09:05");
+});
+
+test("the line's label shows whole where the room is short: the dashes before it give way", async () => {
+  const left = new Date(2026, 1, 20, 9, 30).getTime();
+  const events = [
+    ev({ id: "new", source: "github-actions", status: "fail", text: "CI #812 failed", branch: "main" }),
+    ev({ id: "old", source: "git", time: left - 60_000, text: "fix(cart): round totals", branch: "main" }),
+  ];
+  for (const width of [80, 60]) {
+    await withSetup(await mountDashboard(events, { width, seen: { newest: left, left } }), async d => {
+      expect(d.rows()[d.lineIndex("new since")]).toContain("↑ new since you last looked · Fri, 20 Feb 09:30 ");
+    });
+  }
+  expect(seenLine(10, " label ", 0)).toBe("────────── label ");
+  expect(seenLine(10, " label ", 12)).toBe("───── label ");
+  expect(seenLine(10, " label ", 4)).toBe(" la…");
 });

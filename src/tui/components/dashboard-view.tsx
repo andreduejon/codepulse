@@ -1,4 +1,4 @@
-import { MouseButton, type MouseEvent } from "@opentui/core";
+import type { MouseEvent } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
 import { type DashboardEvent, isDashboardProblem } from "../../core/dashboard/events";
@@ -12,6 +12,7 @@ import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { providerColors } from "../providers/colors";
+import { onClick } from "../utils/click";
 import { clockNow } from "../utils/clock";
 import { formatClock, formatDateTime, formatDayLabel } from "../utils/date";
 import { doubleClicks, dropRepeatSelection } from "../utils/double-click";
@@ -24,6 +25,24 @@ import { type HoverTipContent, useHoverTip } from "./hover-tip";
 
 /** Width of the Time column: `09:05` and its padding. */
 const TIME_COL_WIDTH = 7;
+
+/** When the Dashboard was last left, as its line says it: `16:40` today, `Fri 16:40` within a week, else with its date. */
+export function seenLabel(time: number, now: number = clockNow("day")): string {
+  const day = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+  const days = Math.round((day(now) - day(time)) / 86_400_000);
+  if (days <= 0) return formatClock(time);
+  const date = days < 7 ? new Date(time).toLocaleDateString("en-US", { weekday: "short" }) : formatDayLabel(time, now);
+  return `${date} ${formatClock(time)}`;
+}
+
+/**
+ * The line's text in `width` columns: `dashes` of them before the label where there is room, fewer where there isn't,
+ * so the label shows whole; cut only where it alone is wider. Whole before the room is measured (0).
+ */
+export function seenLine(dashes: number, label: string, width: number): string {
+  const room = width <= 0 ? dashes : Math.max(0, Math.min(dashes, width - label.length));
+  return cutTo(`${"─".repeat(room)}${label}`, width);
+}
 
 /**
  * The dashboard: the open app's events by day, newest first (or each day's problems first). A row reads by importance:
@@ -69,10 +88,17 @@ export function DashboardView(
   const days = () => d.settings().windowDays;
 
   /** A badge's click: it selects its event, then does its own thing (one click, not the row's double click). */
-  const badgeClick = (down: MouseEvent, index: number, then?: () => void) => {
-    if (down.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-    down.preventDefault();
-    down.stopPropagation();
+  /** A badge's click, as the mouse is let go (a drag over it copies): selects its row and opens what it names. */
+  const badgeClick = (index: () => number, then?: () => void, when: () => unknown = () => true) =>
+    onClick(
+      up => {
+        if (props.mouseEnabled?.() === false || !when()) return;
+        up.stopPropagation();
+        badgeAct(index(), then);
+      },
+      { stop: true },
+    );
+  const badgeAct = (index: number, then?: () => void) => {
     d.select(index);
     props.onRowClick?.();
     hoverTip(null);
@@ -198,9 +224,8 @@ export function DashboardView(
                   backgroundColor={selectable() && lit() ? t().backgroundElement : undefined}
                   onMouseOver={() => setHovered(selectable() ? index() : null)}
                   onMouseOut={() => setHovered(null)}
-                  onMouseDown={event => {
-                    if (event.button !== MouseButton.LEFT || props.mouseEnabled?.() === false || !selectable()) return;
-                    event.preventDefault();
+                  {...onClick(() => {
+                    if (props.mouseEnabled?.() === false || !selectable()) return;
                     // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
                     // double click opens it, as Enter.
                     d.select(index());
@@ -211,7 +236,7 @@ export function DashboardView(
                       props.onRowOpen?.();
                     }
                     dropRepeatSelection(renderer);
-                  }}
+                  })}
                 >
                   <Switch>
                     <Match when={row.kind === "date" && row}>
@@ -228,6 +253,28 @@ export function DashboardView(
                           <box flexGrow={1} height={1} border={["top"]} borderStyle="single" borderColor={t().border} />
                         </box>
                       )}
+                    </Match>
+                    <Match when={row.kind === "seen" && row}>
+                      {seen => {
+                        const dashes = () => providerWidth() + branchWidth() + 3;
+                        const label = () => ` ↑ new since you last looked · ${seenLabel(seen().time, props.now?.())} `;
+                        // As a day's row, in the theme's main colour: what came in since the Dashboard was last left
+                        // is above it. Short of room, the dashes before the label give way, never the label.
+                        return (
+                          <box flexDirection="row" flexGrow={1} minWidth={0}>
+                            <FitText fg={t().primary} grow={false} fullWidth={dashes() + label().length}>
+                              {width => seenLine(dashes(), label(), width)}
+                            </FitText>
+                            <box
+                              flexGrow={1}
+                              height={1}
+                              border={["top"]}
+                              borderStyle="single"
+                              borderColor={t().primary}
+                            />
+                          </box>
+                        );
+                      }}
                     </Match>
                     <Match when={row.kind === "event" && row}>
                       {eventRow => {
@@ -273,7 +320,7 @@ export function DashboardView(
                                   setProviderHovered(null);
                                   hoverTip(null);
                                 }}
-                                onMouseDown={(down: MouseEvent) => badgeClick(down, index(), props.onShowIn)}
+                                {...badgeClick(index, props.onShowIn)}
                               >
                                 {` ${sourceLabel()} `}
                               </text>
@@ -313,9 +360,7 @@ export function DashboardView(
                                   setBranchHovered(null);
                                   hoverTip(null);
                                 }}
-                                onMouseDown={(down: MouseEvent) => {
-                                  if (eventRow().event.branch) badgeClick(down, index(), props.onBranchClick);
-                                }}
+                                {...badgeClick(index, props.onBranchClick, () => eventRow().event.branch)}
                               >
                                 {eventRow().event.branch
                                   ? ` ${cutBranch(eventRow().event.branch ?? "", longestBranch())} `

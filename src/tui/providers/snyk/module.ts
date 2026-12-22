@@ -12,19 +12,24 @@ import { snykGraphColumns, snykScanTimeTip } from "./graph-columns";
 import { SNYK_HELP } from "./help";
 import { SNYK_SEVERITY_LEGEND } from "./legend";
 import { buildSnykProviderItems, SNYK_SETUP } from "./menu-items";
-import { snykPartialScanNotice, snykProjectNotice } from "./project-notice";
+import { snykKeptCompleteNotice, snykPartialScanNotice, snykProjectNotice } from "./project-notice";
 import { useSnyk } from "./use-snyk";
 
 const DEPENDENCIES_TAB = "snyk-deps";
 
-/** What a scan left out, or which projects it couldn't read: under the tab that shows them. */
-export function snykTabNotice(scan: SnykScanResult | null, tab: string): TabNotice | null {
+/**
+ * What a scan left out, or which projects it couldn't read: under the tab that shows them. A commit whose stale rescan
+ * came back partial says it kept its last complete scan.
+ */
+export function snykTabNotice(scan: SnykScanResult | null, tab: string, keptComplete = false): TabNotice | null {
   if (!scan) return null;
   const notice =
     tab === DEPENDENCIES_TAB
       ? snykProjectNotice(scan.dependencyProjects)
       : tab === snykProvider.id
-        ? snykPartialScanNotice(scan)
+        ? keptComplete
+          ? snykKeptCompleteNotice()
+          : snykPartialScanNotice(scan)
         : null;
   return notice ? { ...notice, key: `${tab}:${scan.sha}:${scan.scannedAt}`, fromStatus: false } : null;
 }
@@ -49,6 +54,7 @@ export const snykModule = providerModule({
       instance: snyk,
       getCommitData: snyk.getCommitData,
       invalidate: snyk.invalidate,
+      onReload: snyk.rescanStale,
       detailSource,
       graphColumns: snykGraphColumns(snyk, () => settings().staleAfterDays),
       // A scan that failed in another view must not pass silently.
@@ -56,7 +62,7 @@ export const snykModule = providerModule({
         const message = snyk.backgroundError();
         return message ? { message, dismiss: snyk.dismissBackgroundError } : null;
       },
-      tabNotice: (sha, tab) => snykTabNotice(snyk.getCommitData(sha), tab),
+      tabNotice: (sha, tab) => snykTabNotice(snyk.getCommitData(sha), tab, snyk.keptComplete(sha)),
       // Its tab shows the event's scan: read it from the cache when the graph holds it not.
       onDashboardSelect: event => void snyk.readCachedScan(event.sha),
       // A scan older than the setting: its time in the warning colour, as in the Snyk view.

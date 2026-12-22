@@ -16,6 +16,28 @@ Configure the provider per repository from `:providers`:
   `JENKINS_TOKEN`. Or set **Token from** to `command` and enter one that prints
   the token, such as a password manager's. See [Tokens](README.md#tokens).
 - Add HTTPS job or multibranch pipeline URLs without embedded credentials.
+  **New job**'s list reads every job from Jenkins in one request (folders
+  four deep), on the server of this repository's jobs or, without one yet, of
+  another repository's signing in with the same username and token (the token
+  is sent nowhere else; with none, the list says to add a job's address
+  first): first those whose last build read this repository's remote (`Built
+  from e-ant-backend`, however the address is written), then those whose path
+  holds the repository's name, then its group, as whole words (`Named after
+  e-ant`; `/`, `-`, `_` and spaces alike, so a group `e/ant` matches `e-ant`,
+  but `api` doesn't match `rapid`). A job last built from another repository
+  is never named after this one's name (`demo/shop-web` isn't `shop`'s), only
+  its group, and not after a group named as the repository either. A job that clones the repository in a shell
+  step (`sh "git clone …"`) records no remote, so only its name can match it.
+  The other jobs show under `Other jobs` once something is typed, or at once
+  when none matches. The list shows each job by
+  its path (`e-ant/backend`), and a pick puts its address in the field. Typing
+  narrows by either, and a whole address or path typed chooses that job, not
+  the first one holding it; one listed already, none. Any address can be typed. Reading every job's last build
+  is the request's cost: on a server too large to answer within 20 seconds, the
+  list asks again for the jobs' names alone, and ranks them by name and group
+  only. The answer is kept until Reload, for every repository signing in alike,
+  the field left and opened again too; leaving the field stops a request still
+  running, and that one is asked again.
 - Cache count (`50`, `100`, `200`, `500`, `1000`, default `200`): maximum commit snapshots kept on disk.
 - Fetch size (`10`, `20`, `50`): how many graph commits are queried, and how
   many recent builds to inspect per job.

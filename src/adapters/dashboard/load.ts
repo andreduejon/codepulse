@@ -13,6 +13,7 @@ import {
 } from "../../core/dashboard/load";
 import type { GitPort } from "../../core/git/port";
 import type { ProviderSet } from "../../core/provider-set";
+import { RECENT_APPS, rememberRecent } from "../../core/recent";
 import type { SettingsPort } from "../../core/settings/port";
 import { gitCli } from "../git/git-cli";
 
@@ -29,7 +30,8 @@ interface RepoGitCache {
   resolved: Map<string, string>;
 }
 
-const gitCacheByPort = new WeakMap<GitPort, Map<string, RepoGitCache>>();
+/** Per Git port, the last few apps read (`RECENT_APPS`): an older one's walk goes, and reads again. */
+const gitCacheByPort = new WeakMap<GitPort, ReadonlyMap<string, RepoGitCache>>();
 
 /**
  * The app's Git with its reads kept (`RepoGitCache`). Only what a whole read gave is kept. A read that was cancelled (a
@@ -40,16 +42,10 @@ const gitCacheByPort = new WeakMap<GitPort, Map<string, RepoGitCache>>();
 export async function cachedDashboardGit(app: string, git: GitPort): Promise<DashboardGit> {
   const fingerprint = await git.repoFingerprint?.(app).catch(() => null);
   if (!fingerprint) return git;
-  let byRepo = gitCacheByPort.get(git);
-  if (!byRepo) {
-    byRepo = new Map();
-    gitCacheByPort.set(git, byRepo);
-  }
+  const byRepo = gitCacheByPort.get(git) ?? new Map();
   let entry = byRepo.get(app);
-  if (!entry || entry.fingerprint !== fingerprint) {
-    entry = { fingerprint, resolved: new Map() };
-    byRepo.set(app, entry);
-  }
+  if (!entry || entry.fingerprint !== fingerprint) entry = { fingerprint, resolved: new Map() };
+  gitCacheByPort.set(git, rememberRecent(byRepo, app, entry, RECENT_APPS));
   const active = entry;
   const keeps = (repo: string, signal: AbortSignal | undefined) => repo === app && !signal?.aborted;
   return {

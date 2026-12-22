@@ -3,7 +3,7 @@
  * builds and scans its providers stored, each with the branch it was made on. Git and the stored events come in
  * through ports; adapters/dashboard/load.ts gives the terminal app's (the Git command line and the provider caches).
  */
-import { type DashboardEvent, type GitCommitEvent, gitEvents } from "./events";
+import { type DashboardEvent, type DashboardSeen, type GitCommitEvent, gitEvents } from "./events";
 
 /** A branch's tip: its commit, its name as the Dashboard shows it (without the remote), its full ref name. */
 export interface BranchTip {
@@ -70,10 +70,14 @@ export interface ReadOptions {
 /** Reads an app's Dashboard events; the terminal app's reads Git and the provider caches. */
 export interface DashboardReader {
   readEvents: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
+  /** When the app's Dashboard was last left, and the newest event it showed; null before the first time. */
+  readSeen: (app: string) => DashboardSeen | null;
+  /** The app's Dashboard was left. */
+  writeSeen: (app: string, seen: DashboardSeen) => void;
 }
 
 /** An event's commit hash as the side panel may ask Git about it: hex only, so it is never read as an option. */
-export const isCommitHash = (sha: string): boolean => /^[0-9a-f]{7,40}$/i.test(sha);
+export const isCommitHash = (sha: string): boolean => /^[0-9a-f]{7,64}$/i.test(sha);
 
 /**
  * The branch each commit was made on, the way the graph tells: a branch owns the commits on its first-parent line.

@@ -62,7 +62,7 @@ function windowsRootKey(root: string): string {
 }
 
 /** An absolute path as one folder's key: `.`, `..`, repeated and trailing slashes aside, on Windows either slash and any case. */
-function folderKey(path: string, windows: boolean): string {
+export function folderKey(path: string, windows: boolean): string {
   const trim = (normal: string) => (normal.length > 1 ? normal.replace(/\/$/, "") : normal);
   if (!windows) return trim(posixNormalize(path));
   const root = windowsRoot(path);

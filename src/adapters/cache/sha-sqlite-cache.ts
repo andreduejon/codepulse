@@ -299,9 +299,10 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
 
   /**
    * One commit's snapshot. A read marks it as used for eviction; `touch: false` only shows it, for commits that are
-   * displayed but not worked with (cached history below a provider's fetch depth).
+   * displayed but not worked with (cached history below a provider's fetch depth). A read that fails reads as no
+   * snapshot, unless `strict`: then it throws, for a caller that must not take it for one (it is reported either way).
    */
-  async read(repoPath: string, revision: string, options?: { touch?: boolean }): Promise<T | null> {
+  async read(repoPath: string, revision: string, options?: { touch?: boolean; strict?: boolean }): Promise<T | null> {
     const epoch = this.registry.writeEpoch(this.root);
     const sha = assertExactSha(revision);
     const { hash } = await repositoryIdentity(repoPath);
@@ -326,6 +327,7 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
           continue;
         }
         this.registry.reportError(this.root, error);
+        if (options?.strict) throw error;
         return null;
       }
     }

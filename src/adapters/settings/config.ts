@@ -8,6 +8,7 @@ import {
   hasRepoSettings,
   type KnownRepoInfo,
   knownReposIn,
+  repoKeyIn,
   reportConfigWarnings,
   repoSettingsIn,
 } from "../../core/settings/config";
@@ -17,6 +18,10 @@ import { storageRoot } from "../system/storage-path";
 export function defaultConfigPath(): string {
   return join(storageRoot("config"), "config.json");
 }
+
+/** The key `document` keeps `repoPath`'s settings under, the way this platform compares paths. */
+export const repoKeyOf = (document: Record<string, unknown>, repoPath: string): string =>
+  repoKeyIn(document, resolve(repoPath), process.platform === "win32");
 
 /**
  * Read and parse the raw config JSON from disk.
@@ -57,7 +62,7 @@ export function resolveConfigInfo(repoPath: string, configPath?: string): Config
   const warnings: string[] = [];
 
   const document = globalExists ? readRawConfig(configPath, warnings)?.parsed : undefined;
-  const hasRepoOverrides = !!document && hasRepoSettings(document, resolve(repoPath));
+  const hasRepoOverrides = !!document && hasRepoSettings(document, repoKeyOf(document, repoPath));
 
   return { globalPath, globalExists, hasRepoOverrides, warnings };
 }
@@ -81,7 +86,9 @@ export function loadConfigs(
   return new Map(
     repoPaths.map(path => [
       path,
-      result ? repoSettingsIn(result.parsed, resolve(path), result.globalPath, warnings, providers) : {},
+      result
+        ? repoSettingsIn(result.parsed, repoKeyOf(result.parsed, path), result.globalPath, warnings, providers)
+        : {},
     ]),
   );
 }
@@ -117,7 +124,7 @@ export function loadConfig(
   if (!result) return { config: {}, warnings };
 
   return {
-    config: repoSettingsIn(result.parsed, resolve(repoPath), result.globalPath, warnings, providers),
+    config: repoSettingsIn(result.parsed, repoKeyOf(result.parsed, repoPath), result.globalPath, warnings, providers),
     warnings,
   };
 }
@@ -130,7 +137,7 @@ export function loadCopyPrompts(repoPath: string, configPath?: string): CopyProm
   const warnings: string[] = [];
   const result = readRawConfig(configPath, warnings);
   const prompts = result
-    ? copyPromptSettingsIn(result.parsed, resolve(repoPath), result.globalPath, warnings)
+    ? copyPromptSettingsIn(result.parsed, repoKeyOf(result.parsed, repoPath), result.globalPath, warnings)
     : DEFAULT_COPY_PROMPTS;
   reportConfigWarnings(warnings);
   return prompts;

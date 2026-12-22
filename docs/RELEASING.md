@@ -4,7 +4,8 @@ Releases are created from tags on `main`. Do not create or publish the GitHub
 Release manually in the GitHub UI: the Release workflow creates it only after
 every binary passes validation.
 
-CI runs on every push and pull request, its jobs side by side: lint and types once, and the tests on the six runners
+CI runs on every push and pull request, its jobs side by side: lint, types and the golden screens
+(`bun run demo:golden`) once on Linux, and the tests on the six runners
 the release builds on: Linux, macOS and Windows, x64 and ARM64 (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15`,
 `macos-15-intel`, `windows-latest`, `windows-11-arm`), so a test that fails on the slowest runner (Windows ARM64)
 fails a pull request, not a release. The installer checks run on the six only when a push or pull request changes
@@ -32,8 +33,12 @@ patch releases fix what it finds: [bug-hunt.md](bug-hunt.md).
    bun run check
    bun run check:types
    bun run test
+   bun run demo:golden
    CODEPULSE_BUILD_ASSET_SMOKE=1 bun run build
    ```
+
+   `bun run demo:golden` compares the demo's kept screens ([demo.md](demo.md#golden-plays)); a changed screen
+   prints its lines and fails. A screen the release changed on purpose is written with `--update` and its diff checked.
 
    The build replaces only its target directory under `dist/`. On macOS, sign both executables using the
    entitlements and commands in the Release workflow before running them.
@@ -48,11 +53,11 @@ patch releases fix what it finds: [bug-hunt.md](bug-hunt.md).
    Manually check wide/compact resizing, mouse and keyboard navigation, dialog
    return paths, and repository switching before tagging.
 3. Before the pull requests, run the flake hunt on the release's feature branch, pushed, once CI passed on its last
-   commit (the version bump included): the whole suite five times on Windows ARM64, then every test that failed at
-   least once, with how often (`scripts/flake-hunt.ts`, in the run's summary). It must list none. A test it lists is
-   fixed on the feature branch, not re-run, and the hunt runs again; a later commit that changes a test or the code
-   it tests runs it again too. A flake found here costs a commit on the branch, not a fix pull request into
-   `develop` and another into `main`.
+   commit (the version bump included): the whole suite and the golden plays five times on Windows ARM64, then every
+   test or play that failed at least once, with how often (`scripts/flake-hunt.ts`, in the run's summary). It must
+   list none. A test or play it lists is fixed on the feature branch, not re-run, and the hunt runs again; a later
+   commit that changes a test or the code it tests runs it again too. A flake found here costs a commit on the
+   branch, not a fix pull request into `develop` and another into `main`.
 
    ```sh
    gh workflow run flake-hunt.yml --ref "$(git branch --show-current)"  # -f runner=ubuntu-24.04-arm -f runs=10

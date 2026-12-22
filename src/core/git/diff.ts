@@ -138,8 +138,8 @@ export function parseBlameOutput(stdout: string): BlameLine[] {
 
   while (i < lines.length) {
     const headerLine = lines[i];
-    // Blame header: <40-char hash> <orig-line> <final-line> [<num-lines>]
-    const headerMatch = headerLine.match(/^([0-9a-f]{40})\s+\d+\s+(\d+)/);
+    // Blame header: <hash, 40 or 64 characters> <orig-line> <final-line> [<num-lines>]
+    const headerMatch = headerLine.match(/^([0-9a-f]{40}|[0-9a-f]{64})\s+\d+\s+(\d+)/);
     if (!headerMatch) {
       i++;
       continue;

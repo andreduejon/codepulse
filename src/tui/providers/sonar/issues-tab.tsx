@@ -225,7 +225,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
 
   const muted = () => t().foregroundMuted;
   const text = (value: string, fg: string) => (
-    <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={fg}>
+    <text flexShrink={0} wrapMode="none" fg={fg}>
       {value}
     </text>
   );
@@ -269,7 +269,7 @@ export function SonarIssuesTab(props: Readonly<SonarIssuesTabProps>) {
         return {
           label: line.text,
           labelColor: muted(),
-          right: copiedId() === key ? <CopiedBadge selectable={!props.mouseEnabled} /> : undefined,
+          right: copiedId() === key ? <CopiedBadge /> : undefined,
         };
       case "note":
         return { label: line.text, labelColor: line.tone === "error" ? t().error : muted() };

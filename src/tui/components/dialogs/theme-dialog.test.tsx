@@ -294,7 +294,10 @@ test("theme footer select hover is text-only and only left-click saves without c
     const before = selectSpan();
     expect(before?.fg).toEqual(rgba(d.theme.theme().foregroundMuted));
     await d.move(p);
-    expect(selectSpan()?.fg).toEqual(rgba(d.theme.theme().foreground));
+    await eventually(async () => {
+      await d.flush();
+      expect(selectSpan()?.fg).toEqual(rgba(d.theme.theme().foreground));
+    });
     expect(selectSpan()?.bg).toEqual(before?.bg);
     expect(d.onClose).not.toHaveBeenCalled();
     expect(d.theme.themeName()).toBe("nord");
@@ -340,6 +343,18 @@ test("theme footer select hover is text-only and only left-click saves without c
   });
 });
 
+test("a drag over a theme's row picks nothing; a click still does", async () => {
+  await withSetup(await mountTheme({ mouse: true }), async d => {
+    const at = d.point("Nord", 0);
+    await d.mockMouse.drag(at.x, at.y, at.x + "Nord".length - 1, at.y);
+    await d.flush();
+    expect(d.theme.themeName()).toBe("catppuccin-mocha");
+    expect(d.onSelect).not.toHaveBeenCalled();
+    await d.click("Nord");
+    expect(d.onSelect).toHaveBeenLastCalledWith("nord");
+  });
+});
+
 test("hover only highlights, click and Enter save without closing, close discards preview, wheel only scrolls", async () => {
   await withSetup(await mountTheme({ custom: [derivedTheme], mouse: true }), async d => {
     const originalTheme = d.theme.themeName();
@@ -347,18 +362,28 @@ test("hover only highlights, click and Enter save without closing, close discard
     expect(d.marker("Nord", "█")).toBeUndefined();
     await d.move("Nord");
     expect(d.theme.themeName()).toBe(originalTheme);
-    expect(d.span("Nord")?.bg).toEqual(rgba(d.theme.theme().backgroundElement));
+    // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Nord")?.bg).toEqual(rgba(d.theme.theme().backgroundElement));
+    });
     expect(d.span("Nord")?.fg).toEqual(rgba(d.theme.theme().accent));
     expect(d.marker("Nord", "█")?.fg).toEqual(rgba(themes.nord.accent));
     expect(d.marker(themes[originalTheme].name, "✓")).toBeDefined();
     expect(d.span(themes[originalTheme].name)?.bg).toEqual(rgba(d.theme.theme().backgroundElement));
     expect(d.onSelect).not.toHaveBeenCalled();
     await d.move();
-    expect(d.span("Nord")?.bg).toEqual(originalBackground);
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Nord")?.bg).toEqual(originalBackground);
+    });
     expect(d.span("Nord")?.fg).toEqual(rgba(d.theme.theme().foreground));
     expect(d.marker("Nord", "█")).toBeUndefined();
     await d.move("Custom Nord");
-    expect(d.span("Custom Nord")?.fg).toEqual(rgba(d.theme.theme().accent));
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Custom Nord")?.fg).toEqual(rgba(d.theme.theme().accent));
+    });
     expect(d.marker("Custom Nord", "█")?.fg).toEqual(rgba(derivedTheme.theme.accent));
     expect(d.theme.themeName()).toBe(originalTheme);
     expect(d.onSelect).not.toHaveBeenCalled();
@@ -403,7 +428,10 @@ test("hover only highlights, click and Enter save without closing, close discard
     await d.key("ARROW_DOWN");
     expect(d.theme.themeName()).not.toBe(savedTheme);
     await d.move("esc close");
-    expect(d.span("close")?.fg).toEqual(rgba(d.theme.theme().foreground));
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("close")?.fg).toEqual(rgba(d.theme.theme().foreground));
+    });
     expect(d.span("close")?.bg).not.toEqual(rgba(d.theme.theme().backgroundElementActive));
     await d.click("esc close", MouseButtons.RIGHT);
     expect(d.open()).toBe(true);

@@ -27,13 +27,14 @@ import {
   jenkinsBuilds,
   LAST_PHASE,
   loadDemoState,
+  NAMESPACES,
   OLD_BRANCHES,
   OPENSHIFT_SERVER,
   type OpenShiftWorld,
   openShiftWorld,
   resourceVersion,
 } from "./scenario";
-import { SONAR_SERVER, sonarAnswer } from "./sonar";
+import { SONAR_OTHER_PROJECT, SONAR_PROJECT, SONAR_SERVER, sonarAnswer } from "./sonar";
 
 const state = loadDemoState();
 let phase = currentPhase();
@@ -393,7 +394,40 @@ function jenkinsBuild(build: FakeBuild) {
   };
 }
 
+/**
+ * Every job on the server, as the setup's list asks for them: shop's multibranch job and a nightly build of shop, the
+ * group's other app, and another team's folder. Each last built from its remote, as Git's plugin says.
+ */
+function jenkinsJobs(): Response {
+  const server = new URL(JENKINS_ROOT).origin;
+  const built = (repo: string) => ({ actions: [{}, { remoteUrls: [`https://github.com/demo/${repo}.git`] }] });
+  const job = (path: string, repo: string, multibranch = false) => ({
+    _class: multibranch ? "org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject" : WORKFLOW_JOB,
+    name: path.split("/").at(-1),
+    url: `${server}/${path
+      .split("/")
+      .map(name => `job/${name}`)
+      .join("/")}/`,
+    ...(multibranch ? { jobs: [{ _class: WORKFLOW_JOB, name: "main", url: "", lastBuild: built(repo) }] } : {}),
+    ...(multibranch ? {} : { lastBuild: built(repo) }),
+  });
+  const folder = (name: string, jobs: unknown[]) => ({
+    _class: "com.cloudbees.hudson.plugins.folder.Folder",
+    name,
+    url: `${server}/job/${name}/`,
+    jobs,
+  });
+  return json({
+    jobs: [
+      job("shop", "shop", true),
+      folder("demo", [job("demo/shop-nightly", "shop"), job("demo/shop-web", "shop-web", true)]),
+      folder("platform", [job("platform/gateway", "gateway", true), job("platform/billing-api", "billing-api", true)]),
+    ],
+  });
+}
+
 function jenkins(url: URL): Response {
+  if (url.pathname === "/api/json") return jenkinsJobs();
   const root = new URL(JENKINS_ROOT).pathname;
   if (!url.pathname.startsWith(root)) return notFound();
   const rest = url.pathname.slice(root.length);
@@ -578,6 +612,12 @@ const aboutUid = (event: Record<string, unknown>, ns: string, kind: string, name
   (event.involvedObject as { uid?: string } | undefined)?.uid ?? uidOf(ns, kind, name).uid;
 
 function openshift(url: URL, signal: AbortSignal | null | undefined): Response {
+  // The projects the token sees, as the setup's list asks for them: shop's and another team's.
+  if (url.pathname === "/apis/project.openshift.io/v1/projects")
+    return json({
+      metadata: {},
+      items: [...NAMESPACES, "platform-gateway", "platform-monitoring"].map(name => ({ metadata: { name } })),
+    });
   const match = url.pathname.match(/^\/apis?\/(?:[^/]+\/)?v1\/namespaces\/([^/]+)\/([^/]+)(?:\/([^/]+))?(?:\/(log))?$/);
   if (!match) return notFound();
   const [, ns, plural, name, log] = match;
@@ -772,6 +812,14 @@ async function route(url: URL, method: string, body: string, signal: AbortSignal
   if (failed) return failed;
   if (provider === "github") return github(url, method, body);
   if (provider === "jenkins") return jenkins(url);
+  if (provider === "sonar" && url.pathname === "/api/components/search") {
+    const text = (url.searchParams.get("q") ?? "").toLowerCase();
+    return json({
+      components: [SONAR_PROJECT, SONAR_OTHER_PROJECT].filter(
+        project => project.key.toLowerCase().includes(text) || project.name.toLowerCase().includes(text),
+      ),
+    });
+  }
   if (provider === "sonar") {
     const answer = sonarAnswer(url, state, phase, isEmpty("sonar"));
     return answer === null ? json({ errors: [{ msg: "Not found" }] }, 404) : json(answer);

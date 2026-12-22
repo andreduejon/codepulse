@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createSignal } from "solid-js";
 import { testRender } from "../../testing/render";
+import { waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { HoverTipHost } from "./hover-tip";
 import { ScrollingLabel } from "./scrolling-label";
@@ -30,7 +31,8 @@ async function render(text: string, width: number) {
 test("a detail row's label that is cut shows whole under the mouse", async () => {
   const setup = await render(LONG, 20);
   try {
-    expect(setup.captureCharFrame()).toContain(`│ ${LONG} │`);
+    // Its tooltip: on a slow runner a frame later.
+    await waitForFrame(setup, `│ ${LONG} │`);
   } finally {
     await setup.dispose();
   }

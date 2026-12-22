@@ -6,7 +6,7 @@ import * as repo from "../../../adapters/git/repo";
 import type { BlameLine, DiffLine, DiffTarget } from "../../../core/git/types";
 import { testRender } from "../../../testing/render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { settle } from "../../../testing/wait";
+import { eventually, settle } from "../../../testing/wait";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import DiffBlameDialog from "./diff-blame-dialog";
@@ -122,10 +122,17 @@ test("diff footer mouse actions share keyboard toggles, text-only hover and clos
       await d.move();
       const bg = d.cellOf(description)?.bg;
       await d.move(hint);
-      expect(d.cellOf(description)?.fg).toEqual(rgba(d.theme.foreground));
+      // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+      await eventually(async () => {
+        await d.flush();
+        expect(d.cellOf(description)?.fg).toEqual(rgba(d.theme.foreground));
+      });
       expect(d.cellOf(description)?.bg).toEqual(bg);
       await d.move();
-      expect(d.cellOf(description)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+      await eventually(async () => {
+        await d.flush();
+        expect(d.cellOf(description)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+      });
       const before = d.frame();
       await d.click(hint, MouseButtons.RIGHT);
       expect(d.frame()).toBe(before);
@@ -185,11 +192,15 @@ test("file arrows respect boundaries and lazy blame follows reactive targets, ca
   await withSetup(await renderDiff(), async d => {
     const boundary = async (label: string, key: "ARROW_LEFT" | "ARROW_RIGHT") => {
       await d.move();
+      // Its hover gone, the label is muted: on a slow runner a frame later.
+      await eventually(async () => {
+        await d.flush();
+        expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+      });
       const before = d.cellOf(label);
       const arrow = label === "prev" ? "←" : "→";
       const arrowText = d.textNodes().find(node => node.plainText === arrow);
       expect(arrowText?.fg).toEqual(rgba(d.theme.foregroundMuted));
-      expect(before?.fg).toEqual(rgba(d.theme.foregroundMuted));
       const count = d.navigate.mock.calls.length;
       await d.move(label);
       expect(d.cellOf(label)?.fg).toEqual(before?.fg);

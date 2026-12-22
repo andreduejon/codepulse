@@ -1,6 +1,6 @@
-import { MouseButton } from "@opentui/core";
 import { createEffect, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { useT } from "../hooks/use-t";
+import { onClick } from "../utils/click";
 
 export interface KeyHintItem {
   key: JSX.Element | string;
@@ -59,12 +59,7 @@ export function KeyHint(props: Readonly<KeyHintItem>) {
         fg={hovered() ? t().foreground : t().foregroundMuted}
         onMouseOver={() => setHovered(true)}
         onMouseOut={() => setHovered(false)}
-        onMouseDown={event => {
-          if (event.button !== MouseButton.LEFT) return;
-          event.preventDefault();
-          event.stopPropagation();
-          props.onClick?.();
-        }}
+        {...onClick(() => props.onClick?.(), { stop: true })}
       >
         <span style={{ fg: t().foreground }}>{props.key}</span>
         {props.desc}

@@ -42,24 +42,18 @@ export function SonarTreeRow(
       backgroundColor={props.inert ? undefined : props.rows.background(props.row.key, props.index)}
     >
       <Show when={props.row.prefix}>
-        <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+        <text flexShrink={0} wrapMode="none" fg={t().border}>
           {props.row.prefix}
         </text>
       </Show>
       <Show when={marker()}>
-        <text
-          selectable={!props.mouseEnabled}
-          flexShrink={0}
-          wrapMode="none"
-          fg={cursored() ? t().accent : t().foregroundMuted}
-        >
+        <text flexShrink={0} wrapMode="none" fg={cursored() ? t().accent : t().foregroundMuted}>
           {marker()}
         </text>
       </Show>
       <Show when={props.lead}>{props.lead}</Show>
       {/* Cut with `…` when it doesn't fit, scrolled on the cursor's row, whole under the mouse. */}
       <ScrollingLabel
-        selectable={!props.mouseEnabled}
         text={props.label}
         active={cursored()}
         fg={cursored() ? t().accent : (props.labelColor ?? t().foreground)}
@@ -107,12 +101,11 @@ export function SonarTreeText(
           <box flexDirection="row" width="100%">
             {/* A note at the top has no prefix: an empty text would still take a column. */}
             <Show when={props.row.prefix}>
-              <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+              <text flexShrink={0} wrapMode="none" fg={t().border}>
                 {lineIndex() === 0 ? props.row.prefix : continued()}
               </text>
             </Show>
             <text
-              selectable={!props.mouseEnabled}
               flexGrow={1}
               flexShrink={1}
               wrapMode="none"

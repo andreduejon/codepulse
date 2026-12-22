@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { samePath } from "../paths";
 import {
   appNameSuggestions,
   copySources,
@@ -9,6 +10,7 @@ import {
   ownGroupHeader,
   remoteRepoName,
   sharedValueSuggestions,
+  withLooked,
 } from "./suggestions";
 
 describe("groupSuggestions", () => {
@@ -42,6 +44,16 @@ describe("groupSuggestions", () => {
 
   test("none when no other repository has a group", () => {
     expect(groupSuggestions([{ path: "/code/new", group: "mine" }], "/code/new")).toEqual([]);
+  });
+
+  test("on Windows the open repository, named by Git as C:/…, isn't another one", () => {
+    const windows = (a: string, b: string) => samePath(a, b, true);
+    const known = [
+      { path: "C:\\code\\Shop", group: "mine" },
+      { path: "C:\\code\\web", group: "web" },
+    ];
+    expect(groupSuggestions(known, "c:/code/shop", windows).map(one => one.value)).toEqual(["web"]);
+    expect(copySources(known, "c:/code/shop", windows).map(one => one.name)).toEqual(["web"]);
   });
 });
 
@@ -134,6 +146,15 @@ describe("matchingSuggestions", () => {
     expect(matchingSuggestions(all, "  ")).toEqual(all);
   });
 
+  test("one shown only to typing waits for what it holds to be typed", () => {
+    const other = { value: "billing", typedOnly: true };
+    expect(matchingSuggestions([...all, other], "")).toEqual(all);
+    expect(matchingSuggestions([...all, other], "bill")).toEqual([other]);
+    // Nothing to choose but it: the one match is listed already.
+    const listed = { value: "shop", added: true };
+    expect(matchingSuggestions([listed, other], "")).toEqual([listed, other]);
+  });
+
   test("those holding what was typed, ignoring case, those starting with it first", () => {
     expect(matchingSuggestions(all, "SHO").map(suggestion => suggestion.value)).toEqual(["shop", "web-shop"]);
   });
@@ -150,4 +171,22 @@ describe("matchingSuggestions", () => {
       "shop",
     ]);
   });
+});
+
+describe("withLooked", () => {
+  test("the server's first, then what other repositories use that it didn't name, under a header of their own", () => {
+    const looked = [{ value: "a", group: "On the server" }];
+    expect(withLooked(looked, [{ value: "a" }, { value: "b", about: "Used by shop." }])).toEqual([
+      { value: "a", group: "On the server" },
+      { value: "b", group: OTHERS_GROUP, about: "Used by shop." },
+    ]);
+  });
+  test("nothing from the server: the others' as they were, without a header", () => {
+    expect(withLooked([], [{ value: "b" }])).toEqual([{ value: "b" }]);
+  });
+});
+
+test("typing matches what a value shows (a job's path) as well as the value", () => {
+  const job = { value: "https://ci/job/e-ant/job/backend", label: "e-ant/backend" };
+  expect(matchingSuggestions([job, { value: "https://ci/job/arcos" }], "e-ant/back")).toEqual([job]);
 });

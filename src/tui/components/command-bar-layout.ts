@@ -1,7 +1,8 @@
 /**
  * Where the command bar puts what it shows, worked out from the widths alone: one row for the modes and the providers
  * when the bar is wide, else the modes on a row of their own; whether the count (and the Dashboard's filter) goes up
- * beside them; how long a branch badge's name may be; and which projects fit the project row. Nothing here draws.
+ * beside them; how long a branch badge's name may be; which projects fit the project row; and whether the Dashboard's
+ * count has room to say what came in since it was last left. Nothing here draws.
  */
 import { DASHBOARD_MODES } from "../../core/dashboard-settings";
 import { filterBadgeLabel } from "../utils/command-bar-utils";
@@ -21,6 +22,8 @@ export interface CommandBarLayoutInput {
   pathFilter: string | null;
   /** The count's text: the commits (`12 commits`) or the Dashboard's events (`20 / 23 events`). */
   count: string;
+  /** After the Dashboard's count, what came in since it was last left (` · 3 new, 1 failed`); empty when nothing did. */
+  since: string;
   /** The Dashboard's filter term, empty when it filters nothing. */
   filter: string;
   checkedOutBranch: string;
@@ -52,6 +55,8 @@ export interface CommandBarLayout {
   window: { start: number; size: number };
   /** The longest a project's name may be: one alone on its row is cut to leave its arrows room. */
   projectNameMax: number;
+  /** The count shows its `since`: it gives way only where it would hide the open project's name, or cut it more. */
+  sinceShown: boolean;
 }
 
 /** Each label, its padding and the gap after it. */
@@ -60,6 +65,23 @@ const badgesWidth = (labels: readonly string[]) => labels.reduce((w, l) => w + l
 const FILTER_ALONE_WIDTH = "filter".length + 3;
 
 export function commandBarLayout(input: CommandBarLayoutInput): CommandBarLayout {
+  const without = layoutOf(input);
+  if (!input.since) return { ...without, sinceShown: false };
+  const whole = layoutOf({ ...input, count: input.count + input.since });
+  // It gives way only to the open project's name: where with it the name is hidden or cut, and without it more shows.
+  const name = cellWidth(input.projects[input.current] ?? "");
+  const shown = (layout: Omit<CommandBarLayout, "sinceShown">) => {
+    const { start, size } = layout.window;
+    return input.current < start || input.current >= start + size ? 0 : Math.min(name, layout.projectNameMax);
+  };
+  const gives =
+    input.current >= 0 &&
+    shown(whole) < name &&
+    (shown(whole) < shown(without) || whole.projectRoom < without.projectRoom);
+  return gives ? { ...without, sinceShown: false } : { ...whole, sinceShown: true };
+}
+
+function layoutOf(input: CommandBarLayoutInput): Omit<CommandBarLayout, "sinceShown"> {
   const { width, dashboard } = input;
   const search = filterBadgeLabel("search", input.searchQuery);
   const path = filterBadgeLabel("path", input.pathFilter);

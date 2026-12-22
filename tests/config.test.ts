@@ -9,7 +9,12 @@ import {
   loadCopyPrompts,
   resolveConfigInfo,
 } from "../src/adapters/settings/config";
-import { backfillRepoConfig, writeConfig, writeCopyPrompts } from "../src/adapters/settings/config-write";
+import {
+  backfillRepoConfig,
+  removeRepoConfig,
+  writeConfig,
+  writeCopyPrompts,
+} from "../src/adapters/settings/config-write";
 import { clearDebugEvents, getDebugEvents } from "../src/core/debug-events";
 import { GITHUB_RUN_COPY } from "../src/core/github/copies";
 import { JENKINS_BUILD_COPY } from "../src/core/jenkins/copies";
@@ -71,6 +76,7 @@ describe("provider defaults", () => {
       autoScanBranches: [],
       maxCachedScans: 200,
       staleAfterDays: 7,
+      rescanStale: true,
     });
   });
 
@@ -100,6 +106,7 @@ describe("provider defaults", () => {
       autoScanBranches: [],
       maxCachedScans: 200,
       staleAfterDays: 7,
+      rescanStale: true,
     });
   });
 });
@@ -997,13 +1004,10 @@ describe("writeConfig", () => {
     const configPath = join(dir, "config.json");
     writeFileSync(configPath, "not valid json!!!");
     const repoPath = "/tmp/my-repo";
-    const errorSpy = spyOn(console, "error").mockImplementation(() => {});
-    try {
-      expect(writeConfig({ theme: "dracula" }, repoPath, configPath)).toBe(false);
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-    } finally {
-      errorSpy.mockRestore();
-    }
+    clearDebugEvents();
+    expect(writeConfig({ theme: "dracula" }, repoPath, configPath)).toBe(false);
+    // Said in Debug, not over the screen.
+    expect(getDebugEvents()).toMatchObject([{ source: "Settings", status: "error" }]);
     expect(readFileSync(configPath, "utf-8")).toBe("not valid json!!!");
   });
 
@@ -1262,6 +1266,20 @@ describe("tooltips", () => {
   });
 });
 
+describe("tall commit blocks", () => {
+  test("are off by default, round-trip per repository, and a wrong value is ignored with a warning", () => {
+    expect(defaultConfig(PROVIDERS).tallCommitBlocks).toBe(false);
+    const repoPath = "/tmp/repo";
+    const configPath = makeRepoConfig("tall-commit-blocks", repoPath, {});
+    expect(writeConfig({ tallCommitBlocks: true }, repoPath, configPath)).toBe(true);
+    expect(loadConfig(repoPath, configPath, PROVIDERS)).toEqual({ config: { tallCommitBlocks: true }, warnings: [] });
+    const invalid = makeRepoConfig("tall-commit-blocks-invalid", repoPath, { tallCommitBlocks: "yes" });
+    const { config, warnings } = loadConfig(repoPath, invalid, PROVIDERS);
+    expect(config.tallCommitBlocks).toBeUndefined();
+    expect(warnings).toEqual([expect.stringContaining('"tallCommitBlocks" must be a boolean')]);
+  });
+});
+
 describe("config warnings", () => {
   test("go to Debug, each once: the config is read again on every reload and repository switch", () => {
     clearDebugEvents();
@@ -1291,4 +1309,24 @@ describe("the settings file's permissions", () => {
       expect(statSync(dirname(fresh)).mode & 0o777).toBe(0o700);
     },
   );
+});
+
+describe("a repository saved under another spelling of its path", () => {
+  test("keeps its one entry: read, written, given prompts and removed there", () => {
+    const repo = makeTempDir("spelling-repo");
+    // The same folder written another way: on Windows in another case (`C:\Code\Shop` opened as `c:\code\shop`).
+    const saved = `${process.platform === "win32" ? repo.toUpperCase() : repo}/`;
+    const path = makeTempConfig("spelling", { repos: { [saved]: { theme: "nord" } } });
+    expect(resolveConfigInfo(repo, path).hasRepoOverrides).toBe(true);
+    expect(loadConfig(repo, path).config).toEqual({ theme: "nord" });
+    expect(loadConfigs([repo], path).get(repo)).toEqual({ theme: "nord" });
+    expect(writeConfig({ pageSize: 300 }, repo, path)).toBe(true);
+    expect(writeCopyPrompts(repo, { kind: "scope", scope: "repository" }, path)).toBe(true);
+    const written = JSON.parse(readFileSync(path, "utf-8"));
+    expect(Object.keys(written.repos)).toEqual([saved]);
+    expect(written.repos[saved]).toMatchObject({ theme: "nord", pageSize: 300, copyPromptScope: "repository" });
+    expect(loadCopyPrompts(repo, path).scope).toBe("repository");
+    expect(removeRepoConfig(repo, path)).toBe(true);
+    expect(JSON.parse(readFileSync(path, "utf-8"))).toEqual({});
+  });
 });

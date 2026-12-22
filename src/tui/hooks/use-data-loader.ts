@@ -77,7 +77,6 @@ export function useDataLoader({
   createEffect(() => {
     const path = repoPath();
     service.newRepository();
-    actions.setFetching(false);
     untrack(() => {
       const stickyHash = state.selectedCommit()?.hash;
       // The configured branch is the graph's branch view, so paging, refreshes and path filters keep to it too. At

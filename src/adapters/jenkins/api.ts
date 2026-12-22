@@ -52,7 +52,7 @@ interface JenkinsWfapiDescribe {
 }
 
 const JENKINS_CONCURRENCY = 6;
-const JENKINS_HTTP_POLICY = {
+export const JENKINS_HTTP_POLICY = {
   timeoutMs: 20_000,
   attempts: 2,
   retryDelayMs: 500,
@@ -64,10 +64,10 @@ const MULTIBRANCH_TREE =
   "_class,jobs[_class,name,displayName,url,buildable,disabled,lastBuild[number,timestamp,building]]";
 const LAST_BUILD_TREE = "lastBuild[number,building]";
 const shallowGraphTree = (limit: number) => `${LAST_BUILD_TREE},builds[${BUILD_DETAIL_FIELDS}]{0,${limit}}`;
-const treeApiSuffix = (tree: string) => `api/json?tree=${encodeURIComponent(tree)}`;
+export const treeApiSuffix = (tree: string) => `api/json?tree=${encodeURIComponent(tree)}`;
 
-const fetchWithRetry = (url: string, init: RequestInit = {}) =>
-  fetchWithRetryPolicy(url, init, JENKINS_HTTP_POLICY, "Jenkins");
+const fetchWithRetry = (url: string, init: RequestInit = {}, policy = JENKINS_HTTP_POLICY) =>
+  fetchWithRetryPolicy(url, init, policy, "Jenkins");
 export const normalizeJenkinsJobUrl = (url: string) => url.trim().replace(/\/+$/, "");
 export const jenkinsApiUrl = (jobUrl: string, suffix = "api/json") =>
   `${normalizeJenkinsJobUrl(jobUrl)}/${suffix.replace(/^\/+/, "")}`;
@@ -89,7 +89,7 @@ function authHeaders(username: string | undefined, token: string): Record<string
 }
 
 /** Move Jenkins URLs onto the configured origin so credentials never leave it. */
-function onOrigin(url: string, base: string): string {
+export function onOrigin(url: string, base: string): string {
   const parsed = new URL(url);
   const origin = new URL(base).origin;
   return parsed.origin === origin
@@ -108,13 +108,14 @@ async function jenkinsFetch(
   token: string,
   signal: AbortSignal | undefined,
   errorBanner: string,
+  policy = JENKINS_HTTP_POLICY,
 ): Promise<Response> {
   if (!isSafeJenkinsRequestUrl(url)) {
     debugError("Jenkins", url);
     throw new Error(JENKINS_BANNER.invalidJobUrl);
   }
   // A login page (a redirect to it, or HTML in the answer's place) is an expired token, not the answer.
-  const res = await fetchWithRetry(url, { headers: authHeaders(username, token), signal, redirect: "manual" });
+  const res = await fetchWithRetry(url, { headers: authHeaders(username, token), signal, redirect: "manual" }, policy);
   if (res.status >= 300 && res.status < 400 && /securityRealm\/commenceLogin/i.test(res.headers.get("location") ?? ""))
     throw jenkinsAuthError(`login redirect ${url}`);
   if (res.status === 401) throw new ProviderAuthError(JENKINS_BANNER.authFailed);
@@ -126,10 +127,15 @@ async function jenkinsFetch(
   return res;
 }
 
-const fetchJson = async <T>(url: string, username: string | undefined, token: string, signal?: AbortSignal) =>
-  (await (await jenkinsFetch(url, username, token, signal, JENKINS_BANNER.fetchFailed)).json()) as T;
+export const fetchJson = async <T>(
+  url: string,
+  username: string | undefined,
+  token: string,
+  signal?: AbortSignal,
+  policy = JENKINS_HTTP_POLICY,
+) => (await (await jenkinsFetch(url, username, token, signal, JENKINS_BANNER.fetchFailed, policy)).json()) as T;
 
-const safeDecode = (value: string) => {
+export const safeDecode = (value: string) => {
   try {
     return decodeURIComponent(value);
   } catch {
@@ -270,7 +276,7 @@ export async function resolveJenkinsJobs(
   };
 }
 
-const SHA_RE = /^[0-9a-f]{7,40}$/i;
+const SHA_RE = /^[0-9a-f]{7,64}$/i;
 const readSha = (v: unknown): string | null => (typeof v === "string" && SHA_RE.test(v) ? v : null);
 
 function collectShasByKeys(

@@ -33,6 +33,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
       autoScanBranches: [],
       maxCachedScans: DEFAULT_PROVIDER_CACHE_LIMIT,
       staleAfterDays: DEFAULT_SNYK_STALE_DAYS,
+      rescanStale: true,
     },
     // In the section's order, so several wrong values warn in that order.
     read: (raw, reader) => {
@@ -53,6 +54,7 @@ export const snykProvider: ProviderDefinition<SnykAdapters, SnykSettings> = {
         ],
         maxCachedScans: readProviderCacheLimit(reader, "maxCachedScans", raw.maxCachedScans),
         staleAfterDays: reader.oneOf("staleAfterDays", raw.staleAfterDays, SNYK_STALE_DAYS),
+        rescanStale: reader.boolean("rescanStale", raw.rescanStale),
       });
     },
   },

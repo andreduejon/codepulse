@@ -7,12 +7,11 @@
 
 import { type Accessor, batch, createEffect, createSignal, onCleanup, type Setter } from "solid-js";
 import type { CacheRepositorySummary, CacheStorePort } from "../../core/cache-store";
-import { mergeOptions, startViewFor } from "../../core/settings/config";
-import { RECENT_APPS } from "../constants";
+import { RECENT_APPS, rememberRecent } from "../../core/recent";
+import { startViewFor } from "../../core/settings/config";
 import type { AppActions, AppState } from "../context/state";
 import type { RepoSettings } from "../types/repo-settings";
-import { nextGroupRepoPath } from "../utils/group-repos";
-import { rememberRecent } from "../utils/recent";
+import { isSameRepo, nextGroupRepoPath } from "../utils/group-repos";
 import { applyRepoSession, captureRepoSession } from "./app-repo-session";
 import type { RepoSessionSnapshot } from "./app-types";
 import type { ProviderHost } from "./providers";
@@ -82,7 +81,7 @@ export function useRepoSession(opts: {
 
   const switchTo = (nextPath: string) => {
     const currentPath = opts.repoPath();
-    if (!nextPath || nextPath === currentPath) return;
+    if (!nextPath || isSameRepo(nextPath, currentPath)) return;
     cancelScrollRestore();
     setPendingGraphScrollTop(null);
     save(currentPath);
@@ -95,13 +94,9 @@ export function useRepoSession(opts: {
     if (!settings.port.info(nextPath).hasRepoOverrides) opts.onNewRepository?.();
     // Its own Preferences, before its graph loads: they are per repository, like at startup.
     const nextConfig = settings.read(nextPath);
-    const nextOptions = mergeOptions({ repoPath: nextPath }, nextConfig);
-    actions.setAutoFetchInterval(nextOptions.autoFetchInterval);
-    actions.setAutoRefreshInterval(nextOptions.autoRefreshInterval);
-    actions.setMaxCount(nextOptions.maxCount);
-    actions.setShowAllBranches(nextConfig.showAllBranches ?? true);
+    settings.applyPreferences(nextConfig);
     // Its configured branch is its graph's branch view, as at startup: paging and refreshes keep to it.
-    if (nextOptions.branch) actions.setViewingBranch(nextOptions.branch);
+    if (nextConfig.branch) actions.setViewingBranch(nextConfig.branch);
     // One update: the loader sets the new path as soon as the active one changes, and nothing may see the new path
     // with the previous repository's branches (Snyk would scan their tips in the wrong repository).
     batch(() => {
@@ -109,6 +104,9 @@ export function useRepoSession(opts: {
       const snapshot = sessions.get(nextPath);
       if (snapshot) {
         applyRepoSession(actions, snapshot);
+        // For display only, until Git answers: their tips may have moved (Snyk waits). Marked, they never read the
+        // same as Git's, so its first read replaces them.
+        actions.setBranches(snapshot.branches.map(branch => ({ ...branch, restored: true })));
         setPendingGraphScrollTop(snapshot.graphScrollTop);
         // The app holds it now, and leaving saves what it shows then: kept here too, the old graph would stay in
         // memory after the reload replaced it, until the next switch.

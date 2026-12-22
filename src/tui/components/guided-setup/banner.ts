@@ -88,6 +88,8 @@ export interface BannerState {
   /** What the edited field holds, and whether Enter refused it. */
   typed: string;
   refused: boolean;
+  /** What it holds is a value its list has added already, by its path too (`demo/shop`). */
+  typedAdded?: boolean;
   /** The value chosen in the field's open list. */
   chosen: Suggestion | null;
   /** Esc or q pressed once with changes made. */
@@ -111,7 +113,10 @@ export function setupBanner(state: BannerState): {
   /** The typed value is one the list has already. */
   const listedAlready = () => {
     const value = sameEntry(state.typed);
-    return value !== "" && state.selectable.some(other => other.kind === "entry" && sameEntry(other.value()) === value);
+    return (
+      !!state.typedAdded ||
+      (value !== "" && state.selectable.some(other => other.kind === "entry" && sameEntry(other.value()) === value))
+    );
   };
   /** The banner's title for a refused value: what is wrong with it. */
   const refusalTitle = (refused: SelectableRow): string =>

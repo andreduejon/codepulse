@@ -3,8 +3,15 @@
  * switch, the cache, the guided setup), its preferences and where the settings are kept. Plain: the hook gives it what
  * each row reads and does.
  */
-import { REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
+import { type CodepulseConfig, REPO_METADATA_MAX_LENGTH } from "../../core/settings/config";
 import { SETTING_EXPLANATIONS } from "../setting-explanations";
+import {
+  type PreferenceChoices,
+  type PreferenceDefinition,
+  type PreferenceStore,
+  setCycled,
+  showStored,
+} from "../settings/repository-preferences";
 import type { SettingItem } from "./menu-items-types";
 
 /**
@@ -94,4 +101,41 @@ export function repositoryItems(input: RepositoryTabInput): SettingItem[] {
   if (path !== undefined)
     items.push({ kind: "header", label: "Configuration" }, { kind: "copyable", label: "Config file", get: () => path });
   return items;
+}
+
+/**
+ * A preference's Menu row, from its definition: the guided setup draws the same. It changes at once, and is written to
+ * the settings file (`persist`).
+ */
+export function preferenceItem(
+  definition: PreferenceDefinition,
+  store: PreferenceStore,
+  choices: PreferenceChoices,
+  persist: (changes: Partial<CodepulseConfig>) => void,
+): SettingItem {
+  const common = { label: definition.label, explanation: definition.explanation, needsReload: definition.needsReload };
+  if (definition.kind === "theme")
+    return { ...common, kind: "dialog", dialogId: "theme", get: () => showStored(definition, store, choices) };
+  if (definition.kind === "toggle") {
+    const own = store[definition.key];
+    return {
+      ...common,
+      kind: "toggle",
+      get: own.get,
+      set: value => {
+        own.set(value);
+        persist({ [definition.key]: value });
+      },
+    };
+  }
+  return {
+    ...common,
+    kind: "cycle",
+    options: definition.options(choices),
+    get: () => showStored(definition, store, choices),
+    set: label => {
+      setCycled(definition, store, label, choices);
+      persist({ [definition.key]: store[definition.key].get() });
+    },
+  };
 }

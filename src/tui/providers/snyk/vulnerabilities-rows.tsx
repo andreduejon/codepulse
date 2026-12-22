@@ -62,12 +62,11 @@ function Field(fieldProps: {
   const rows = () =>
     texts().map((text, textIndex) => (
       <box flexDirection="row" width="100%">
-        <text selectable={!v.mouseEnabled()} flexShrink={0} wrapMode="none" fg={t().border}>
+        <text flexShrink={0} wrapMode="none" fg={t().border}>
           {fieldProps.branch}
           {textIndex === 0 ? (fieldProps.last ? "└─ " : "├─ ") : fieldProps.last ? "   " : "│  "}
         </text>
         <FitText
-          selectable={!v.mouseEnabled()}
           fg={cursored() ? t().accent : toneColor(t(), line.tone)}
           onMouseOver={(event: MouseEvent) => cutTip.over(event.target, line.full ?? text)}
           onMouseOut={() => cutTip.out()}
@@ -79,12 +78,12 @@ function Field(fieldProps: {
           }
         </FitText>
         <Show when={textIndex === 0 && line.suffix}>
-          <text selectable={!v.mouseEnabled()} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+          <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
             {` ${line.suffix}`}
           </text>
         </Show>
         <Show when={textIndex === 0 && line.field && v.copiedId() === key}>
-          <CopiedBadge selectable={!v.mouseEnabled()} />
+          <CopiedBadge />
         </Show>
       </box>
     ));
@@ -130,20 +129,14 @@ function Entry(entryProps: {
         width="100%"
         backgroundColor={v.rows.background(key, index())}
       >
-        <text selectable={!v.mouseEnabled()} flexShrink={0} wrapMode="none" fg={t().border}>
+        <text flexShrink={0} wrapMode="none" fg={t().border}>
           {indent}
           {entryProps.last ? "└─ " : "├─ "}
         </text>
-        <text
-          selectable={!v.mouseEnabled()}
-          flexShrink={0}
-          wrapMode="none"
-          fg={cursored() ? t().accent : t().foregroundMuted}
-        >
+        <text flexShrink={0} wrapMode="none" fg={cursored() ? t().accent : t().foregroundMuted}>
           {expanded() ? "▾ " : "▸ "}
         </text>
         <FitText
-          selectable={!v.mouseEnabled()}
           fg={cursored() ? t().accent : t().foreground}
           onMouseOver={(event: MouseEvent) => cutTip.over(event.target, entry.label)}
           onMouseOut={() => cutTip.out()}
@@ -155,24 +148,19 @@ function Entry(entryProps: {
           }
         </FitText>
         <Show when={entryProps.markNew !== false && v.isNew(entry)}>
-          <text selectable={!v.mouseEnabled()} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+          <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
             {" new"}
           </text>
         </Show>
         {/* "!" sits right before the score: padding + marker + space, then the score (7 columns total). */}
-        <text selectable={!v.mouseEnabled()} flexShrink={0} wrapMode="none" fg={t().error}>
+        <text flexShrink={0} wrapMode="none" fg={t().error}>
           {`${" ".repeat(5 - scoreText(entry.finding.cvssScore).length)}${isMatureExploit(entry.finding) ? "!" : " "} `}
         </text>
         {/* Score carries the severity color in both views; labels stay plain. */}
-        <text
-          selectable={!v.mouseEnabled()}
-          flexShrink={0}
-          wrapMode="none"
-          fg={severityColor(t(), entry.finding.severity)}
-        >
+        <text flexShrink={0} wrapMode="none" fg={severityColor(t(), entry.finding.severity)}>
           {scoreText(entry.finding.cvssScore)}
         </text>
-        <text selectable={!v.mouseEnabled()} flexShrink={0} wrapMode="none" fg={toneColor(t(), entry.fix)}>
+        <text flexShrink={0} wrapMode="none" fg={toneColor(t(), entry.fix)}>
           {" ●"}
         </text>
       </box>
@@ -196,10 +184,10 @@ function Entry(entryProps: {
 }
 
 /** Right-aligned muted count, `current/original` while filtering. */
-function Count(countProps: { view: VulnerabilityRowsView; current: number; original: number; selectable: boolean }) {
+function Count(countProps: { view: VulnerabilityRowsView; current: number; original: number }) {
   const t = useT();
   return (
-    <text selectable={countProps.selectable} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+    <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
       {` ${countProps.current}${countProps.view.query().trim() && countProps.original > 0 ? `/${countProps.original}` : ""}`}
     </text>
   );
@@ -227,19 +215,13 @@ function PackageView(packageProps: { view: VulnerabilityRowsView; pkg: PackageRo
         width="100%"
         backgroundColor={v.rows.background(key, index())}
       >
-        <text selectable={!v.mouseEnabled() || isEmpty()} flexShrink={0} wrapMode="none" fg={t().border}>
+        <text flexShrink={0} wrapMode="none" fg={t().border}>
           {packageProps.last ? "└─ " : "├─ "}
         </text>
-        <text
-          selectable={!v.mouseEnabled() || isEmpty()}
-          flexShrink={0}
-          wrapMode="none"
-          fg={cursored() ? t().accent : t().foregroundMuted}
-        >
+        <text flexShrink={0} wrapMode="none" fg={cursored() ? t().accent : t().foregroundMuted}>
           {isEmpty() ? "· " : expanded() ? "▾ " : "▸ "}
         </text>
         <FitText
-          selectable={!v.mouseEnabled() || isEmpty()}
           fg={cursored() ? t().accent : pkg.self || isEmpty() ? t().foregroundMuted : t().foreground}
           onMouseOver={(event: MouseEvent) => cutTip.over(event.target, pkg.self ? "self" : pkg.name)}
           onMouseOut={() => cutTip.out()}
@@ -252,12 +234,7 @@ function PackageView(packageProps: { view: VulnerabilityRowsView; pkg: PackageRo
                 : highlightMatch(cutTo(shortCoordinate(pkg.name), width), v.query(), t().snykBg)
           }
         </FitText>
-        <Count
-          view={v}
-          current={pkg.entries.length}
-          original={pkg.original}
-          selectable={!v.mouseEnabled() || isEmpty()}
-        />
+        <Count view={v} current={pkg.entries.length} original={pkg.original} />
       </box>
       <Show when={expanded()}>
         <For each={pkg.entries}>
@@ -309,40 +286,28 @@ export function SectionView(sectionProps: { view: VulnerabilityRowsView; section
         width="100%"
         backgroundColor={v.rows.background(key, index())}
       >
-        <text
-          selectable={!v.mouseEnabled() || isEmpty()}
-          flexShrink={0}
-          wrapMode="none"
-          fg={cursored() ? labelColor() : t().foregroundMuted}
-        >
+        <text flexShrink={0} wrapMode="none" fg={cursored() ? labelColor() : t().foregroundMuted}>
           {isEmpty() ? "· " : expanded() ? "▾ " : "▸ "}
         </text>
         {/* With a note the label keeps its width and the note is cut. */}
         <Show
           when={section.note}
           fallback={
-            <FitText selectable={!v.mouseEnabled() || isEmpty()} fg={labelColor()}>
+            <FitText fg={labelColor()}>
               {width => (!isEmpty() ? <strong>{cutTo(label(), width)}</strong> : cutTo(label(), width))}
             </FitText>
           }
         >
           {note => (
             <>
-              <text selectable={!v.mouseEnabled() || isEmpty()} flexShrink={0} wrapMode="none" fg={labelColor()}>
+              <text flexShrink={0} wrapMode="none" fg={labelColor()}>
                 {!isEmpty() ? <strong>{label()}</strong> : label()}
               </text>
-              <FitText selectable={!v.mouseEnabled() || isEmpty()} fg={t().foregroundMuted}>
-                {width => cutTo(`  ${note()}`, width)}
-              </FitText>
+              <FitText fg={t().foregroundMuted}>{width => cutTo(`  ${note()}`, width)}</FitText>
             </>
           )}
         </Show>
-        <Count
-          view={v}
-          current={section.entries.length}
-          original={section.original}
-          selectable={!v.mouseEnabled() || isEmpty()}
-        />
+        <Count view={v} current={section.entries.length} original={section.original} />
       </box>
       <Show when={expanded()}>
         <Show

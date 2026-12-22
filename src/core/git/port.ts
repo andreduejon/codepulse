@@ -106,7 +106,8 @@ export interface GitPort extends DashboardGit {
     /** A `range`'s base: `commitHash` against it. */
     base?: string,
   ) => Promise<BlameLine[]>;
-  fetchRemote: (repoPath: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Fetches every remote. The signal stops it, and what it started (an ssh): the app quitting. */
+  fetchRemote: (repoPath: string, signal?: AbortSignal) => Promise<{ ok: boolean; error?: string }>;
   /**
    * Fetches some refs of the remote only: a branch into the remote's branch, another ref (a host's own) as its commits.
    * True when every valid one arrived.

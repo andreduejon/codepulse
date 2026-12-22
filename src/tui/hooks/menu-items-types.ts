@@ -1,4 +1,5 @@
 import type { ToolCheck } from "../../core/requirements";
+import type { Suggestion, SuggestionLookup } from "../../core/settings/suggestions";
 
 export type MenuTab = "repository" | "branch" | "providers" | "prompts";
 
@@ -87,6 +88,10 @@ export type SettingItem =
       fullWidth?: boolean;
       /** Cut at the end, keeping the start (a command's program), instead of keeping the end (an address's path). */
       keepStart?: boolean;
+      /** Values its list offers as it is edited (what other repositories use), as the guided setup's. */
+      suggestions?: () => Suggestion[];
+      /** What its list reads from a server as it is edited (Jenkins' jobs), before `suggestions`. */
+      lookup?: () => SuggestionLookup | undefined;
       /**
        * A text of several lines (a prompt): it shows whole under its label, wrapped at words, its box as tall as its
        * lines, and is edited there. Enter saves it, as any field's.
@@ -114,3 +119,31 @@ export const isSelectable = (item: SettingItem): boolean =>
   item.kind === "editable" ||
   item.kind === "requirement" ||
   (item.kind === "action" && !item.disabled?.());
+
+/** The footer's verb for the row the cursor is on, by its kind. */
+export const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
+  copyable: "copy",
+  toggle: "toggle",
+  cycle: "cycle",
+  select: "choose",
+  dialog: "open",
+  action: "confirm",
+  branch: "view",
+  editable: "edit",
+  requirement: "check again",
+};
+
+/** A row's value as the Menu shows it beside its label; none for a header, a branch, a section, a badge or a tool. */
+export const valueDisplay = (item: SettingItem): string => {
+  if (
+    item.kind === "header" ||
+    item.kind === "branch" ||
+    item.kind === "section" ||
+    item.kind === "badge" ||
+    item.kind === "requirement"
+  )
+    return "";
+  if (item.kind === "action") return item.get?.() ?? "";
+  if (item.kind === "toggle") return item.get() ? "on" : "off";
+  return item.get();
+};

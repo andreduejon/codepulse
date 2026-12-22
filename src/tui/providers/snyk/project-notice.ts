@@ -60,3 +60,13 @@ export function snykPartialScanNotice(
     ...(footer ? { footer } : {}),
   };
 }
+
+/** Vulnerabilities notice for a commit whose stale rescan came back partial: its last complete scan shows. */
+export function snykKeptCompleteNotice(): SnykNotice {
+  return {
+    kind: "warning",
+    title: "Partial rescan",
+    detail: ["Kept the last complete scan for this commit."],
+    entries: [],
+  };
+}

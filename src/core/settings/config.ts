@@ -9,6 +9,7 @@ import {
   DEFAULT_DASHBOARD_SETTINGS,
 } from "../dashboard-settings";
 import { type DebugLog, debugLog } from "../debug-events";
+import { samePath } from "../paths";
 import type { ProviderView } from "../provider-model";
 import type { ProviderDefinition } from "../provider-set";
 import { isRecord } from "../schema";
@@ -46,6 +47,8 @@ export interface CodepulseConfig {
   pageSize?: number;
   branch?: string;
   showAllBranches?: boolean;
+  /** A commit that starts several branches draws its block on each of their rows, a tall bar. Off by default. */
+  tallCommitBlocks?: boolean;
   /** Auto-refresh interval in seconds. 0 = off. */
   autoRefreshSeconds?: number;
   /** Auto-fetch interval in seconds. 0 = off. */
@@ -79,6 +82,7 @@ export function defaultConfig(
     theme: DEFAULT_THEME,
     pageSize: DEFAULT_MAX_COUNT,
     showAllBranches: true,
+    tallCommitBlocks: false,
     autoRefreshSeconds: DEFAULT_AUTO_REFRESH_INTERVAL / 1000,
     autoFetchSeconds: DEFAULT_AUTO_FETCH_INTERVAL / 1000,
     startView: "git",
@@ -131,6 +135,7 @@ const SCALAR_KEYS = [
   "pageSize",
   "branch",
   "showAllBranches",
+  "tallCommitBlocks",
   "autoRefreshSeconds",
   "autoFetchSeconds",
   "startView",
@@ -204,6 +209,7 @@ export function validateConfig(
   }
 
   check("autoFastForward", v => typeof v === "boolean", "must be a boolean");
+  check("tallCommitBlocks", v => typeof v === "boolean", "must be a boolean");
   check("tooltips", v => typeof v === "boolean", "must be a boolean");
   check("tooltipDelayMs", v => typeof v === "number" && Number.isFinite(v) && v >= 0, "must be a non-negative number");
 
@@ -300,6 +306,16 @@ export function applyConfigFields(target: Record<string, unknown>, config: Codep
 /** The settings document's repositories, or none. */
 const reposOf = (document: Record<string, unknown>): Record<string, unknown> | null =>
   isRecord(document.repos) ? document.repos : null;
+
+/**
+ * The key `repos` keeps a repository's settings under: its path itself, else a key naming the same folder the way the
+ * platform compares paths (on Windows `C:\Code\Shop` opened as `c:\code\shop`), so one repository keeps one entry.
+ */
+export function repoKeyIn(document: Record<string, unknown>, repoPath: string, windows: boolean): string {
+  const repos = reposOf(document);
+  if (!repos || Object.hasOwn(repos, repoPath)) return repoPath;
+  return Object.keys(repos).find(key => samePath(key, repoPath, windows)) ?? repoPath;
+}
 
 /** Whether the document holds settings for a repository (by its absolute path). */
 export function hasRepoSettings(document: Record<string, unknown>, repoKey: string): boolean {

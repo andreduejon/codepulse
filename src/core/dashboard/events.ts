@@ -138,13 +138,64 @@ export function runEvents<T extends { id: string | number; updatedAt: string; he
 
 export type DashboardRow =
   /** The first row of a day: the date, so the times beside the events stay short. */
-  { kind: "date"; time: number } | { kind: "event"; event: DashboardEvent };
+  | { kind: "date"; time: number }
+  | { kind: "event"; event: DashboardEvent }
+  /** The line under what came in since the Dashboard was last left (`time`): the events above it are newer. */
+  | { kind: "seen"; time: number };
+
+/**
+ * When the Dashboard was last left (`left`, the line's label) and the newest event it showed then (`newest`, on its
+ * server's clock, or `left` when it showed none). An event is new when it is newer than `newest` (and not from a clock
+ * far ahead): one that happened just before leaving but was read after it, or a server's clock behind this one, still
+ * counts.
+ */
+export interface DashboardSeen {
+  newest: number;
+  left: number;
+}
+
+/** How far ahead of this clock a server's may be. */
+const CLOCK_AHEAD_MS = 5 * 60_000;
+
+/**
+ * A time to save as the newest seen at `now`: `now` for one further ahead, a wrong clock's (a commit made on another
+ * machine), which would otherwise keep every later event from being new.
+ */
+export const seenTime = (time: number, now: number): number => (time > now + CLOCK_AHEAD_MS ? now : time);
+
+/**
+ * Whether an event is new since `seen` at `now`: newer than the newest seen, and not from a clock far ahead (which
+ * would be new on every visit until its time comes).
+ */
+const isNewSince = (event: DashboardEvent, seen: DashboardSeen, now: number): boolean =>
+  event.time > seen.newest && event.time <= now + CLOCK_AHEAD_MS;
+
+/**
+ * What the Dashboard saves as it is left at `left`, having shown `events` (what its filter, mode and provider badges
+ * left): the newest of them, never older than the newest saved before. Null without either: nothing was seen.
+ */
+export function seenOnLeaving(
+  events: readonly DashboardEvent[],
+  left: number,
+  previous?: DashboardSeen | null,
+): DashboardSeen | null {
+  let newest = previous ? seenTime(previous.newest, left) : Number.NEGATIVE_INFINITY;
+  for (const event of events) newest = Math.max(newest, seenTime(event.time, left));
+  return Number.isFinite(newest) ? { newest, left } : null;
+}
 
 export interface DashboardRowOptions {
   /** Each day's problems first, newest first, then the rest (the mode `problems first`). */
   problemsFirst?: boolean;
   /** Milliseconds to add to a UTC time to get local time, so days follow the local clock. */
   utcOffset?: (time: number) => number;
+  /**
+   * When the Dashboard was last left: a line goes under the events new since, when there are any. Not with
+   * `problemsFirst`, which isn't in time order.
+   */
+  seen?: DashboardSeen | null;
+  /** The time now, with `seen`: an event from a clock far ahead isn't new. */
+  now?: number;
 }
 
 const DAY = 86_400_000;
@@ -297,11 +348,38 @@ export function dashboardRows(events: readonly DashboardEvent[], options: Dashbo
       : day;
     for (const event of ordered) rows.push({ kind: "event", event });
   }
+  const seen = options.seen;
+  if (seen == null || options.problemsFirst) return rows;
+  const now = options.now ?? Number.POSITIVE_INFINITY;
+  const lastNew = rows.findLastIndex(row => row.kind === "event" && isNewSince(row.event, seen, now));
+  if (lastNew < 0) return rows;
+  // One from a clock far ahead sorts above the new ones: the line goes under the last new one.
+  const older = rows.findIndex((row, index) => index > lastNew && row.kind === "event");
+  // Above the day an older event starts, when it starts one; at the end when every event is newer.
+  const at = older < 0 ? rows.length : rows[older - 1]?.kind === "date" ? older - 1 : older;
+  rows.splice(at, 0, { kind: "seen", time: seen.left });
   return rows;
 }
 
-/** Each row's identity: an event by its id, a date by its time. */
-const rowKey = (row: DashboardRow): string => (row.kind === "event" ? `event:${row.event.id}` : `date:${row.time}`);
+/** The events new at `now` since the Dashboard was last left, and how many of them failed. */
+export function eventsSince(
+  events: readonly DashboardEvent[],
+  seen: DashboardSeen | null | undefined,
+  now: number,
+): { count: number; failed: number } {
+  const counted = { count: 0, failed: 0 };
+  if (seen == null) return counted;
+  for (const event of events)
+    if (isNewSince(event, seen, now)) {
+      counted.count++;
+      if (event.status === "fail") counted.failed++;
+    }
+  return counted;
+}
+
+/** Each row's identity: an event by its id, a date or the line by its time. */
+const rowKey = (row: DashboardRow): string =>
+  row.kind === "event" ? `event:${row.event.id}` : `${row.kind}:${row.time}`;
 
 /** Each row's content, once per row: a row kept stays kept, so it is serialized only when it is new. */
 const contents = new WeakMap<DashboardRow, string>();

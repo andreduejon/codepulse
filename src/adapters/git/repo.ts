@@ -1,4 +1,5 @@
 import { existsSync, statSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { BANNER, classifyGitFailure, debugError } from "../../core/banner";
 import {
@@ -253,17 +254,23 @@ export async function getRepoRoot(repoPath: string, signal?: AbortSignal): Promi
   return root || null;
 }
 
+/**
+ * A remote as the app shows and copies it: a token or password in an http(s) address (`https://user:ghp_…@host/…`)
+ * goes. An ssh user (`git@host:x`, `ssh://git@host/x`) stays: the address needs it, and it is no secret.
+ */
+const withoutCredentials = (url: string) => url.replace(/^(https?:\/\/)[^@/]+@/i, "$1");
+
 export async function getRemoteUrl(repoPath: string, signal?: AbortSignal): Promise<string> {
   try {
     // Try "origin" first (most common), then fall back to the first available remote
     const { stdout, exitCode } = await runGit(repoPath, ["remote", "get-url", "origin"], signal);
-    if (exitCode === 0 && stdout.trim()) return stdout.trim();
+    if (exitCode === 0 && stdout.trim()) return withoutCredentials(stdout.trim());
 
     // Fallback: pick the first remote name and get its URL
     const remoteNames = await getRemoteNames(repoPath, signal);
     for (const name of remoteNames) {
       const result = await runGit(repoPath, ["remote", "get-url", name], signal);
-      if (result.exitCode === 0 && result.stdout.trim()) return result.stdout.trim();
+      if (result.exitCode === 0 && result.stdout.trim()) return withoutCredentials(result.stdout.trim());
     }
     return "";
   } catch {
@@ -334,8 +341,8 @@ export async function isGitRepo(path: string): Promise<boolean> {
  * Fetch from all remotes, pruning deleted remote branches.
  * This is the only git operation in codepulse that updates local remote refs.
  */
-export async function fetchRemote(repoPath: string): Promise<{ ok: boolean; error?: string }> {
-  const { stderr, exitCode } = await runGit(repoPath, ["fetch", "--all", "--prune"]);
+export async function fetchRemote(repoPath: string, signal?: AbortSignal): Promise<{ ok: boolean; error?: string }> {
+  const { stderr, exitCode } = await runGit(repoPath, ["fetch", "--all", "--prune"], signal);
 
   if (exitCode !== 0) {
     if (stderr.trim()) debugError("Git", stderr.trim());
@@ -379,20 +386,80 @@ function firstGitLine(detail: string): string {
   return first.replace(/^(error|fatal): /, "") || "Git refused the fast-forward";
 }
 
+/** The branches checked out in any worktree (`refs/heads/x`), or null when Git can't list them. */
+async function checkedOutBranches(repoPath: string): Promise<Set<string> | null> {
+  const worktrees = await runGit(repoPath, ["worktree", "list", "--porcelain"]);
+  if (worktrees.exitCode !== 0) {
+    if (worktrees.stderr.trim()) debugError("Git", worktrees.stderr.trim());
+    return null;
+  }
+  return new Set(
+    worktrees.stdout
+      .split("\n")
+      .filter(line => line.startsWith("branch "))
+      .map(line => line.slice("branch ".length)),
+  );
+}
+
+/** The folder the worktrees share (the main `.git`), or null when Git can't say. */
+async function gitCommonDir(repoPath: string): Promise<string | null> {
+  const common = await runGit(repoPath, ["rev-parse", "--git-common-dir"]);
+  if (common.exitCode !== 0) {
+    if (common.stderr.trim()) debugError("Git", common.stderr.trim());
+    return null;
+  }
+  return resolve(repoPath, common.stdout.trim());
+}
+
+/** For a file or folder that may not be there: `fallback` when it isn't, any other error (unreadable) thrown. */
+function ifMissing<T>(fallback: T) {
+  return (error: NodeJS.ErrnoException): T => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return fallback;
+    throw error;
+  };
+}
+
+/**
+ * The branches a rebase paused in any worktree will move when it goes on (`refs/heads/x`): the one rebased, and with
+ * `--update-refs` the ones in its stack. Its worktree is detached meanwhile, so the worktree list doesn't name them.
+ * Null when it can't tell: no common dir, or a rebase's state it can't read.
+ */
+async function rebasingBranches(commonDir: string | null): Promise<Set<string> | null> {
+  if (!commonDir) return null;
+  try {
+    const linked = await readdir(join(commonDir, "worktrees")).catch(ifMissing<string[]>([]));
+    const branches = new Set<string>();
+    for (const gitDir of [commonDir, ...linked.map(name => join(commonDir, "worktrees", name))]) {
+      // update-refs: each ref to move is a line of its name, then lines of its old and new commit.
+      for (const file of ["rebase-merge/head-name", "rebase-apply/head-name", "rebase-merge/update-refs"]) {
+        const text = await readFile(join(gitDir, file), "utf-8").catch(ifMissing(""));
+        for (const line of text.split("\n")) if (line.startsWith("refs/heads/")) branches.add(line.trim());
+      }
+    }
+    return branches;
+  } catch (error) {
+    debugError("Git", String(error));
+    return null;
+  }
+}
+
 /**
  * Moves each local branch that is only behind its remote branch up to it, like `git pull --ff-only`, after a fetch.
  * The checked-out branch moves with its files (`git merge --ff-only`), and only while no tracked file has changes.
- * Other branches move with `git update-ref`, unless another worktree has them checked out. Nothing is merged or
- * rebased, so a branch with commits of its own stays.
+ * Other branches move with `git update-ref`, unless another worktree has them checked out or a paused rebase will move
+ * them. Nothing is merged or rebased, so a branch with commits of its own stays.
  */
 export async function fastForwardBranches(repoPath: string): Promise<FastForwardResult> {
   const result: FastForwardResult = { moved: [], skipped: [] };
-  const { stdout, exitCode } = await runGit(repoPath, [
+  const { stdout, stderr, exitCode } = await runGit(repoPath, [
     "for-each-ref",
     `--format=%(HEAD)${RS}%(refname)${RS}%(refname:short)${RS}%(objectname)${RS}%(upstream)${RS}%(upstream:trackshort)`,
     "refs/heads/",
   ]);
-  if (exitCode !== 0) return result;
+  if (exitCode !== 0) {
+    if (stderr.trim()) debugError("Git", stderr.trim());
+    return { ...result, unlisted: true };
+  }
   const branches = stdout
     .split("\n")
     .filter(Boolean)
@@ -403,21 +470,10 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
     .filter(branch => branch.upstream && (branch.track === "<" || branch.track === "<>"));
   if (branches.length === 0) return result;
 
-  const worktrees = await runGit(repoPath, ["worktree", "list", "--porcelain"]);
-  const checkedOut = new Set(
-    worktrees.stdout
-      .split("\n")
-      .filter(line => line.startsWith("branch "))
-      .map(line => line.slice("branch ".length)),
-  );
-
+  const commonDir = await gitCommonDir(repoPath);
   for (const branch of branches) {
     if (branch.track === "<>") {
       result.skipped.push({ branch: branch.name, reason: "diverged" });
-      continue;
-    }
-    if (!branch.current && checkedOut.has(branch.ref)) {
-      result.skipped.push({ branch: branch.name, reason: "other-worktree" });
       continue;
     }
     // The remote branch is read once: a fetch in another window may have moved it since the list above, even back.
@@ -470,6 +526,30 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
         continue;
       }
     } else {
+      // Read right before it moves: a worktree may have checked it out while the checks above ran. Without the list,
+      // one may have it checked out: moving it would leave that worktree's files behind.
+      const [checkedOut, rebasing] = await Promise.all([checkedOutBranches(repoPath), rebasingBranches(commonDir)]);
+      if (!checkedOut || !rebasing) {
+        result.skipped.push({
+          branch: branch.name,
+          reason: "failed",
+          detail: "Could not check other worktrees. Branch left unchanged.",
+        });
+        continue;
+      }
+      if (checkedOut.has(branch.ref)) {
+        result.skipped.push({ branch: branch.name, reason: "other-worktree" });
+        continue;
+      }
+      // As `git branch -f` refuses: `git rebase --continue` would fail on the moved branch.
+      if (rebasing.has(branch.ref)) {
+        result.skipped.push({
+          branch: branch.name,
+          reason: "failed",
+          detail: "A rebase of it is paused. Branch left unchanged.",
+        });
+        continue;
+      }
       // The old value makes it a no-op if the branch moved since it was read.
       const update = await runGit(repoPath, [
         "update-ref",

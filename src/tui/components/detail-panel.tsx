@@ -12,6 +12,7 @@ import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import type { ProviderDetails } from "../providers/detail-entries";
 import type { DetailNavRef } from "../types/detail-nav-ref";
 import type { TabNotice } from "../types/tab-notice";
+import { onClick } from "../utils/click";
 import { sameList } from "../utils/same-list";
 import { scheduleScrollIntoView, scrollElementIntoView } from "../utils/scroll";
 import { getAvailableTabs } from "../utils/tab-utils";
@@ -260,20 +261,20 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
                 flexDirection="column"
                 onMouseOver={() => setHoveredTab(tab.id)}
                 onMouseOut={() => setHoveredTab(null)}
-                onMouseDown={event => {
-                  if (!props.mouseEnabled || event.button !== MouseButton.LEFT) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (tab.disabled) return;
-                  props.onMouseFocus?.();
-                  if (isActive()) return;
-                  batch(() => {
-                    actions.setDetailCursorAction(null);
-                    actions.setDetailActiveTab(tab.id);
-                    actions.setDetailCursorIndex(0);
-                  });
-                  scrollbox?.scrollTo(0);
-                }}
+                {...onClick(
+                  () => {
+                    if (!props.mouseEnabled || tab.disabled) return;
+                    props.onMouseFocus?.();
+                    if (isActive()) return;
+                    batch(() => {
+                      actions.setDetailCursorAction(null);
+                      actions.setDetailActiveTab(tab.id);
+                      actions.setDetailCursorIndex(0);
+                    });
+                    scrollbox?.scrollTo(0);
+                  },
+                  { stop: true },
+                )}
               >
                 <box border={["top"]} borderStyle="single" borderColor={lineColor()} flexShrink={0} />
                 <box flexDirection="row" justifyContent="center" flexShrink={0}>

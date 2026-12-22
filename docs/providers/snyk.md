@@ -32,7 +32,14 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
 - Run **Rescan commit** to replace an existing result with a fresh scan.
 - Configured local branch tips scan automatically, on every view from when
   the repository loads, when their exact commit has no cached result. Each new
-  tip scans once.
+  tip scans once. A tip whose scan is stale is scanned again when codepulse
+  opens or reloads ([Stale scans](#stale-scans)). A tip's automatic scan that
+  waits in the queue doesn't run once its branch is taken out of the setting,
+  moves or is deleted, nor a stale rescan once **Rescan stale** is turned off
+  or **Stale after** no longer finds the scan stale. Switching back to a
+  repository, `:reload`, or the guided setup's **Save**, its branches show at once, but nothing scans until
+  Git has read them again: a tip may have moved meanwhile, and an automatic scan still queued is asked again only if Git's read still wants it. A cache that can't be read (said
+  in Debug) starts no automatic scan: it isn't taken for a missing one.
   Manual **Scan commit** / **Rescan commit** still run from details.
 - Scans include development dependencies (`--dev`) and run sequentially in
   detached temporary Git worktrees. Current checkout remains unchanged.
@@ -41,7 +48,7 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
 
 In the Snyk view the uncommitted node shows Snyk's tabs instead of its files (the Git view lists them). Its
 **Scan working tree** scans the files as they are now: changed, staged and new ones, not the ignored. It runs only when
-you ask, since every `snyk test` counts against your Snyk test limit.
+you ask: each `snyk test` run can count towards your Snyk test allowance.
 
 - Codepulse copies your index, adds every file to the copy and makes a commit of that, which it scans in a temporary
   worktree like any commit. Your index, files, branch and stash stay as they are; the commit has no branch or tag, so
@@ -94,8 +101,9 @@ A partial scan shows a notice under **Vulnerabilities** naming the projects that
 failed (**Partial scan · N projects failed**). It does not replace an existing
 complete snapshot, unless you rescan the commit yourself (**Rescan commit**): then
 it is stored, so its failed projects stay visible. When an automatic scan comes back
-partial and a complete snapshot exists, the Snyk tabs show **Partial scan** with
-*Kept last complete snapshot.* Fix the project or environment problem, then scan again. Technical
+partial and a complete snapshot exists, that commit's **Vulnerabilities** tab shows
+**Partial rescan** with *Kept the last complete scan for this commit.* until a scan
+of it succeeds. Fix the project or environment problem, then scan again. Technical
 details appear in Debug.
 
 ## Display
@@ -132,7 +140,24 @@ settings file) shows its scan time in the warning colour, in the Snyk view and o
 Dashboard. Its counts keep their colours: what it found is still there, and
 there may be more now. Under the mouse, its date is in the warning colour too,
 and it says that new vulnerabilities may have been published since. **Rescan commit** in its details
-scans it again. Nothing is rescanned on its own.
+scans it again.
+
+**Rescan stale** (Menu → Providers → Snyk, on by default, `rescanStale` in the
+settings file) scans a configured branch's tip again once its scan is stale:
+when codepulse opens, and when it reloads (`:reload`, or `r` on the Dashboard).
+Each stale scan is rescanned at most once a session, so a reload while the new
+scan is fresh, or after a rescan that failed, scans nothing. Only a rescan that
+got no token (its command not signed in) is tried again: sign in, then `:reload`.
+A stale rescan reads its cached scan again as it starts: a fresh one another
+window saved meanwhile shows instead, and a cache that can't be read then
+scans nothing until the next reload.
+A scan runs `snyk test --all-projects` for its findings, and may run it again
+for the dependency graph. Each `snyk test` run can count towards your Snyk test allowance.
+Auto refresh never rescans,
+not even when a branch moves to a commit with a stale scan: that waits for the
+next reload. Older commits and other branches only show as stale. The old scan
+shows until the new one is in, and a complete one stays when the new one comes
+back partial.
 
 On the Dashboard, a stale scan of a branch's tip stays however far back its
 window reaches: what that branch has may not be safe today. A stale scan of

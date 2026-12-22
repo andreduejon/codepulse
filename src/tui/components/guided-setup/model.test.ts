@@ -65,9 +65,7 @@ describe("the setup's footer and banner", () => {
     row: toggle,
     selectable: [toggle, entry],
     editing: false,
-    listOpen: false,
-    offered: [],
-    typed: "",
+    list: "none" as const,
     done: false,
     scrolls: false,
   };
@@ -81,7 +79,7 @@ describe("the setup's footer and banner", () => {
     expect(setupFooter({ ...state, step: FIXED_STEPS.save.id }, actions).action.map(h => h.desc)).toEqual([" save"]);
   });
 
-  test("a field's list open: Enter chooses, Copy from's confirms", () => {
+  test("a field's list open: Enter chooses, Copy from's confirms, none chosen it confirms; closed, ↓ opens it", () => {
     const field: SelectableRow = {
       kind: "text",
       label: "New job",
@@ -91,9 +89,13 @@ describe("the setup's footer and banner", () => {
       suggestions: () => [],
       explanation: "",
     };
-    const open = { ...state, row: field, editing: true, listOpen: true };
+    const open = { ...state, row: field, editing: true, list: "chosen" as const };
     expect(setupFooter(open, actions).rest[0]?.desc).toBe(" choose");
     expect(setupFooter({ ...open, row: { ...field, listFirst: true } }, actions).rest[0]?.desc).toBe(" confirm");
+    expect(setupFooter({ ...open, list: "open" }, actions).rest[0]?.desc).toBe(" confirm");
+    const keys = (list: "closed" | "none") => setupFooter({ ...open, list }, actions).rest.map(h => h.key + h.desc);
+    expect(keys("closed")).toEqual(["enter confirm", "↓ open list", "esc cancel"]);
+    expect(keys("none")).toEqual(["enter confirm", "esc cancel"]);
   });
 
   test("the banner keeps its lines whatever it says, and names what is wrong with a refused value", () => {

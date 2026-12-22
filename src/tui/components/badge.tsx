@@ -2,6 +2,7 @@ import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
 import { createSignal } from "solid-js";
 import { getColorForColumn } from "../graph/render";
 import { useT } from "../hooks/use-t";
+import { onClick } from "../utils/click";
 import { hoverFill } from "../utils/hover-fill";
 import { scrolledCells } from "../utils/terminal-text";
 import { truncateName } from "../utils/truncate";
@@ -41,8 +42,10 @@ export default function Badge(
     noShrink?: boolean;
     /** Off behind a dialog: no hover, no click. */
     mouseEnabled?: () => boolean | undefined;
-    /** A left click; without it (or `opens`), the mouse does not brighten the badge. */
+    /** A left click, as the mouse is let go and not after a drag; without it (or `opens`), the mouse doesn't brighten it. */
     onClick?: () => void;
+    /** A left press, for a row that acts as the mouse is let go itself (the graph's): what it would open. */
+    onPress?: () => void;
     /** A click on it opens something (the graph row handles it): the mouse shows it as on a clickable one. */
     opens?: boolean;
     /** The mouse came onto the badge (its renderable) or left it (null). */
@@ -54,9 +57,9 @@ export default function Badge(
   const t = useT();
   const [hovered, setHovered] = createSignal(false);
   const mouseOn = () => props.mouseEnabled?.() !== false;
-  const interactive = () => !!props.onClick || !!props.onHover;
+  const interactive = () => !!props.onClick || !!props.onPress || !!props.onHover;
   /** Under the mouse and it does something there. */
-  const hot = () => (!!props.onClick || !!props.opens) && hovered() && mouseOn();
+  const hot = () => (!!props.onClick || !!props.onPress || !!props.opens) && hovered() && mouseOn();
 
   const fill = () => props.color ?? getColorForColumn(props.colorIndex ?? 0, t().graphColors);
   const bgColor = () => {
@@ -86,7 +89,7 @@ export default function Badge(
 
   return (
     <text
-      selectable={interactive() ? false : undefined}
+      // Its text can be dragged over to copy it: a click waits for the release, its own or its row's (the graph's).
       flexShrink={props.noShrink ? 0 : undefined}
       wrapMode="none"
       fg={fgColor()}
@@ -109,14 +112,23 @@ export default function Badge(
           : undefined
       }
       onMouseDown={
-        props.onClick
+        props.onPress
           ? (event: MouseEvent) => {
               if (event.button !== MouseButton.LEFT || !mouseOn()) return;
               event.preventDefault();
-              props.onClick?.();
+              props.onPress?.();
             }
           : undefined
       }
+      // As the mouse is let go, and not after a drag over it: that copies its text. Its tooltip said what a click does,
+      // now done: it closes (the mouse coming onto it again says what a click does then).
+      {...(props.onClick
+        ? onClick(() => {
+            if (!mouseOn()) return;
+            props.onClick?.();
+            props.onHover?.(null);
+          })
+        : {})}
     >
       {` ${displayName()} `}
     </text>

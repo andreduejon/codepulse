@@ -94,6 +94,8 @@ export function DialogLayer(
           onStartViewChange={settings.setStartView}
           autoFastForward={settings.autoFastForward()}
           onAutoFastForwardChange={settings.setAutoFastForward}
+          tallCommitBlocks={settings.tallCommitBlocks()}
+          onTallCommitBlocksChange={settings.setTallCommitBlocks}
           tooltips={settings.tooltips()}
           onTooltipsChange={settings.setTooltips}
           tooltipDelay={settings.tooltipDelay()}

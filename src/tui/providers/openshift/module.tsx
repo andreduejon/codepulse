@@ -3,6 +3,7 @@
 import { openShiftProvider } from "../../../core/openshift/definition";
 import { isOpenShiftWarningEvent, openShiftEvents } from "../../../core/openshift/events";
 import { OPENSHIFT_EVENTS_TAB } from "../../../core/openshift/id";
+import { openShiftNamespaceLookup } from "../../../core/openshift/project-list";
 import type { OpenShiftResource } from "../../../core/openshift/types";
 import { runMark } from "../../components/detail-legend";
 import type { TabNotice } from "../../types/tab-notice";
@@ -90,6 +91,7 @@ export const openShiftModule = providerModule({
   },
   colors: theme => ({ bg: theme.openShiftBg, fg: theme.openShiftFg }),
   setup: OPENSHIFT_SETUP,
+  lookups: { "New namespace": ({ adapters, settings }) => openShiftNamespaceLookup(adapters, settings) },
   menuItems: menu => buildOpenShiftProviderItems(menu.settings, undefined, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [openShiftProvider.id]: openshiftDetail, [OPENSHIFT_EVENTS_TAB]: openshiftEventsDetail },
   help: OPENSHIFT_HELP,

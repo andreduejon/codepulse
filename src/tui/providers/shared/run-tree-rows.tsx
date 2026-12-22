@@ -59,7 +59,7 @@ function CursorRow(props: Readonly<{ ctx: RunTreeRowContext; rowKey: string; chi
 function Lead(props: Readonly<{ ctx?: RunTreeRowContext; children: JSX.Element }>) {
   const t = useT();
   return (
-    <text selectable={props.ctx ? !props.ctx.mouseEnabled() : undefined} flexShrink={0} wrapMode="none" fg={t().border}>
+    <text flexShrink={0} wrapMode="none" fg={t().border}>
       {props.children}
     </text>
   );
@@ -93,7 +93,6 @@ function Age(props: Readonly<{ ctx: RunTreeRowContext; at: string | null }>) {
   const hoverTip = useHoverTip();
   return (
     <text
-      selectable={!props.ctx.mouseEnabled()}
       flexShrink={0}
       wrapMode="none"
       fg={t().foregroundMuted}
@@ -134,16 +133,10 @@ export function RunRow<TRaw>(
   return (
     <CursorRow ctx={props.ctx} rowKey={key()}>
       <Lead ctx={props.ctx}>{props.last ? "└─ " : "├─ "}</Lead>
-      <text
-        selectable={!props.ctx.mouseEnabled()}
-        flexShrink={0}
-        wrapMode="none"
-        fg={cursored() ? t().accent : t().foregroundMuted}
-      >
+      <text flexShrink={0} wrapMode="none" fg={cursored() ? t().accent : t().foregroundMuted}>
         {props.open ? "▾ " : "▸ "}
       </text>
       <ScrollingLabel
-        selectable={!props.ctx.mouseEnabled()}
         text={`${props.run.label} #${props.run.runNumber}`}
         tail={props.tail}
         tailFg={t().foregroundMuted}
@@ -152,12 +145,7 @@ export function RunRow<TRaw>(
       />
       <box flexShrink={0} width={1} />
       <Age ctx={props.ctx} at={props.run.updatedAt} />
-      <StatusCell
-        status={props.run.status}
-        conclusion={props.run.conclusion}
-        cancelled={props.ctx.cancelled()}
-        selectable={!props.ctx.mouseEnabled()}
-      />
+      <StatusCell status={props.run.status} conclusion={props.run.conclusion} cancelled={props.ctx.cancelled()} />
     </CursorRow>
   );
 }
@@ -179,19 +167,13 @@ export function JobHeadRow<TRaw, TJobRaw>(
     <CursorRow ctx={props.ctx} rowKey={key()}>
       <Lead ctx={props.ctx}>{props.lead}</Lead>
       <ScrollingLabel
-        selectable={!props.ctx.mouseEnabled()}
         text={props.job.name}
         tail={props.withTail ? props.job.tail : undefined}
         tailFg={props.withTail ? t().foregroundMuted : undefined}
         active={cursored()}
         fg={cursored() ? t().accent : t().foreground}
       />
-      <StatusCell
-        status={props.job.status}
-        conclusion={props.job.conclusion}
-        cancelled={props.ctx.cancelled()}
-        selectable={!props.ctx.mouseEnabled()}
-      />
+      <StatusCell status={props.job.status} conclusion={props.job.conclusion} cancelled={props.ctx.cancelled()} />
     </CursorRow>
   );
 }
@@ -262,21 +244,11 @@ export function JobRows<TRaw, TJobRaw>(
                   {at() === notes().length - 1 ? "└─ " : "├─ "}
                 </Lead>
                 <Show when={props.noteMarks}>
-                  <text
-                    selectable={!props.ctx.mouseEnabled()}
-                    flexShrink={0}
-                    wrapMode="none"
-                    fg={note.mark === "fail" ? t().error : t().warning}
-                  >
+                  <text flexShrink={0} wrapMode="none" fg={note.mark === "fail" ? t().error : t().warning}>
                     {note.mark === "fail" ? "✗ " : "! "}
                   </text>
                 </Show>
-                <ScrollingLabel
-                  selectable={!props.ctx.mouseEnabled()}
-                  text={note.text}
-                  active={cursored()}
-                  fg={cursored() ? t().accent : t().foreground}
-                />
+                <ScrollingLabel text={note.text} active={cursored()} fg={cursored() ? t().accent : t().foreground} />
                 <text flexShrink={0} width={STATUS_COL_WIDTH} wrapMode="none">
                   {" ".repeat(STATUS_COL_WIDTH)}
                 </text>
@@ -307,22 +279,17 @@ export function CopyRow<TRaw>(
   return (
     <CursorRow ctx={props.ctx} rowKey={key()}>
       <Lead ctx={props.ctx}>{props.lead}</Lead>
-      <ScrollingLabel
-        selectable={!props.ctx.mouseEnabled()}
-        text={props.label}
-        active={cursored()}
-        fg={cursored() ? t().accent : t().foreground}
-      />
+      <ScrollingLabel text={props.label} active={cursored()} fg={cursored() ? t().accent : t().foreground} />
       <Show when={props.copying}>
-        <text selectable={!props.ctx.mouseEnabled()} flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
+        <text flexShrink={0} fg={t().foregroundMuted} wrapMode="none">
           {BUSY.fetching}
         </text>
       </Show>
       <Show when={props.copied && !props.notCopied}>
-        <CopiedBadge selectable={!props.ctx.mouseEnabled()} />
+        <CopiedBadge />
       </Show>
       <Show when={props.notCopied}>
-        <NotCopiedBadge selectable={!props.ctx.mouseEnabled()} />
+        <NotCopiedBadge />
       </Show>
     </CursorRow>
   );
@@ -351,27 +318,16 @@ export function AttemptRows<TRaw, TJobRaw>(
           {props.runLead}
           {props.last ? "└─ " : "├─ "}
         </Lead>
-        <text
-          selectable={!props.ctx.mouseEnabled()}
-          flexShrink={0}
-          wrapMode="none"
-          fg={cursored() ? t().accent : t().foregroundMuted}
-        >
+        <text flexShrink={0} wrapMode="none" fg={cursored() ? t().accent : t().foregroundMuted}>
           {props.open ? "▾ " : "▸ "}
         </text>
         <ScrollingLabel
-          selectable={!props.ctx.mouseEnabled()}
           text={`attempt ${props.attempt.number}`}
           active={cursored()}
           fg={cursored() ? t().accent : t().foreground}
         />
         <Age ctx={props.ctx} at={lastFinished(props.attempt.jobs)} />
-        <StatusCell
-          status={status().status}
-          conclusion={status().conclusion}
-          cancelled={props.ctx.cancelled()}
-          selectable={!props.ctx.mouseEnabled()}
-        />
+        <StatusCell status={status().status} conclusion={status().conclusion} cancelled={props.ctx.cancelled()} />
       </CursorRow>
       <Show when={props.open}>
         <For each={props.attempt.jobs}>

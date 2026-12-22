@@ -78,7 +78,14 @@ test("a staged line is matched to HEAD's line through the diff: shifted by the h
 
 test("Git's messages are read in English and the user's character set is kept", () => {
   const env = gitEnvironment({ LANG: "de_DE.UTF-8", LC_ALL: "de_DE.UTF-8", LANGUAGE: "de", HOME: "/home/a" });
-  expect(env).toEqual({ LANG: "de_DE.UTF-8", LC_CTYPE: "de_DE.UTF-8", LC_MESSAGES: "C", HOME: "/home/a" });
+  expect(env).toEqual({
+    LANG: "de_DE.UTF-8",
+    LC_CTYPE: "de_DE.UTF-8",
+    LC_MESSAGES: "C",
+    HOME: "/home/a",
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_OPTIONAL_LOCKS: "0",
+  });
 });
 
 test("a file with a merge conflict shows its conflict against HEAD, not 'No changes', and its whole file opens", async () => {

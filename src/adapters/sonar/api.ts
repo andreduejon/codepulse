@@ -427,3 +427,21 @@ export async function fetchSonarProjectName(
   );
   return body.component?.name ?? project;
 }
+
+/** The projects whose name or key holds `text` (at least two characters, as Sonar asks), for the setup's list. */
+export async function searchSonarProjects(
+  server: string,
+  token: string,
+  text: string,
+  signal?: AbortSignal,
+): Promise<{ key: string; name: string }[]> {
+  const body = await get<{ components?: { key?: string; name?: string }[] }>(
+    server,
+    token,
+    `components/search?${query({ qualifiers: "TRK", q: text, ps: 100 })}`,
+    signal,
+  );
+  return (body.components ?? []).flatMap(project =>
+    project.key ? [{ key: project.key, name: project.name ?? project.key }] : [],
+  );
+}

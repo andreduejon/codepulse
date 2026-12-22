@@ -80,6 +80,13 @@ export interface SonarHistoryPoint {
  * Sonar's API: the requests the service makes. Each throws on failure, a `ProviderAuthError` for refused credentials.
  */
 export interface SonarApiPort {
+  /** The projects whose name or key holds the text, for the setup's list. */
+  searchProjects: (
+    server: string,
+    token: string,
+    text: string,
+    signal?: AbortSignal,
+  ) => Promise<{ key: string; name: string }[]>;
   branches: (server: string, token: string, project: string, signal?: AbortSignal) => Promise<SonarBranchInfo[]>;
   /** A branch's newest analyses, newest first. */
   analyses: (
@@ -135,6 +142,8 @@ export interface SonarCachePort extends ShaCachePort<SonarCacheEntry> {
  */
 export interface SonarAdapters {
   api: SonarApiPort;
+  /** The repository's files a project key is written in, read for the setup's list. */
+  keyFiles: (repoPath: string) => { name: string; text: string }[];
   cache: (maxEntries: ProviderCacheLimit) => SonarCachePort;
   token: TokenPort;
 }

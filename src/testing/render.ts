@@ -13,6 +13,7 @@
  * `testRender` and `renderer.destroy()` in tests.
  */
 import { testRender as openTuiTestRender } from "@opentui/solid";
+import { endSelections } from "../tui/hooks/use-selection-copy";
 import { setDrawsDone } from "./wait";
 
 export type TestSetup = Awaited<ReturnType<typeof openTuiTestRender>>;
@@ -38,6 +39,9 @@ export async function testRender(...args: Parameters<typeof openTuiTestRender>):
   setup.mockMouse.click = (x, y, button, opts) => click(x, y, button, { delayMs: 0, ...opts });
   setup.mockMouse.doubleClick = (x, y, button, opts) => doubleClick(x, y, button, { delayMs: 0, ...opts });
   setup.mockMouse.drag = (sx, sy, ex, ey, button, opts) => drag(sx, sy, ex, ey, button, { delayMs: 0, ...opts });
+  // As the app's screen does (SelectionCopy): a click on text leaves no selection, for a component on a screen of its
+  // own too. A drag's stays, for the app's copy, or for a test to read.
+  endSelections(setup.renderer);
   opened.add(setup);
   return setup;
 }

@@ -825,3 +825,12 @@ describe("buildDisplayLines", () => {
     expect(result[6].kind).toBe("spacer");
   });
 });
+
+test("a blame in a SHA-256 repository (64-character commit IDs) gives its rows, as one with SHA-1 IDs does", () => {
+  const id = "3918957c3117c000868e22ae8bf8d0611fe56a9dd02e1c1c52b1b6e310f25854";
+  const rows = parseBlameOutput(`${id} 1 1 2\nauthor Alice\nfilename a.txt\n\tone\n${id} 2 2\n\ttwo\n`);
+  expect(rows.map(row => [row.commitHash, row.shortHash, row.author, row.lineNo, row.content])).toEqual([
+    [id, "3918957", "Alice", 1, "one"],
+    [id, "3918957", "Alice", 2, "two"],
+  ]);
+});

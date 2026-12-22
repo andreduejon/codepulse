@@ -1,5 +1,15 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname } from "node:path";
+import { debugError } from "../../core/banner";
 import {
   applyPromptChange,
   type CopyPromptChange,
@@ -13,7 +23,8 @@ import {
   withoutRepoSettings,
   withRepoSettings,
 } from "../../core/settings/config";
-import { defaultConfigPath, loadConfig } from "./config";
+import { withFileLock } from "../file-lock";
+import { defaultConfigPath, loadConfig, repoKeyOf } from "./config";
 
 /**
  * Backfill missing config keys for the current repo on startup.
@@ -30,9 +41,12 @@ export function backfillRepoConfig(
   configPath?: string,
   providers: readonly ProviderDefinition[] = [],
 ): void {
-  const { config: existing } = loadConfig(repoPath, configPath, providers);
-  const missing = missingDefaults(existing, providers);
-  if (missing) writeConfig(missing, repoPath, configPath);
+  if (!missingDefaults(loadConfig(repoPath, configPath, providers).config, providers)) return;
+  // What is missing is worked out again under the lock: a key another window saved meanwhile is not set back.
+  updateConfigFile(configPath, existing => {
+    const missing = missingDefaults(loadConfig(repoPath, configPath, providers).config, providers);
+    return missing ? withRepoSettings(existing, repoKeyOf(existing, repoPath), missing) : existing;
+  });
 }
 
 /**
@@ -48,7 +62,7 @@ export function backfillRepoConfig(
  * Creates parent directories as needed. Returns `true` on success, `false` on failure.
  */
 export function writeConfig(config: CodepulseConfig, repoPath: string, configPath?: string): boolean {
-  return updateConfigFile(configPath, existing => withRepoSettings(existing, resolve(repoPath), config));
+  return updateConfigFile(configPath, existing => withRepoSettings(existing, repoKeyOf(existing, repoPath), config));
 }
 
 /**
@@ -56,15 +70,15 @@ export function writeConfig(config: CodepulseConfig, repoPath: string, configPat
  * top-level `copyPrompts`, or its own). The rest of the file is kept.
  */
 export function writeCopyPrompts(repoPath: string, change: CopyPromptChange, configPath?: string): boolean {
-  const repoKey = resolve(repoPath);
   // The change applies to the file as it is now: what another window or a hand edit changed since is kept.
-  return updateConfigFile(configPath, existing =>
-    withCopyPromptSettings(
+  return updateConfigFile(configPath, existing => {
+    const repoKey = repoKeyOf(existing, repoPath);
+    return withCopyPromptSettings(
       existing,
       repoKey,
       applyPromptChange(copyPromptSettingsIn(existing, repoKey, "", []), change),
-    ),
-  );
+    );
+  });
 }
 
 /**
@@ -78,27 +92,30 @@ function updateConfigFile(
   const globalPath = configPath ?? defaultConfigPath();
 
   try {
-    let existing: Record<string, unknown> = {};
-    if (existsSync(globalPath)) {
-      const parsed = JSON.parse(readFileSync(globalPath, "utf-8"));
-      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-        throw new Error("existing file is not a JSON object");
-      }
-      existing = parsed;
-    }
-
-    const merged = change(existing);
-
     // Create parent directories if needed: the user's own, as the cache's are (it names servers and token commands).
     const dir = dirname(globalPath);
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true, mode: 0o700 });
     }
 
-    writeJsonAtomic(globalPath, merged);
+    // The link resolved under the lock: on Windows that opens the file, which another window's rename onto it refuses.
+    withFileLock(globalPath, () => {
+      const file = realFile(globalPath);
+      let existing: Record<string, unknown> = {};
+      if (existsSync(file)) {
+        const parsed = JSON.parse(readFileSync(file, "utf-8"));
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          throw new Error("existing file is not a JSON object");
+        }
+        existing = parsed;
+      }
+      const next = change(existing);
+      // Nothing to change (another window backfilled meanwhile): the file stays as it is.
+      if (next !== existing) writeJsonAtomic(file, next);
+    });
     return true;
   } catch (err) {
-    console.error(`Error: failed to write config to ${globalPath}: ${err instanceof Error ? err.message : err}`);
+    debugError("Settings", `failed to write config to ${globalPath}: ${err instanceof Error ? err.message : err}`);
     return false;
   }
 }
@@ -125,16 +142,26 @@ export function removeRepoConfig(repoPath: string, configPath?: string): boolean
   try {
     if (!existsSync(globalPath)) return true;
 
-    const raw = readFileSync(globalPath, "utf-8");
-    const parsed = JSON.parse(raw);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return true;
+    withFileLock(globalPath, () => {
+      const file = realFile(globalPath);
+      const raw = readFileSync(file, "utf-8");
+      const parsed = JSON.parse(raw);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
 
-    const merged = withoutRepoSettings(parsed as Record<string, unknown>, resolve(repoPath));
-    if (merged === parsed) return true;
-    writeJsonAtomic(globalPath, merged);
+      const merged = withoutRepoSettings(parsed, repoKeyOf(parsed, repoPath));
+      if (merged !== parsed) writeJsonAtomic(file, merged);
+    });
     return true;
   } catch (err) {
-    console.error(`Error: failed to update config at ${globalPath}: ${err instanceof Error ? err.message : err}`);
+    debugError("Settings", `failed to update config at ${globalPath}: ${err instanceof Error ? err.message : err}`);
     return false;
   }
+}
+
+/** The file a link points to: written there, the link stays a link (dotfiles kept in a repository of their own). */
+function realFile(path: string): string {
+  if (existsSync(path)) return realpathSync(path);
+  // A link to a missing file: a file written in its place would end the link.
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${path} links to a missing file`);
+  return path;
 }

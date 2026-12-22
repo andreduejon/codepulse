@@ -2,8 +2,9 @@
  * The setup's footer, as the Menu's: what Enter does first, then switching steps and moving, then leaving, on one line
  * while it fits the card, else two. Nothing here draws or holds state.
  */
-import { matchingSuggestions, type Suggestion } from "../../../core/settings/suggestions";
+
 import { fitHints } from "../../utils/fit-hints";
+import type { ListState } from "../dropdown-list";
 import { LOGO_WIDTH } from "../logo-art";
 import { FIXED_STEPS, type FooterHint, hintsWidth, isFixed, type SelectableRow } from "./model";
 
@@ -13,10 +14,8 @@ export interface FooterState {
   row: SelectableRow | undefined;
   selectable: readonly SelectableRow[];
   editing: boolean;
-  /** The edited field's list is open, and what it offers. */
-  listOpen: boolean;
-  offered: readonly Suggestion[];
-  typed: string;
+  /** The edited field's list: none, closed, open with a value chosen or with none. */
+  list: ListState;
   /** A list's field added an entry since it opened, or holds one it takes: Esc is done, not cancelling. */
   done: boolean;
   /** The step's list scrolls. */
@@ -38,29 +37,28 @@ export function setupFooter(
 ): { action: FooterHint[]; rest: FooterHint[]; widest: FooterHint[] } {
   const row = state.row;
   if (state.editing) {
-    // What its list offers: not what it would refuse (a job already listed), as the list leaves it out, and only what
-    // holds the text typed since it opened, as the list narrows. Only for a closed list: an open one says how to close
-    // it instead.
-    const listed =
-      !state.listOpen &&
-      row?.kind === "text" &&
-      matchingSuggestions(state.offered, state.typed === row.value() ? "" : state.typed).length > 0;
     // As the list is: open, ↑/↓ choose in it and Esc closes it; closed, ↓ opens it and Esc leaves the field.
     return {
       action: [],
       widest: [],
-      rest: state.listOpen
-        ? [
-            // A value picked goes into the field to be edited, but a list it takes only from (Copy from) takes it.
-            { key: "enter", desc: row?.kind === "text" && row.listFirst ? " confirm" : " choose", rank: 1 },
-            { key: "↑/↓", desc: " navigate", rank: 1 },
-            { key: "esc", desc: " close list", rank: 1 },
-          ]
-        : [
-            { key: "enter", desc: " confirm", rank: 1 },
-            ...(listed ? [{ key: "↓", desc: " open list", rank: 2 }] : []),
-            { key: "esc", desc: row?.kind === "text" && row.adds && state.done ? " done" : " cancel", rank: 1 },
-          ],
+      rest:
+        state.list === "chosen" || state.list === "open"
+          ? [
+              // A value chosen goes into the field to be edited, but a list it takes only from (Copy from) takes it. None
+              // chosen, Enter takes what was typed.
+              {
+                key: "enter",
+                desc: state.list === "open" || (row?.kind === "text" && row.listFirst) ? " confirm" : " choose",
+                rank: 1,
+              },
+              { key: "↑/↓", desc: " navigate", rank: 1 },
+              { key: "esc", desc: " close list", rank: 1 },
+            ]
+          : [
+              { key: "enter", desc: " confirm", rank: 1 },
+              ...(state.list === "closed" ? [{ key: "↓", desc: " open list", rank: 2 }] : []),
+              { key: "esc", desc: row?.kind === "text" && row.adds && state.done ? " done" : " cancel", rank: 1 },
+            ],
     };
   }
   const switching = { key: "←/→", desc: " switch step", rank: 2 };

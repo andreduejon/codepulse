@@ -9,6 +9,7 @@ import {
   hasRepoSettings,
   knownReposIn,
   missingDefaults,
+  repoKeyIn,
   repoSettingsIn,
   validateConfig,
   withoutRepoSettings,
@@ -70,6 +71,23 @@ test("removing the last repository removes `repos`", () => {
   const once = withoutRepoSettings(document, "/repo/a");
   expect(Object.keys(once.repos as object)).toEqual(["/repo/b"]);
   expect(withoutRepoSettings(once, "/repo/b")).toEqual({ other: "kept" });
+});
+
+test("on Windows a repository saved as C:\\Code\\Shop and opened as c:\\code\\shop keeps its one entry", () => {
+  const saved = { repos: { "C:\\Code\\Shop": { theme: "nord" }, "C:\\Code\\Web": {} } };
+  const key = repoKeyIn(saved, "c:\\code\\shop", true);
+  expect(key).toBe("C:\\Code\\Shop");
+  expect(hasRepoSettings(saved, key)).toBe(true);
+  expect(repoSettingsIn(saved, key, "file", [], PROVIDERS)).toEqual({ theme: "nord" });
+  expect(Object.keys(withRepoSettings(saved, key, { pageSize: 100 }).repos as object)).toEqual([
+    "C:\\Code\\Shop",
+    "C:\\Code\\Web",
+  ]);
+  expect(Object.keys(withoutRepoSettings(saved, key).repos as object)).toEqual(["C:\\Code\\Web"]);
+  // Its own key first; a new one as it is opened; on POSIX a letter's case is another folder.
+  expect(repoKeyIn({ repos: { ...saved.repos, "c:\\code\\shop": {} } }, "c:\\code\\shop", true)).toBe("c:\\code\\shop");
+  expect(repoKeyIn(saved, "D:\\shop", true)).toBe("D:\\shop");
+  expect(repoKeyIn({ repos: { "/Code/Shop": {} } }, "/code/shop", false)).toBe("/code/shop");
 });
 
 test("the missing defaults never name a setting the repository has", () => {

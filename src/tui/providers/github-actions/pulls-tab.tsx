@@ -188,7 +188,6 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
     return (
       <>
         <text
-          selectable={!props.mouseEnabled}
           flexShrink={0}
           wrapMode="none"
           fg={t().foregroundMuted}
@@ -198,7 +197,6 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
           {at ? `  ${formatRelativeDate(at)} ` : "  "}
         </text>
         <text
-          selectable={!props.mouseEnabled}
           flexShrink={0}
           wrapMode="none"
           fg={mark.color(t())}
@@ -248,19 +246,13 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
                     width="100%"
                     backgroundColor={cursored(pull().key) ? t().backgroundElementActive : mouse.hoverBg(pull().key)}
                   >
-                    <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                    <text flexShrink={0} wrapMode="none" fg={t().border}>
                       {pull().last ? "└─ " : "├─ "}
                     </text>
-                    <text
-                      selectable={!props.mouseEnabled}
-                      flexShrink={0}
-                      wrapMode="none"
-                      fg={cursored(pull().key) ? t().accent : t().foregroundMuted}
-                    >
+                    <text flexShrink={0} wrapMode="none" fg={cursored(pull().key) ? t().accent : t().foregroundMuted}>
                       {pull().open ? "▾ " : "▸ "}
                     </text>
                     <ScrollingLabel
-                      selectable={!props.mouseEnabled}
                       text={`PR #${pr.number} ${pr.title}`}
                       active={cursored(pull().key)}
                       fg={fg()}
@@ -275,11 +267,10 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
             <Match when={row.kind === "ended" && row}>
               {done => (
                 <box flexDirection="row" width="100%">
-                  <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                  <text flexShrink={0} wrapMode="none" fg={t().border}>
                     {done().last ? "└─ " : "├─ "}
                   </text>
                   <ScrollingLabel
-                    selectable={!props.mouseEnabled}
                     text={`PR #${done().pr.number} ${done().pr.title}`}
                     active={false}
                     fg={isTarget(done().pr) && props.targetColor ? props.targetColor : t().foregroundMuted}
@@ -294,15 +285,10 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
               {note => (
                 // A leaf of the pull request, like its files: its branch and author, or why its files aren't there.
                 <box flexDirection="row" width="100%">
-                  <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+                  <text flexShrink={0} wrapMode="none" fg={t().border}>
                     {`${note().lead}${note().last ? "└─ " : "├─ "}`}
                   </text>
-                  <ScrollingLabel
-                    selectable={!props.mouseEnabled}
-                    text={note().text}
-                    active={false}
-                    fg={t().foregroundMuted}
-                  />
+                  <ScrollingLabel text={note().text} active={false} fg={t().foregroundMuted} />
                 </box>
               )}
             </Match>

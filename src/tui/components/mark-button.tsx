@@ -1,6 +1,7 @@
-import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { createSignal } from "solid-js";
 import { useT } from "../hooks/use-t";
+import { onClick } from "../utils/click";
 
 /**
  * A one-character button, a banner's `✕` or the basic layout's command bar `▴`: muted, brighter under the mouse, two
@@ -28,12 +29,12 @@ export default function MarkButton(
         setHovered(false);
         props.onHover?.(null);
       }}
-      onMouseDown={(event: MouseEvent) => {
-        if (props.mouseEnabled?.() === false || event.button !== MouseButton.LEFT) return;
-        event.preventDefault();
-        event.stopPropagation();
-        props.onClick();
-      }}
+      {...onClick(
+        () => {
+          if (props.mouseEnabled?.() !== false) props.onClick();
+        },
+        { stop: true },
+      )}
     >
       <text selectable={false} wrapMode="none" fg={hovered() ? t().foreground : t().foregroundMuted}>
         {`  ${props.mark}`}

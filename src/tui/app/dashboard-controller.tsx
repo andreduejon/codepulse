@@ -4,8 +4,8 @@
  * `r`, and showing an event's commit in its provider's view.
  */
 import { KeyEvent, parseKeypress, type ScrollBoxRenderable } from "@opentui/core";
-import { type Accessor, batch, createEffect, createMemo, createSignal, Show, untrack } from "solid-js";
-import type { DashboardEvent } from "../../core/dashboard/events";
+import { type Accessor, batch, createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
+import { type DashboardEvent, type DashboardSeen, seenOnLeaving } from "../../core/dashboard/events";
 import type { CommitInfo, ReadOptions } from "../../core/dashboard/load";
 import type { EventSource, ProviderView } from "../../core/provider-model";
 import { DashboardCommitFields, type DashboardDetailTab } from "../components/dashboard-detail";
@@ -34,6 +34,9 @@ export function useDashboardController(opts: {
   repoPath: Accessor<string>;
   /** Reads an app's Dashboard events (the root gives the app's Git and the provider caches). */
   loadEvents: (app: string, options: ReadOptions) => Promise<DashboardEvent[]>;
+  /** When an app's Dashboard was last left, and saving it: the "since you last looked" line. */
+  readSeen: (app: string) => DashboardSeen | null;
+  writeSeen: (app: string, seen: DashboardSeen) => void;
   /** Calls back after each provider write to the caches; returns the function that stops it. */
   onCacheWrite: (listener: (repoPath: string) => void) => () => void;
   /** Opens an event's page in the browser. */
@@ -77,18 +80,51 @@ export function useDashboardController(opts: {
     state.providers.getVersion();
     return new Set(state.providers.getEnabledViews().filter((v): v is EventSource => v !== "dashboard"));
   });
+  /** Where the line goes: when the shown app's Dashboard was last left, and the newest event it showed then. */
+  const [seen, setSeen] = createSignal<DashboardSeen | null>(null);
   const dashboard = useDashboard({
+    seen,
     app: dashboardApp,
     active: dashboardShown,
     live: heldDashboardEvents,
     shownSources: dashboardSources,
     sourceName: source => state.providers.set.displayName(source),
     settings: opts.settings.dashboard,
-    onSettingsChange: opts.settings.saveDashboard,
+    onSettingsChange: next => {
+      if (opts.settings.saveDashboard(next)) return;
+      opts.setGitNotice({
+        kind: "warning",
+        source: "Dashboard",
+        message: "Mode changed for this session. Settings could not be saved.",
+      });
+    },
     // The graph read again (a refresh, a fetch, a new commit): its main branch may have moved.
     changes: () => state.graphRows(),
     load: opts.loadEvents,
     onCacheWrite: opts.onCacheWrite,
+  });
+
+  /**
+   * Read as the Dashboard shows (or shows another app), and saved as it is left: another view, another app, or quitting
+   * while it shows. So the line stays put while it shows, also through `:reload`: it follows the path, not the app's
+   * object, which a reload makes anew. The events shown (past the filter, the mode and the provider badges) are kept as
+   * they change, not read on leaving: by then they may be another app's. Left before the app's events were read, the
+   * time saved stays: nothing was seen.
+   */
+  createEffect(() => {
+    if (!dashboardShown()) return;
+    const path = opts.repoPath();
+    const previous = untrack(() => opts.readSeen(path));
+    setSeen(previous);
+    let shown: readonly DashboardEvent[] | null = null;
+    createEffect(() => {
+      const events = dashboard.shownEvents();
+      if (dashboard.read()) shown = events;
+    });
+    onCleanup(() => {
+      const next = shown && seenOnLeaving(shown, Date.now(), previous);
+      if (next) opts.writeSeen(path, next);
+    });
   });
 
   // An event's provider reads what its tab will show, also for a commit the graph doesn't hold (Snyk: the cached scan).
@@ -309,6 +345,7 @@ export function useDashboardController(opts: {
   /** The dashboard's `r` (and its footer hint): what is cached at once, then every provider fetched again. */
   const refreshDashboard = () => {
     void dashboard.reload();
+    providers.reloaded();
     void providers.refreshActive();
   };
   /** Keys while the provider tab has the keyboard, as in the graph's details. */

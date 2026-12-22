@@ -1,11 +1,13 @@
-import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { For, type JSX, Match, Show, Switch } from "solid-js";
 import type { Suggestion } from "../../../core/settings/suggestions";
 import { useT } from "../../hooks/use-t";
+import { onClick } from "../../utils/click";
 import { clipLeft, clipRight } from "../../utils/terminal-text";
 import { wrapWords } from "../../utils/wrap-words";
 import { ThemeSwatch } from "../dialogs/theme-dialog";
 import { DropdownField } from "../dropdown-field";
+import type { ListState } from "../dropdown-list";
 import { useHoverTip } from "../hover-tip";
 import { ScrollingLabel } from "../scrolling-label";
 import { COPIED, isFixed, MARK_WIDTH, onOff, ROW_WIDTH, type SelectableRow, type SetupRow, VALUE_WIDTH } from "./model";
@@ -28,6 +30,8 @@ export interface SetupRowContext {
   refused: () => boolean;
   /** What the edited field's list offers. */
   offered: () => readonly Suggestion[];
+  /** The list's muted first line: what its server is doing, or why it gave nothing. */
+  status: () => string | null;
   /** The first screen row the field's list may not reach below. */
   listBottom: () => number | undefined;
   /** A click on a row: the selected one changes, as Enter does, another is selected. */
@@ -37,7 +41,7 @@ export interface SetupRowContext {
   submit: (row: TextRow, value: string) => void;
   cancel: (row: TextRow) => void;
   input: (value: string) => void;
-  setListOpen: (open: boolean) => void;
+  setList: (list: ListState) => void;
   setChosen: (chosen: Suggestion | null) => void;
   /** Each row's box, so the step's list can scroll it into view. */
   rowRefs: WeakMap<SetupRow, Renderable>;
@@ -84,7 +88,7 @@ export function SetupRowView(
   /** A row's columns as the Menu draws them: the label, then the value right-aligned, then its mark on a provider's. */
   const columns = (label: string, labelColor: () => string, value: JSX.Element, mark?: () => boolean | null) => (
     <>
-      <ScrollingLabel selectable={false} text={label} active={false} fg={labelColor()} />
+      <ScrollingLabel text={label} active={false} fg={labelColor()} />
       <box width={valueRoom()} flexShrink={0} flexDirection="row" justifyContent="flex-end">
         {value}
       </box>
@@ -94,7 +98,7 @@ export function SetupRowView(
 
   /** A value, read as it changes: Enter cycles it in place. */
   const valueText = (text: () => string, color: () => string = () => t().foreground, keepStart = false) => (
-    <text selectable={false} wrapMode="none" fg={color()}>
+    <text wrapMode="none" fg={color()}>
       {(keepStart ? clipRight : clipLeft)(text(), valueRoom())}
     </text>
   );
@@ -132,6 +136,15 @@ export function SetupRowView(
     return !edited() && value.length > room ? value : null;
   };
   const labelColor = () => (isSelected() ? t().accent : t().foreground);
+  // As the mouse is let go, and not after a drag over the row: that copies its text. Kept here, as the Menu's rows keep
+  // theirs. A click on the selected row changes it, as Enter does. Another's selects it.
+  const click = onClick(
+    () => {
+      if (isSelected()) ctx.activate(row);
+      else ctx.select(row);
+    },
+    { stop: true },
+  );
   return (
     <box
       ref={(el: Renderable) => ctx.rowRefs.set(row, el)}
@@ -157,24 +170,15 @@ export function SetupRowView(
         hoverTip(null);
       }}
       onMouseDown={(event: MouseEvent) => {
-        if (event.button !== MouseButton.LEFT || edited()) return;
-        // Kept here, as the Menu's rows keep theirs: a click changes the row, it selects no text.
-        event.stopPropagation();
-        event.preventDefault();
-        // A click on the selected row changes it, as Enter does. Another's selects it.
-        if (isSelected()) ctx.activate(row);
-        else ctx.select(row);
+        if (!edited()) click.onMouseDown(event);
       }}
+      onMouseDrag={click.onMouseDrag}
+      onMouseUp={click.onMouseUp}
     >
       <Switch>
         <Match when={row.kind === "info" && !row.labelled && row}>
           {info => (
-            <text
-              selectable={false}
-              flexGrow={1}
-              wrapMode="none"
-              fg={isSelected() ? t().foreground : t().foregroundMuted}
-            >
+            <text flexGrow={1} wrapMode="none" fg={isSelected() ? t().foreground : t().foregroundMuted}>
               {clipLeft(info().value(), ROW_WIDTH)}
             </text>
           )}
@@ -203,7 +207,7 @@ export function SetupRowView(
             const isCopied = () => ctx.copiedLabel() === entry().label;
             return (
               <>
-                <text selectable={false} flexGrow={1} flexShrink={1} wrapMode="none" fg={labelColor()}>
+                <text flexGrow={1} flexShrink={1} wrapMode="none" fg={labelColor()}>
                   {`· ${clipLeft(entry().value(), ROW_WIDTH - 2 - (isCopied() ? COPIED.length : 0))}`}
                 </text>
                 <Show when={isCopied()}>
@@ -218,7 +222,7 @@ export function SetupRowView(
         <Match when={edited() && row.kind === "text" && row}>
           {field => (
             <>
-              <ScrollingLabel selectable={false} text={field().label} active={false} fg={t().accent} />
+              <ScrollingLabel text={field().label} active={false} fg={t().accent} />
               <DropdownField
                 initial={field().value()}
                 placeholder={field().placeholder}
@@ -227,12 +231,13 @@ export function SetupRowView(
                 // Wider than the field only as a value needs, at most to the label's column: a job's address.
                 listRoom={ROW_WIDTH - (ctx.marked() ? MARK_WIDTH : 0) - 2}
                 suggestions={ctx.offered()}
+                status={ctx.status()}
                 listFirst={field().listFirst}
                 // Over the ✓ or ✗ column too, and above the field when it would run past the step.
                 listOverhang={ctx.marked() ? MARK_WIDTH : 0}
                 // Inside the card, its version line covered whole: past the card, the list opens above.
                 listBottom={ctx.listBottom}
-                onListChange={ctx.setListOpen}
+                onListChange={ctx.setList}
                 onChosen={ctx.setChosen}
                 // Read `field()` now, before the edit closes and this branch unmounts.
                 onSubmit={value => ctx.submit(field(), value)}
@@ -260,7 +265,7 @@ export function SetupRowView(
         <Match when={row.kind === "theme" && row}>
           {theme => (
             <>
-              <ScrollingLabel selectable={false} text={theme().label} active={false} fg={labelColor()} />
+              <ScrollingLabel text={theme().label} active={false} fg={labelColor()} />
               <ThemeSwatch
                 selectable={false}
                 picked={ctx.theme() === theme().id}

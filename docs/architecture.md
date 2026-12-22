@@ -85,9 +85,10 @@ imports no other provider's, in core, adapters or the front end.
 
 ## Ports
 
-`AppPorts` (`core/app-ports.ts`) is every port the app runs on. `src/ports.ts` builds the terminal app's, `startupProps`
-hands them to the app and registers them (`tui/context/ports.ts`) for a component rendered without them, as in a
-test. A hook called while its component sets up takes a port as a parameter; a component below the root reads it from
+`AppPorts` (`core/app-ports.ts`) is every port the app runs on. `src/ports.ts` builds the terminal app's, and
+`startupProps` hands them to the app, which provides them; nothing is registered for the process. Only a test's
+preload and the bench's worker register defaults (`tui/context/ports.ts`), for a component rendered without them. A
+hook called while its component sets up takes a port as a parameter; a component below the root reads it from
 its context (see the Solid rules in AGENTS.md). The adapters' port objects call their modules' functions when they run,
 so a test's `spyOn` on such a function sees the app's calls.
 
@@ -97,7 +98,7 @@ so a test's `spyOn` on such a function sees the app's calls.
 | `SettingsPort` | `core/settings/port.ts` | `adapters/settings/settings-file.ts` | hook parameters, `useSettings()` |
 | `CacheStorePort` | `core/cache-store.ts` | `adapters/cache/cache-store.ts` | hook parameters, `useCacheStore()` |
 | `SystemPort` | `core/system.ts` | `adapters/system/system-port.ts` | hook parameters, `useSystem()` |
-| `DashboardReader` | `core/dashboard/load.ts` | `src/ports.ts` over `adapters/dashboard/load.ts` | the Dashboard controller |
+| `DashboardReader` | `core/dashboard/load.ts` | `src/ports.ts` over `adapters/dashboard/load.ts`, and `adapters/dashboard/seen.ts` for when the Dashboard was last left and the newest event it showed (`readSeen`, `writeSeen`: one file per repository in the cache folder's `dashboard-seen/`, named by a hash of its real path, replaced whole under a lock that keeps the later of each time, `adapters/file-lock.ts`, which the settings file's writes take too) | the Dashboard controller |
 | the providers: their definitions and adapters (`ProviderSet`) | `core/provider-set.ts` | `src/providers.ts` | `state.providers.set`, `useProviderSet()` |
 | a provider's adapters (API, cache, token) | `core/<provider>/service.ts` | `adapters/<provider>/adapters.ts` | the provider's module |
 | the app's state, for a provider | `core/provider-ports.ts` | `tui/providers/shared/app-port.ts` | the provider's hook |
@@ -140,7 +141,7 @@ A provider is its own files, one folder per layer, joined by its id:
 |-------|--------|---------------|
 | core | `core/<provider>/` | `definition.ts`: its id (`id.ts`), settings key, names and tabs, its messages (`banner.ts`), its settings (defaults, how the file's section is read and checked, what a backfill writes), the Dashboard events it stored (`events.ts`) and its copies as JSON with the prompt each carries by default (`copies.ts`); its service and model |
 | adapters | `adapters/<provider>/` | `adapters.ts`: its API, cache (named by its id) and token |
-| terminal | `tui/providers/<provider>/` | `module.ts`: `start` (the provider itself, with its settings and adapters), its colors, Menu rows (`menu-items.ts`), help (`help.ts`), detail tabs, graph columns (and their line in a commit node's tooltip, `overview`), legend (`legend.ts`), the tools it needs on this machine (`requirements`, each checked through its own adapters, as Snyk's `core/snyk/requirements.ts` and `adapters/snyk/requirements.ts`) and what it does on its own (a background error, a tab notice, a dialog) |
+| terminal | `tui/providers/<provider>/` | `module.ts`: `start` (the provider itself, with its settings and adapters), its colors, Menu rows (`menu-items.ts`), help (`help.ts`), detail tabs, graph columns (and their line in a commit node's tooltip, `overview`), legend (`legend.ts`), the tools it needs on this machine (`requirements`, each checked through its own adapters, as Snyk's `core/snyk/requirements.ts` and `adapters/snyk/requirements.ts`), what it does on its own (a background error, a tab notice, a dialog, `onReload`) and what its rows' lists read from its server (`lookups`, below) |
 
 `src/providers.ts` lists them once: each provider's module (which carries its definition) and its adapters' factory,
 which the compiler checks fit together. The ports build a provider set from the list (`AppPorts.providers`: the
@@ -172,8 +173,9 @@ while its view is open) and saving that, its settings read back through its own 
 The layers test checks imports. What the code reaches while it runs, without an import:
 
 - **Registered defaults.** A component without a context reads the ports and modules a test's preload registered
-  (`tests/isolate-home.ts`, through `tui/context/ports.ts` and `tui/context/provider-modules.ts`), for a component
-  rendered on its own. The app registers none: startupProps hands it its own, which it provides.
+  (`tests/isolate-home.ts`, through `tui/context/ports.ts` and `tui/context/provider-modules.ts`; the bench's worker
+  registers them too), for a component rendered on its own. The app registers none: startupProps hands it its own,
+  which it provides.
   `src/providers.test.tsx` checks an app never reads the registered ones while it goes through the views, the Menu,
   the cache screen and Debug, with a provider written in the test (the built-in ones are off there).
 - **Process-wide objects.** The debug log (below), the cache registry's default, and small caches (dates, colors).
@@ -206,6 +208,15 @@ draws them as box-drawing characters and ✓ ✗ ● (`tui/graph`, `tui/utils/st
 (`tui/app/app-commands.ts`), and which step Esc takes back (`tui/keyboard/cascade.ts`) are the terminal's: its keys and
 commands call the core commands and the services.
 
+A text row's ▾ list, in the guided setup and the Menu alike, offers what the other repositories have for it (the
+setup's `suggest`, shown by `labels`) and what its server has (the module's `lookups`). Each is keyed by the row's
+label, and `src/tui/setting-explanations.test.ts` checks each label is a row the step shows. A lookup is core: it
+builds a `SuggestionLookup` (`core/settings/suggestions.ts`), mostly through `tokenLookup` (`core/settings/lookup.ts`),
+which reads the token and turns any failure into the list's line, over the provider's adapters (Jenkins' `listJobs`,
+Sonar's `searchProjects` and `keyFiles`, OpenShift's `listProjects`). `tui/settings/provider-suggestions.ts` gives it
+the repository and, read only when it asks, the other repositories' settings; `useFieldList` (`tui/hooks/use-lookup.ts`)
+asks it as the list first opens.
+
 The app's root (`tui/app/app-content.tsx`) builds the state and the controllers and provides the contexts;
 `tui/app/layout.tsx` draws the screens from them.
 
@@ -217,5 +228,29 @@ a write. `terminalPorts({ cacheRoot, registry })` builds the providers' caches, 
 one folder and one registry; the terminal app uses the process's (`providerCacheRegistry`). `src/ports.test.ts` checks
 that ports built on a registry of their own write, evict and read through it alone.
 
+What the servers answered the lists (`ProviderSet.lookups`, a `LookupCache` from `core/settings/lookup.ts`) is the
+app's, not the process's: each provider set has its own, kept by each lookup's key until Reload clears it, a failure
+asked again. What several lookups rank each their own way (Jenkins' jobs, for each repository) is kept there too, by
+the server and the login (`LookupContext.keep`).
+
 The debug log (`debugLog`, `core/debug-events.ts`) is the process's: the adapters and services write to it directly,
 so two apps in one process share it.
+
+A few more are the process's, each kept small:
+
+- The token store (`terminalTokens`, `adapters/system/token.ts`): a token command (a password manager that asks) runs
+  once for every provider and repository that names it. A token it gave is kept until a server refuses it; a command
+  that gave none runs again on Reload, Retry or opening a server's list. One answer per command the settings name.
+- The relative dates (`dateFormatCache`, `tui/utils/date.ts`): a date reads the same in any app; at most 1,000, the
+  oldest half dropped when full.
+- OpenShift's namespaces read by label (`labelledBuildNamespaces`, `adapters/openshift/api.ts`): only those read in
+  the last 10 minutes, after which each is read in full again anyway.
+- The pull requests whose commits were fetched (`fetchedPulls`, `tui/providers/github-actions/detail-entry.tsx`):
+  the newest 500; an older one is only fetched once more.
+- Each repository's Git folders (`folders`, `adapters/git/repo-watch.ts`) and its identity in the cache
+  (`identities`, `adapters/cache/registry.ts`): the last `RECENT_APPS` repositories'; an older one's are read again.
+- The Git commands running (`runningGroups`, `adapters/git/repo-git.ts`), as process groups: what is still running
+  when the process exits without stopping it (a fatal error) is stopped, outside Windows. Quitting doesn't rely on it:
+  the Git data service's `dispose` aborts a fetch (`core/git/data-service.ts`), as another repository does, and a
+  fast-forward finishes first. A disposed provider's `FetchLifecycle` starts nothing again (`core/fetch-lifecycle.ts`):
+  a refresh that returns after the quit arms no timer that would keep the process alive.

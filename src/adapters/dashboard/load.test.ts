@@ -8,6 +8,7 @@ import { githubProvider } from "../../core/github/definition";
 import { jenkinsProvider } from "../../core/jenkins/definition";
 import { openShiftProvider } from "../../core/openshift/definition";
 import { createProviderSet, providerEntry } from "../../core/provider-set";
+import { RECENT_APPS } from "../../core/recent";
 import { snykProvider } from "../../core/snyk/definition";
 import { sonarProvider } from "../../core/sonar/definition";
 import { SONAR_CACHE_VERSION } from "../../core/sonar/merge";
@@ -365,4 +366,16 @@ test("a failed read is not kept either: the checked-out branch as main branch, a
   expect(await read.getMainBranch("/repo")).toEqual({ ref: "origin/main", name: "main" });
   expect(await read.getBranchWalk("/repo")).toEqual(now.walk);
   expect(calls).toMatchObject({ mainBranch: 2, walk: 2 });
+});
+
+test(`only the last ${RECENT_APPS} apps keep their Git reads: an older one's walk goes, and is read again`, async () => {
+  const { git, calls } = countingGit();
+  const walk = async (app: string) => (await cachedDashboardGit(app, git)).getBranchWalk(app);
+  for (let i = 0; i <= RECENT_APPS; i++) await walk(`/repo-${i}`);
+  expect(calls.walk).toBe(RECENT_APPS + 1);
+  // The newest is kept; the first, past the limit, is read again.
+  await walk(`/repo-${RECENT_APPS}`);
+  expect(calls.walk).toBe(RECENT_APPS + 1);
+  await walk("/repo-0");
+  expect(calls.walk).toBe(RECENT_APPS + 2);
 });

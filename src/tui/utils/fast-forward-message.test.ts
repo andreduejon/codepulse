@@ -87,4 +87,14 @@ describe("fast-forward message", () => {
       message: "main is checked out and has local changes.",
     });
   });
+
+  test('branches Git couldn\'t list are a failure, never "Nothing to fast-forward", after f too', () => {
+    for (const explicit of [true, false])
+      expect(fastForwardMessage({ moved: [], skipped: [], unlisted: true }, explicit)).toEqual({
+        kind: "warning",
+        source: "Git",
+        title: "Could not list local branches",
+        message: "No branches were fast-forwarded.",
+      });
+  });
 });

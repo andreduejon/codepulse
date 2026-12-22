@@ -34,8 +34,6 @@ interface KeyboardNavigationOptions {
   loadData: (branch?: string, stickyHash?: string, silent?: boolean, preserveLoaded?: boolean) => void;
   /** Load more commits (pagination) — triggered when highlight navigation reaches the end of loaded data. */
   loadMoreData: () => void;
-  /** Fetch from all remotes and reload data. */
-  handleFetch: () => void;
   /** Current command bar mode. */
   commandBarMode: Accessor<CommandBarMode>;
   setCommandBarMode: (m: CommandBarMode) => void;

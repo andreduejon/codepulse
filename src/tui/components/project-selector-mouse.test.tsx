@@ -9,7 +9,7 @@ import type { GitPort } from "../../core/git/port";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { testRender } from "../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
-import { eventually } from "../../testing/wait";
+import { eventually, settle } from "../../testing/wait";
 import { defaultPorts, PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState, ThemeContext } from "../context/theme";
 import ProjectSelector from "./project-selector";
@@ -62,17 +62,30 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     const highlight = rgba(d.theme.backgroundElement);
     for (const label of ["Group A", "Group B", "Alpha"]) expect(d.span(label)?.fg).toEqual(rgba(d.theme.accent));
     await d.move("Beta");
-    expect(d.span("Beta")?.bg).toEqual(highlight);
+    // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Beta")?.bg).toEqual(highlight);
+    });
     expect(d.span("Alpha")?.fg).toEqual(rgba(d.theme.accent));
     expect(input.focused).toBe(false);
     expect(d.selected).toEqual([]);
     await d.move();
-    expect(d.span("Beta")?.bg).not.toEqual(highlight);
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Beta")?.bg).not.toEqual(highlight);
+    });
     await d.move("Enter custom path…");
-    expect((input.parent as BoxRenderable).backgroundColor).toEqual(highlight);
+    await eventually(async () => {
+      await d.flush();
+      expect((input.parent as BoxRenderable).backgroundColor).toEqual(highlight);
+    });
     expect(input.focused).toBe(false);
     await d.move();
-    expect((input.parent as BoxRenderable).backgroundColor).not.toEqual(highlight);
+    await eventually(async () => {
+      await d.flush();
+      expect((input.parent as BoxRenderable).backgroundColor).not.toEqual(highlight);
+    });
 
     for (const label of ["Group A", "Group B", "Current (current)"]) {
       await d.move(label);
@@ -110,10 +123,16 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     expect(input.cursorOffset).toBe(2);
     expect(input.value).toBe("/repo/draft-jkq-more");
     await d.move("esc list");
-    expect(d.span("list")?.fg).toEqual(rgba(d.theme.foreground));
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("list")?.fg).toEqual(rgba(d.theme.foreground));
+    });
     expect(d.span("list")?.bg).not.toEqual(highlight);
     await d.move();
-    expect(d.span("list")?.fg).toEqual(rgba(d.theme.foregroundMuted));
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("list")?.fg).toEqual(rgba(d.theme.foregroundMuted));
+    });
     await d.click("esc list", MouseButtons.RIGHT);
     expect(input.focused).toBe(true);
     expect(input.value).toBe("/repo/draft-jkq-more");
@@ -176,6 +195,18 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     await d.dispose();
     remove.mockRestore();
   }
+});
+
+test("a drag over a repository opens nothing; a click on it still does", async () => {
+  await withSetup(await mountSelector([{ path: "/repo/mouse-alpha", appName: "Alpha", group: "Group A" }]), async d => {
+    const alpha = d.point("Alpha", 0);
+    await d.mockMouse.drag(alpha.x, alpha.y, alpha.x + "Alpha".length, alpha.y);
+    await d.flush();
+    await settle();
+    expect(d.selected).toEqual([]);
+    await d.click("Alpha");
+    await eventually(() => expect(d.selected).toEqual(["/repo/mouse-alpha"]));
+  });
 });
 
 test("Escape closes a focused path input when there are no saved repos", async () => {

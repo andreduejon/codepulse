@@ -7,9 +7,9 @@ import { buildDashboardItems } from "../src/tui/hooks/menu-dashboard-items";
 import {
   isOptionalRepoMetadataValid,
   optionalRepoMetadataValue,
+  preferenceItem,
   relativeAgeLabel,
 } from "../src/tui/hooks/menu-repository-items";
-import { preferenceItem } from "../src/tui/hooks/use-menu-items";
 import { buildGitHubProviderItems } from "../src/tui/providers/github-actions/menu-items";
 import { buildJenkinsProviderItems } from "../src/tui/providers/jenkins/menu-items";
 import { buildOpenShiftProviderItems } from "../src/tui/providers/openshift/menu-items";
@@ -93,6 +93,7 @@ describe("preferenceItem", () => {
       "Start in",
       "Page size",
       "Show all branches",
+      "Tall blocks",
       "Auto refresh",
       "Auto fetch",
       "Auto fast-forward",
@@ -436,6 +437,7 @@ describe("buildSnykProviderItems", () => {
       autoScanBranches: [],
       maxCachedScans: 200,
       staleAfterDays: 7,
+      rescanStale: true,
     };
     let changed = cfg;
     let persisted = cfg;
@@ -467,6 +469,7 @@ describe("buildSnykProviderItems", () => {
       autoScanBranches: [],
       maxCachedScans: 200,
       staleAfterDays: 7,
+      rescanStale: true,
     };
     let persisted = cfg;
     const items = buildSnykProviderItems(
@@ -538,6 +541,7 @@ describe("provider menu consistency", () => {
     autoScanBranches: [],
     maxCachedScans: 200,
     staleAfterDays: 7,
+    rescanStale: true,
   };
   const editable = (items: ReturnType<typeof buildGitHubProviderItems>, label: string) => {
     const item = items.find(entry => entry.kind === "editable" && entry.label === label);

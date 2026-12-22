@@ -10,7 +10,11 @@ export const SNYK_HELP = providerHelpSection("Snyk", [
   cacheCountHelpRow("scans"),
   [
     "Stale after",
-    "A scan older than this shows its age in yellow, in the Snyk view and on the Dashboard: new vulnerabilities may have been published since. Options: 1d, 3d, 5d, 7d, 10d, 14d. Default 7d.",
+    "A scan older than this shows its age in the warning colour, in the Snyk view and on the Dashboard: new vulnerabilities may have been published since. Options: 1d, 3d, 5d, 7d, 10d, 14d. Default 7d.",
+  ],
+  [
+    "Rescan stale",
+    "When codepulse opens, and on :reload, each branch below whose newest commit's scan is older than Stale after is scanned again, at most once a session. The old scan shows until the new one is in. A scan runs `snyk test --all-projects` for its findings, and may run it again for the dependency graph. Each `snyk test` run can count towards your Snyk test allowance. Default on.",
   ],
   [
     "New branch",

@@ -122,9 +122,9 @@ fails now and then, often only at the release. It waits for what it expects, wit
   three at a time (`test.concurrent`, `--max-concurrency=3`). A test never relies on another file having run before
   it, and no test file imports another (its tests would run again). The Solid transform is kept on disk
   (`scripts/solid-cache.ts`), so each process doesn't transform the app again.
-- Before a release's pull requests the flake hunt runs the suite five times on Windows ARM64 on its feature branch
-  (`.github/workflows/flake-hunt.yml`, [docs/RELEASING.md](docs/RELEASING.md)); a test it lists is fixed there, not
-  re-run.
+- Before a release's pull requests the flake hunt runs the suite and the golden plays five times on Windows ARM64 on
+  its feature branch (`.github/workflows/flake-hunt.yml`, [docs/RELEASING.md](docs/RELEASING.md)); a test or play it
+  lists is fixed there, not re-run.
 - A fix for a failure on one runner (a locked folder on Windows, a line ending, a slow frame) goes to every test that
   does the same, not only the one that failed: CI shows one failure at a time, and each push costs a full run.
 
@@ -146,6 +146,8 @@ bun run demo:golden                                          # the kept screens:
   new screens; check their diff shows only the intended change.
 - When a state you need is missing, add it to `scripts/demo/scenario.ts` (or `packages.ts`) instead of testing
   against a real server.
+- A golden play waits for the text its shot shows (`wait:"61 events"`), never a fixed `sleep:` or `gone:` a status:
+  CI runs the plays side by side on a slow runner.
 
 ## Checking performance
 

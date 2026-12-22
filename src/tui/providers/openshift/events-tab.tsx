@@ -195,14 +195,13 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
       width="100%"
       backgroundColor={cursored(row.key) ? t().backgroundElementActive : mouse.hoverBg(row.key)}
     >
-      <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().border}>
+      <text flexShrink={0} wrapMode="none" fg={t().border}>
         {row.prefix}
       </text>
       {row.kind === "resource" ? (
         <>
           {/* The reason says what kind it is (BackOff: a pod); the dialog's title names it. */}
           <ScrollingLabel
-            selectable={!props.mouseEnabled}
             text={row.name}
             tail={row.cached ? " (cached)" : ""}
             tailFg={t().foregroundMuted}
@@ -216,7 +215,6 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
           />
           <box flexGrow={1} />
           <text
-            selectable={!props.mouseEnabled}
             flexShrink={0}
             wrapMode="none"
             fg={t().foregroundMuted}
@@ -230,16 +228,10 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
         </>
       ) : (
         <>
-          <text
-            selectable={!props.mouseEnabled}
-            flexShrink={0}
-            wrapMode="none"
-            fg={cursored(row.key) ? t().accent : t().foregroundMuted}
-          >
+          <text flexShrink={0} wrapMode="none" fg={cursored(row.key) ? t().accent : t().foregroundMuted}>
             {row.open ? "▾ " : "▸ "}
           </text>
           <ScrollingLabel
-            selectable={!props.mouseEnabled}
             text={row.kind === "namespace" ? row.namespace : row.reason}
             active={cursored(row.key)}
             // A failure in red (why the resource is ✗), a warning in the warning color, a Normal event green, as the
@@ -258,7 +250,7 @@ export function OpenShiftEventsTab(props: Readonly<OpenShiftEventsTabProps>) {
                         : t().foreground
             }
           />
-          <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+          <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
             {String(row.count).padStart(3)}
           </text>
         </>

@@ -26,6 +26,7 @@ import { jobsSettled } from "../status";
 import type { TokenPort } from "../token";
 import { JENKINS_BANNER } from "./banner";
 import { buildJenkinsCommitDataMap, buildJenkinsGraphBadges } from "./commit-data";
+import type { ListedJenkinsJob } from "./job-list";
 import {
   isTerminalJenkinsRun,
   type JenkinsCacheEntry,
@@ -48,6 +49,13 @@ import { isConfiguredJob, withoutSlash } from "./types";
 
 /** Jenkins' API: the requests the service makes. */
 export interface JenkinsApiPort {
+  /** Every job on the server at this address, for the setup's list. */
+  listJobs: (
+    server: string,
+    username: string | undefined,
+    token: string,
+    signal?: AbortSignal,
+  ) => Promise<ListedJenkinsJob[]>;
   /** The newest builds of the jobs, for the graph's commits; `knownLastBuilds` skips jobs with no new build. */
   fetchJenkinsGraphDataForSHAs: (
     jobs: JenkinsJobConfig[],

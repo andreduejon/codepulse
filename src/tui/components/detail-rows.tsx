@@ -1,8 +1,9 @@
 import type { MouseEvent, Renderable } from "@opentui/core";
-import { createEffect, createSignal, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import { BADGE_NAME_MAX } from "../constants";
 import type { CopyableField, InteractiveItem } from "../hooks/use-detail-cursor";
 import { useT } from "../hooks/use-t";
+import { onClick } from "../utils/click";
 import { cellWidth } from "../utils/terminal-text";
 import Badge from "./badge";
 import { SHORT_HASH_LEN } from "./detail-types";
@@ -53,34 +54,22 @@ export function CopyableRow(
       }
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={event => props.view.activate(event, itemIdx())}
+      {...onClick(event => props.view.activate(event, itemIdx()), { stop: true })}
     >
       <Show
         when={props.wrapMode === "word"}
         fallback={
-          <FitText selectable={!props.view.mouseEnabled()} fg={cursored() ? t().accent : (props.fg ?? t().foreground)}>
+          <FitText fg={cursored() ? t().accent : (props.fg ?? t().foreground)}>
             {width => props.view.scrolledCopyableText(props.field) ?? cutTo(props.children ?? "", width)}
           </FitText>
         }
       >
-        <text
-          selectable={!props.view.mouseEnabled()}
-          flexGrow={1}
-          flexShrink={1}
-          fg={cursored() ? t().accent : (props.fg ?? t().foreground)}
-          wrapMode="word"
-        >
+        <text flexGrow={1} flexShrink={1} fg={cursored() ? t().accent : (props.fg ?? t().foreground)} wrapMode="word">
           {props.view.scrolledCopyableText(props.field) ?? props.children}
         </text>
       </Show>
       <Show when={props.view.copiedField() === props.field}>
-        <text
-          selectable={!props.view.mouseEnabled()}
-          flexShrink={0}
-          bg={t().primary}
-          fg={t().background}
-          wrapMode="none"
-        >
+        <text flexShrink={0} bg={t().primary} fg={t().background} wrapMode="none">
           {" ✓ copied "}
         </text>
       </Show>
@@ -112,9 +101,9 @@ export function InteractiveSectionHeader(
       }
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={event => props.view.activate(event, itemIdx())}
+      {...onClick(event => props.view.activate(event, itemIdx()), { stop: true })}
     >
-      <text selectable={!props.view.mouseEnabled()} fg={t().accent} wrapMode="none">
+      <text fg={t().accent} wrapMode="none">
         <strong>
           {props.expanded ? "▾" : "▸"} {props.title} ({props.count})
         </strong>
@@ -139,7 +128,6 @@ export function InteractiveCommitEntry(
   const itemIdx = () => props.view.findItemIndex(props.type, undefined, props.entryIndex);
   const cursored = () => props.view.isCursored(itemIdx());
   const [hovered, setHovered] = createSignal(false);
-  let entry: Renderable | undefined;
   const tag = () => props.view.getTagForHash(props.hash);
 
   /** Resolved badge name for this entry */
@@ -147,12 +135,6 @@ export function InteractiveCommitEntry(
     if (props.branchName !== "") return props.branchName;
     return tag() ?? "deleted";
   };
-
-  // Badge text is also part of this action's hit area; other badges stay selectable.
-  createEffect(() => {
-    badgeName();
-    for (const child of entry?.getChildren() ?? []) child.selectable = !props.view.mouseEnabled();
-  });
 
   /**
    * The cursored entry's badge scrolls a long name like a banner; the others cut it at BADGE_NAME_MAX, as the graph
@@ -168,10 +150,7 @@ export function InteractiveCommitEntry(
 
   return (
     <box
-      ref={el => {
-        entry = el;
-        props.ref?.(el);
-      }}
+      ref={props.ref}
       flexDirection="row"
       flexWrap="wrap"
       gap={1}
@@ -182,7 +161,7 @@ export function InteractiveCommitEntry(
       }
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={event => props.view.activate(event, itemIdx())}
+      {...onClick(event => props.view.activate(event, itemIdx()), { stop: true })}
     >
       <text fg={cursored() ? t().accent : t().foreground} wrapMode="none">
         {props.hash.substring(0, SHORT_HASH_LEN)}

@@ -9,7 +9,7 @@ import { debugError } from "../banner";
 import { monotonicNow } from "../monotonic";
 import { OPENSHIFT_BANNER } from "./banner";
 import { keepFailedLiveSlices } from "./commit-data";
-import { openShiftKindPath } from "./resources";
+import { metadata, openShiftKindPath, str } from "./resources";
 import {
   OPENSHIFT_WATCH_KINDS,
   type OpenShiftClusterConfig,
@@ -150,24 +150,33 @@ export function createWatchSessions(ports: WatchSessionPorts): WatchSessions {
               const resourceVersion = listed.resourceVersions.get(key);
               if (!resourceVersion || resourceVersion === "0" || denied.has(key)) return null;
               // One watch that ends ends the others too: the list is read again and every watch starts from it, so
-              // none stays stale behind ones still open. A refused one is said at once and the others go on.
-              return ports.api
-                .watchOpenShiftStream(
-                  ports.config().serverUrl,
-                  token,
-                  openShiftKindPath(ns, kind),
-                  resourceVersion,
-                  child.signal,
-                  onEvent,
-                )
-                .then(result => {
-                  if (result !== "forbidden") child.abort();
-                  else if (!signal.aborted && isCurrent()) {
-                    denied.add(key);
-                    ports.setStatus("warning", OPENSHIFT_BANNER.watchDenied);
-                  }
-                  return result;
-                });
+              // none stays stale behind ones still open. A refused one is said at once and the others go on. A quiet
+              // one (a namespace where nothing happens, on a cluster that sends no bookmarks) watches again on its
+              // own from the last version it heard: the server says if that is gone.
+              const watch = (from: string): Promise<OpenShiftWatchResult> => {
+                let heard = from;
+                return ports.api
+                  .watchOpenShiftStream(
+                    ports.config().serverUrl,
+                    token,
+                    openShiftKindPath(ns, kind),
+                    from,
+                    child.signal,
+                    event => {
+                      heard = str(metadata(event.object).resourceVersion) ?? heard;
+                      onEvent(event);
+                    },
+                  )
+                  .then(result => (result === "quiet" && !child.signal.aborted ? watch(heard) : result));
+              };
+              return watch(resourceVersion).then(result => {
+                if (result !== "forbidden") child.abort();
+                else if (!signal.aborted && isCurrent()) {
+                  denied.add(key);
+                  ports.setStatus("warning", OPENSHIFT_BANNER.watchDenied);
+                }
+                return result;
+              });
             }),
           );
           const running = watches.filter((job): job is NonNullable<typeof job> => job !== null);

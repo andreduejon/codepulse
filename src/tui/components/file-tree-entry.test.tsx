@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { testRender } from "../../testing/render";
+import { waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { FileTreeEntry } from "./file-tree-entry";
 import { HoverTipHost } from "./hover-tip";
@@ -39,7 +40,8 @@ async function render(name: string, width: number) {
 test("a file's cut name in the Files tab shows whole under the mouse; one that fits has none", async () => {
   const cut = await render(NAME, 24);
   try {
-    expect(cut.captureCharFrame()).toContain(`│ ${NAME} │`);
+    // Its tooltip: on a slow runner a frame later.
+    await waitForFrame(cut, `│ ${NAME} │`);
   } finally {
     await cut.dispose();
   }

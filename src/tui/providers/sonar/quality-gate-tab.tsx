@@ -147,7 +147,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
   const muted = () => t().foregroundMuted;
   const gateColor = (gate: SonarGate) => (gate === "failed" ? t().error : gate === "passed" ? t().success : muted());
   const text = (value: string, fg: string) => (
-    <text selectable={!props.mouseEnabled} flexShrink={0} wrapMode="none" fg={fg}>
+    <text flexShrink={0} wrapMode="none" fg={fg}>
       {value}
     </text>
   );
@@ -197,7 +197,7 @@ export function SonarQualityGateTab(props: Readonly<SonarQualityGateTabProps>) {
         return {
           label: `Build ${line.build}`,
           labelColor: muted(),
-          right: copiedId() === key ? <CopiedBadge selectable={!props.mouseEnabled} /> : undefined,
+          right: copiedId() === key ? <CopiedBadge /> : undefined,
         };
       case "conditions":
         return { label: "Conditions" };

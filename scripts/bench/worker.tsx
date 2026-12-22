@@ -315,8 +315,10 @@ async function dashboard() {
   const lines = setup.captureCharFrame().split("\n");
   const row = lines.findIndex(line => line.includes("Dashboard"));
   const column = lines[row]?.indexOf("Dashboard") ?? 0;
+  // Timed from the release: a click acts as the mouse is let go, and the mock holds the button down a while.
+  await setup.mockMouse.pressDown(column + 2, row);
   const start = performance.now();
-  await setup.mockMouse.click(column + 2, row);
+  await setup.mockMouse.release(column + 2, row);
   // While it reads, the count says `0 events`: the events are there once it counts some.
   await until(setup, screen => /\b[1-9]\d* events/.test(screen), "the Dashboard's events");
   report("Dashboard open until its events show", performance.now() - start, "ms");

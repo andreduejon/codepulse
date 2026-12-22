@@ -9,6 +9,7 @@ import { copyFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isDependencyFile } from "../../core/snyk/dependency-files";
+import { gitEnvironment } from "../git/repo-git";
 import { removeFolder } from "../system/remove-folder";
 
 export interface WorkingTreeSnapshot {
@@ -53,12 +54,17 @@ export async function snapshotWorkingTree(
   env: Record<string, string | undefined> = process.env,
   run: Run = spawnRun,
 ): Promise<WorkingTreeSnapshot> {
+  const gitEnv = gitEnvironment(env);
   const git = async (args: string[], extra: Record<string, string> = {}) => {
-    const result = await run(["git", ...args], { cwd: repoPath, env: { ...env, ...extra }, signal });
+    const result = await run(["git", ...args], { cwd: repoPath, env: { ...gitEnv, ...extra }, signal });
     if (result.exitCode !== 0) throw new Error("Unable to read the working tree for a scan.");
     return result.stdout.trim();
   };
-  const head = await run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { cwd: repoPath, env, signal });
+  const head = await run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], {
+    cwd: repoPath,
+    env: gitEnv,
+    signal,
+  });
   const parent = head.exitCode === 0 ? head.stdout.trim() : null;
   const folder = await mkdtemp(join(tmpdir(), `codepulse-snyk-index-${process.pid}-`));
   try {
@@ -92,12 +98,18 @@ export async function dependencyFingerprint(
   env: Record<string, string | undefined> = process.env,
   run: Run = spawnRun,
 ): Promise<string> {
+  // Without the optional index lock: this runs on every refresh, and a commit in another terminal would fail on it.
+  const gitEnv = gitEnvironment(env);
   const git = async (args: string[]) => {
-    const result = await run(["git", ...args], { cwd: repoPath, env, signal });
+    const result = await run(["git", ...args], { cwd: repoPath, env: gitEnv, signal });
     if (result.exitCode !== 0) throw new Error("Unable to read the working tree for a scan.");
     return result.stdout;
   };
-  const head = await run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], { cwd: repoPath, env, signal });
+  const head = await run(["git", "rev-parse", "--verify", "--quiet", "HEAD^{commit}"], {
+    cwd: repoPath,
+    env: gitEnv,
+    signal,
+  });
   const status = await git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]);
   // Each entry: two status letters, a space, the path.
   const paths = [
