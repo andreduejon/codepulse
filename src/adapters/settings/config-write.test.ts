@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import { defaultConfig } from "../../core/settings/config";
+import { settingsChanges } from "../../core/settings/provider-section";
 import { removeFolder } from "../../testing/remove-folder";
 import * as config from "./config";
 import { backfillRepoConfig, removeRepoConfig, writeConfig } from "./config-write";
@@ -131,4 +132,30 @@ test("a write that fails goes to Debug, not over the screen, and says false", ()
     clearDebugEvents();
   }
   expect(readFileSync(configPath, "utf-8")).toBe("{ not json");
+});
+
+test("two windows changing one list from the same read keep each other's additions and removals", () => {
+  const configPath = join(root, "two-windows.json");
+  const repo = join(root, "two-windows-repo");
+  const namespaces = () => JSON.parse(readFileSync(configPath, "utf-8")).repos[repo].providers.openshift.namespaces;
+  const read = { namespaces: ["dev", "old"] };
+  const save = (next: string[]) =>
+    writeConfig({ providers: { openshift: settingsChanges(read, { namespaces: next }) } }, repo, configPath);
+  expect(writeConfig({ providers: { openshift: read } }, repo, configPath)).toBe(true);
+  // Each window read [dev, old]: one adds test, the other prod, then the first removes old.
+  expect(save(["dev", "old", "test"])).toBe(true);
+  expect(save(["dev", "old", "prod"])).toBe(true);
+  expect(namespaces()).toEqual(["dev", "old", "test", "prod"]);
+  expect(save(["dev"])).toBe(true);
+  expect(namespaces()).toEqual(["dev", "test", "prod"]);
+});
+
+test("a list the file doesn't have yet is written whole: the defaults a window showed in it stay", () => {
+  const configPath = join(root, "no-list.json");
+  const repo = join(root, "no-list-repo");
+  const read = { autoScanBranches: ["main", "master"] };
+  const changes = settingsChanges(read, { autoScanBranches: ["main", "master", "develop"] });
+  expect(writeConfig({ providers: { snyk: changes } }, repo, configPath)).toBe(true);
+  const saved = JSON.parse(readFileSync(configPath, "utf-8")).repos[repo].providers.snyk.autoScanBranches;
+  expect(saved).toEqual(["main", "master", "develop"]);
 });

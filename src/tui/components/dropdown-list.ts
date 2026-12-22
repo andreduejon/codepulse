@@ -33,16 +33,18 @@ export const typedAdded = (items: readonly Suggestion[], typed: string) =>
 
 /**
  * The list for what was typed (nothing: all it shows before typing): the first `LIST_LIMIT` values holding it, the one
- * typed whole always among them, under each group's header, and after them how many more there are (`100 of 640 ·
- * type to narrow`, `212 more · type to find one` for those shown only to typing).
+ * `chosen` (held, or chosen with ↑/↓) or else the one typed whole always among them, under each group's header, and
+ * after them how many more there are (`100 of 640 · type to narrow`, `212 more · type to find one` for those shown
+ * only to typing).
  */
-export function dropdownList(all: readonly Suggestion[], typed: string) {
+export function dropdownList(all: readonly Suggestion[], typed: string, chosen: Chosen = null) {
   const matching = matchingSuggestions(all, typed);
   const text = typed.trim();
-  const whole = wholeIndex(matching, text);
+  const held = chosen ? matching.findIndex(item => item.value === chosen && choosable(item)) : -1;
+  const kept = held >= 0 ? held : wholeIndex(matching, text);
   const items =
-    whole >= LIST_LIMIT
-      ? [...matching.slice(0, LIST_LIMIT - 1), matching[whole] as Suggestion]
+    kept >= LIST_LIMIT
+      ? [...matching.slice(0, LIST_LIMIT - 1), matching[kept] as Suggestion]
       : matching.slice(0, LIST_LIMIT);
   const hidden = typed.trim() ? 0 : all.length - matching.length;
   const ends = [
