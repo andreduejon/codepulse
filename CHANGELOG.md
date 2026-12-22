@@ -101,6 +101,8 @@ All notable changes to this project will be documented in this file.
   (and for the Dashboard's mode, on screen), not over the screen.
 - On Windows the command bar marks the open repository, and the cache screen
   says which is current. Before, a path's case or slashes could hide it.
+- A prompt being edited keeps its cursor and counter in view after a resize
+  on a slow machine. Before, the Menu could look before the new layout.
 - A `:reload` that ends after you switched repository leaves the new one's
   providers alone.
 - A Snyk cache that can't be read starts no automatic scan.

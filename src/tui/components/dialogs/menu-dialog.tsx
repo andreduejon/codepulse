@@ -5,7 +5,7 @@ import {
   type Renderable,
   type ScrollBoxRenderable,
 } from "@opentui/core";
-import { batch, createEffect, createSignal, For, on, Show, untrack } from "solid-js";
+import { batch, createEffect, createSignal, For, Show, untrack } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
 import { scrollDeltaFor } from "../../../core/scroll-window";
@@ -435,16 +435,13 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       return true;
     });
   };
-  // The screen resized while a prompt is edited: its cursor and counter stay in view.
-  createEffect(
-    on(
-      dimensions,
-      () => {
-        if (lastRows && editingIdx() != null) showRows(lastRows);
-      },
-      { defer: true },
-    ),
-  );
+  /**
+   * The Menu resized while a prompt is edited: its cursor and counter stay in view. Told once laid out, not on the
+   * screen's new size: a slow machine draws later than a timer looks, at the rows' old places.
+   */
+  const rowsResized = () => {
+    if (lastRows && editingIdx() != null) showRows(lastRows);
+  };
 
   // ── Rows ──────────────────────────────────────────────────────────
   const rowsView: MenuRowsView = {
@@ -560,6 +557,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           ref={box => {
             scrollboxRef = box;
             scrollMore.attach(box);
+            box.viewport.on("resize", rowsResized);
           }}
           flexGrow={1}
           flexShrink={1}
