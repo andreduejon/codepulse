@@ -2,6 +2,107 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- Fast-forward moves the checked-out branch even when its merge options say
+  `--squash`. Before, it staged the incoming changes, left the branch where it
+  was and said it had moved, with Auto fast-forward too.
+- Only a bare `f` forgets a repository in Switch repository, or removes a
+  saved job in the Menu or a draft job in the guided setup. Before, Ctrl+F or
+  Alt+F did it too, and forgetting a repository deleted its settings.
+- Two codepulse windows adding or removing entries in the same list setting
+  (jobs, namespaces, projects, automatic scan branches) keep each other's
+  changes. Before, the second save wrote its whole old list back, losing the
+  first window's entry or bringing back a removed one.
+- Jenkins shows a red badge when a newer build of a commit failed, also when
+  another commit joined the graph at the same time. Before, the commit kept
+  its green badge until a Reload or its next build.
+- A re-run's newer attempt stays saved when another codepulse window opens a
+  run on the same commit. Before, it could write the older attempt over the
+  failed re-run.
+- A pull request's files are read from the base GitHub names, fetched when
+  missing. Before, a stale local `origin/main` could add changes already on
+  the target, and that list was kept.
+- A failure stays open on the Dashboard unless a later run passes. Before, a
+  pass ending in the same second marked a newer failure "fixed by" it and hid
+  it from "problems only".
+- Snyk no longer lists a finding as FIXED or NEW when its project failed to
+  scan and Snyk named it by its lockfile instead of its manifest. Before, a
+  failed `package.json` let its `yarn.lock` findings show as fixed.
+- A failed pod of another application that only shares a sidecar image with a
+  commit's pod stays off that commit. Before, OpenShift could put it on a
+  healthy commit, in its graph badge and Resources.
+- A field's list of more than 100 values keeps the value the field holds, or
+  the one chosen with ↑/↓, so Tab saves that value. Before, the list could
+  drop it, for example a saved Group past the 100th or a job chosen before the
+  server's jobs arrived, and Tab saved a different one.
+- After the Menu shrinks, the selected job stays in view. Before, it could be
+  off screen while `f remove` showed, and `f` removed a job you couldn't see.
+- Copy run as JSON copies a run's current jobs after you close and reopen it
+  while they reload. Before, it copied the old jobs, such as a still-running
+  job of a finished run.
+- A build made again under an earlier build's name shows its own event on the
+  Dashboard. Before, it could take the earlier build's place, and its failure
+  was dropped.
+- A Snyk scan stays partial when a project fails and Snyk's dependency graph
+  output can't be read. Before, the project's failure was lost and the scan
+  showed as complete and clean.
+- When Sonar has deleted one older analysis since listing it, the branch's
+  other analyses still show, the newest failed gate included. Before, that one
+  missing analysis dropped every gate of the branch, and the fetch reported
+  success.
+- "Fixed by" follows commit order when a cancelled, queued or running run on
+  the branch has no place in the graph. Before, such a run put the whole group
+  in time order, so a fixed failure could stay open.
+- Scrolling to older history after a commit, pull or reset in another terminal
+  shows each commit once. Before, the next page could repeat a commit or leave
+  one out until the next refresh, or until `:reload` with Auto refresh off.
+- With Uncommitted selected, its files follow a commit made in another
+  terminal while a change is left. Before, the details kept the old file list.
+- The Uncommitted details show the newest read of the working tree. Before, a
+  slower, older read could finish last and put the old files back.
+- With `diff.suppressBlankEmpty` set in Git, a diff keeps its blank unchanged
+  lines and their line numbers, so blame names the right author. Before, the
+  lines after a blank one were numbered one too low.
+- GitHub and Sonar read again when you come back after leaving before their
+  first read finished. Before, they read nothing until the next auto refresh,
+  or ever with auto refresh off.
+- A Jenkins job removed from settings takes its builds along, also when only
+  some branch jobs could be read. Before, its builds came back from the cache
+  into the graph and the Dashboard.
+- Two Jenkins stages with the same name each show their own output, in the log
+  and in Copy build as JSON. Before, both showed the first one's output.
+- When a run's jobs request is refused, the error stays shown while polling is
+  stopped. Before, a run list that finished after the refusal cleared the
+  error, and polling stayed stopped with no reason shown.
+- Cache reads wait out a moment's lock from another codepulse window. Before,
+  scanned commits could show as unscanned, cached logs went missing, and the
+  Dashboard's badges failed to load.
+- `r` in a pod's or build's dialog after OpenShift replaced it under the same
+  name says so ("OpenShift replaced … Reopen it to see the new one."). Before,
+  the dialog showed the new pod's object beside the old pod's events.
+- When reading one kind of OpenShift resource fails, the list is read again
+  within a few minutes even on a quiet cluster. Before, that kind stayed
+  missing, with the partial warning beside `live`, until something changed in
+  the cluster.
+- A DeploymentConfig's pods show on its commit when only its selector names
+  them, including a pending pod with no image yet. Before, they were missing.
+- `r` in a running Jenkins build's log updates its stages and times: a stage
+  that started since can be reached with the arrows. Before, only the text
+  updated, and a running build or stage showed the time it had when the log
+  opened as if it had ended. A running stage now shows no duration, as a
+  running GitHub job does.
+- The colour theme dialog keeps the selected theme in view after `d` `d`
+  (details and back) and after the window shrinks. Before, the list jumped
+  back to the top and hid it.
+- A partial Snyk rescan says it kept the last complete scan whenever that scan
+  is the one still shown, even if it was no longer in the cache. When it loses
+  to a newer partial scan from another window, it shows that scan without the
+  notice. Before, the notice was missing in the first case and wrongly shown
+  in the second.
+
 ## [0.27.0] - 2026-12-22
 
 ### Added
