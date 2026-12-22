@@ -31,10 +31,13 @@ const writer = (configPath: string, name: string, count: number) =>
       process.execPath,
       "-e",
       `const { writeConfig, removeRepoConfig } = await import(${JSON.stringify(join(import.meta.dir, "config-write.ts"))});
+      const { getDebugEvents } = await import(${JSON.stringify(join(import.meta.dir, "../../core/debug-events.ts"))});
+      // A failed write says why: its error goes to Debug.
+      const fail = code => { console.error(JSON.stringify(getDebugEvents())); process.exit(code); };
       for (let i = 0; i < ${count}; i++) {
         const repo = ${JSON.stringify(join(root, name))} + "-" + i;
-        if (!writeConfig({ pageSize: 200 }, repo, ${JSON.stringify(configPath)})) process.exit(2);
-        if (i % 4 === 3 && !removeRepoConfig(repo, ${JSON.stringify(configPath)})) process.exit(3);
+        if (!writeConfig({ pageSize: 200 }, repo, ${JSON.stringify(configPath)})) fail(2);
+        if (i % 4 === 3 && !removeRepoConfig(repo, ${JSON.stringify(configPath)})) fail(3);
       }`,
     ],
     { stdout: "ignore", stderr: "inherit" },

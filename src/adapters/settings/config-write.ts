@@ -98,8 +98,9 @@ function updateConfigFile(
       mkdirSync(dir, { recursive: true, mode: 0o700 });
     }
 
-    const file = realFile(globalPath);
-    withFileLock(file, () => {
+    // The link resolved under the lock: on Windows that opens the file, which another window's rename onto it refuses.
+    withFileLock(globalPath, () => {
+      const file = realFile(globalPath);
       let existing: Record<string, unknown> = {};
       if (existsSync(file)) {
         const parsed = JSON.parse(readFileSync(file, "utf-8"));
@@ -141,8 +142,8 @@ export function removeRepoConfig(repoPath: string, configPath?: string): boolean
   try {
     if (!existsSync(globalPath)) return true;
 
-    const file = realFile(globalPath);
-    withFileLock(file, () => {
+    withFileLock(globalPath, () => {
+      const file = realFile(globalPath);
       const raw = readFileSync(file, "utf-8");
       const parsed = JSON.parse(raw);
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return;
