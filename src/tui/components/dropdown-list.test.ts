@@ -6,6 +6,7 @@ import {
   LIST_LIMIT,
   listRows,
   stepFrom,
+  typedAdded,
   visibleLines,
   wheelTo,
 } from "./dropdown-list";
@@ -66,8 +67,19 @@ describe("chosenIndex", () => {
     expect(chosenIndex(jobs, null, "https://ci/job/shop")).toBe(1);
     expect(chosenIndex(jobs, null, "shop ")).toBe(1);
     expect(chosenIndex(jobs, null, "https://ci/job/shop-api")).toBe(-1);
-    expect(chosenIndex(jobs, null, "shop-api")).toBe(0);
+    // Its path typed whole too: Tab takes no other job holding it.
+    expect(chosenIndex(jobs, null, "shop-api")).toBe(-1);
+    expect(typedAdded(jobs, " shop-api")).toBe(true);
+    expect(typedAdded(jobs, "shop")).toBe(false);
     expect(chosenIndex(jobs, null, "sho")).toBe(0);
+  });
+  test("a path two share, one added: the one that can be chosen", () => {
+    const jobs = [
+      { value: "https://a/job/shop", label: "shop", added: true },
+      { value: "https://b/job/shop", label: "shop" },
+    ];
+    expect(chosenIndex(jobs, null, "shop")).toBe(1);
+    expect(typedAdded(jobs, "shop")).toBe(false);
   });
   test("a whole address the list doesn't have, none: Enter and Tab keep it as typed", () => {
     const jobs = [{ value: "https://ci/job/demo/job/shop-nightly", label: "demo/shop-nightly" }];

@@ -167,6 +167,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const [editingIdx, setEditingIdx] = createSignal<number | null>(null);
   /** The edited field's list: the footer says what ↓, Enter and Esc do with it. */
   const [fieldList, setFieldList] = createSignal<ListState | null>(null);
+  const [typedAdded, setTypedAdded] = createSignal(false);
   const [editDraft, setEditDraft] = createSignal("");
   const [autoEditSuppressedIdx, setAutoEditSuppressedIdx] = createSignal<number | null>(null);
   const [pendingSelectionLabel, setPendingSelectionLabel] = createSignal<string | null>(null);
@@ -232,10 +233,11 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     const item = idx == null ? undefined : activeItems()[idx];
     return item?.kind === "editable" && !item.multiline ? { item, idx: idx as number } : undefined;
   };
-  /** The draft is an entry its list has already (New job's address listed): it is no draft to save. */
+  /** The draft is an entry its list has already (New job's address or path listed): it is no draft to save. */
   const draftListed = () => {
     const edited = editedField();
     if (!edited?.item.isDraftValid || edited.item.isDraftValid(editDraft())) return false;
+    if (typedAdded()) return true;
     const entry = (value: string) => value.trim().replace(/\/+$/, "");
     const draft = entry(editDraft());
     const after = activeItems().slice(edited.idx + 1);
@@ -402,7 +404,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   let scrollboxRef: ScrollBoxRenderable | undefined;
   let dialogRef: BoxRenderable | undefined;
   const scrollMore = useScrollMore();
-  const itemRefs = new Map<SettingItem, Renderable>();
+  const itemRefs = new WeakMap<SettingItem, Renderable>();
   const selectedRef = () => {
     const idx = selectedItemIndex();
     const item = idx == null ? undefined : activeItems()[idx];
@@ -481,6 +483,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     hoverTip: (target, text, note) =>
       hoverTip(target, target && text && editingIdx() == null ? { text, hint: note } : null),
     setFieldList,
+    setTypedAdded,
   };
 
   const footerHints = (): KeyHintItem[] => {

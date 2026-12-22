@@ -32,7 +32,7 @@ Configure the provider per repository from `:providers`:
   when none matches. The list shows each job by
   its path (`e-ant/backend`), and a pick puts its address in the field. Typing
   narrows by either, and a whole address or path typed chooses that job, not
-  the first one holding it. Any address can be typed. Reading every job's last build
+  the first one holding it; one listed already, none. Any address can be typed. Reading every job's last build
   is the request's cost: on a server too large to answer within 20 seconds, the
   list asks again for the jobs' names alone, and ranks them by name and group
   only. The answer is kept until Reload, for every repository signing in alike,

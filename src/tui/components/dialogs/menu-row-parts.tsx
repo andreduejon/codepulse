@@ -81,6 +81,8 @@ export interface MenuRowsView {
   listTop?: () => number | undefined;
   /** The edited field's list, as its footer tells of it: none, closed, or open with a value chosen or none. */
   setFieldList?: (list: ListState | null) => void;
+  /** What the edited field holds is a value its list has added already, by its path too (`demo/shop`). */
+  setTypedAdded?: (added: boolean) => void;
   /** The app's tooltip: a missing tool's explanation, a cut value or a setting's under the mouse, `note` muted below. */
   hoverTip?: (target: Renderable | null, text: string | null, note?: string) => void;
 }

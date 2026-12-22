@@ -135,7 +135,7 @@ for (const height of [24, 20])
       // The server's first job that can be chosen, not the one chosen before it answered, nor the one listed already.
       expect(chosenRow("demo/shop-nightly")).toBeGreaterThanOrEqual(0);
       expect(frame).toMatch(/│ shop\s+✓ │/);
-      await screen.type("shop");
+      await screen.type("shop-");
       await waitFor(() => chosenRow("demo/shop-nightly") >= 0);
       // The chosen line shows above the field, not under it.
       expect(chosenRow("demo/shop-nightly")).toBeLessThan(screen.lineIndex("New job"));
@@ -233,6 +233,23 @@ test("an address listed already, typed whole: the footer says so, and has no sav
     expect(frame).not.toContain("enter save");
     await screen.key("ESCAPE");
     expect(await waitForFrame(setup, "↓ open list")).not.toContain("enter save");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a path listed already, typed whole: Tab saves no other job holding it, and the footer says so", async () => {
+  const { setup, screen, jenkins, answer } = await openNewJob(24);
+  try {
+    await screen.key("ARROW_DOWN");
+    answer(JOBS);
+    await waitForFrame(setup, "Built from shop");
+    await screen.type("shop");
+    const frame = await waitForFrame(setup, "Already listed");
+    expect(frame).not.toContain("enter choose");
+    await screen.key("TAB");
+    await waitForFrame(setup, "Already listed");
+    expect(jenkins().jobs).toEqual([{ url: SHOP }]);
   } finally {
     await setup.dispose();
   }

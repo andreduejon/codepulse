@@ -152,7 +152,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     themeState,
     repoPath: activeRepoPath,
     closeDialog: () => dialogs.setDialog(null),
-    // Its Save wrote the settings: they are read again, and the graph for Page size or Show all branches.
+    // Its Save wrote the settings: they are read again, and the graph (Page size, Show all branches, Snyk's tips).
     reloadAll: () => void readAgain(),
   });
 
@@ -355,7 +355,6 @@ export function AppContent(props: Readonly<AppContentProps>) {
     detailNavRef,
     loadData: graph.loadData,
     loadMoreData: graph.loadMoreData,
-    handleFetch: graph.handleFetch,
     commandBarMode: commandBar.commandBarMode,
     setCommandBarMode: commandBar.setCommandBarMode,
     commandBarValue: commandBar.commandBarValue,

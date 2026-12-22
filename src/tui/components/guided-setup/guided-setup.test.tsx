@@ -54,7 +54,7 @@ const jenkins = (
   own: {
     id?: string;
     name?: string;
-    suggestions?: Record<string, { value: string; group?: string }[]>;
+    suggestions?: Record<string, { value: string; label?: string; group?: string }[]>;
     asked?: (label: string, group: string) => void;
   } = {},
 ): SetupProvider => ({
@@ -893,6 +893,52 @@ test("a list's new entry it already has (with a trailing slash too) is refused, 
     d.enter();
     expect(await d.wait("Already listed")).toContain("The list has this job already.");
   });
+});
+
+test("the wheel over the step's other rows doesn't move them while a field is edited: it is never typed in unseen", async () => {
+  await withSetup(await open({ providers: [jenkins({ enabled: true })] }), async d => {
+    d.setup.resize(80, 20);
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down");
+    await d.wait("The Jenkins user the token belongs to");
+    d.enter();
+    await d.wait("enter confirm");
+    await d.type("tt");
+    const rows = () => d.frame().split("\n");
+    const field = rows().findLastIndex(line => line.includes("Username"));
+    const at = rows().findIndex(line => line.includes("Enabled"));
+    for (let i = 0; i < 8; i++) await d.setup.mockMouse.scroll(20, at, "down");
+    await settle(d.setup);
+    expect(rows().findLastIndex(line => line.includes("Username"))).toBe(field);
+  });
+});
+
+test("a job listed already, its path typed whole: Tab adds no other job holding it, and the banner says it is listed", async () => {
+  const shop = "https://ci.example.com/job/shop";
+  const nightly = "https://ci.example.com/job/demo/job/shop-nightly";
+  const suggestions = {
+    "New job": [
+      { value: shop, label: "shop" },
+      { value: nightly, label: "demo/shop-nightly" },
+    ],
+  };
+  await withSetup(
+    await open({ providers: [jenkins({ enabled: true, jobs: [{ url: shop }] }, { suggestions })] }),
+    async d => {
+      await d.tabTo(3, "next to each commit");
+      await d.arrow("down", 4);
+      await d.wait("The address of a Jenkins job");
+      d.enter();
+      await d.wait("enter confirm");
+      await d.arrow("down");
+      await d.wait("demo/shop-nightly");
+      await d.type("shop");
+      d.tab();
+      const frame = await d.wait("Already listed");
+      expect(frame).toContain("The list has this job already.");
+      expect(frame).not.toContain("Job #2");
+    },
+  );
 });
 
 test("New job's list shows a job listed already muted with ✓ at its right, a long address cut before it, never chosen", async () => {

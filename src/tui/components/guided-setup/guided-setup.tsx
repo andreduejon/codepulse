@@ -1,4 +1,4 @@
-import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/core";
+import type { BoxRenderable, MouseEvent, Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import packageJson from "../../../../package.json";
 import type { Suggestion } from "../../../core/settings/suggestions";
@@ -16,7 +16,7 @@ import {
   scrollElementIntoView,
   useScrollSchedule,
 } from "../../utils/scroll";
-import type { ListState } from "../dropdown-list";
+import { type ListState, typedAdded } from "../dropdown-list";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { LOGO_WIDTH } from "../logo-art";
 import LogoBanner from "../logo-banner";
@@ -331,6 +331,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       editing: editing(),
       typed: typed(),
       refused: refused(),
+      typedAdded: typedAdded(offered(), typed()),
       chosen: chosen(),
       leaving: leaving(),
       copied: draft.copied(),
@@ -475,7 +476,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             scrollX={false}
             verticalScrollbarOptions={{ visible: false }}
           >
-            <box flexDirection="column">
+            <box
+              flexDirection="column"
+              // A value edited keeps its place, as the Menu's: scrolled away, it would be typed in out of sight.
+              onMouseScroll={(event: MouseEvent) => editedText() && event.stopPropagation()}
+            >
               <For each={rows()}>
                 {(row, at) => <SetupRowView row={row} first={at() === 0} next={rows()[at() + 1]} ctx={rowContext} />}
               </For>

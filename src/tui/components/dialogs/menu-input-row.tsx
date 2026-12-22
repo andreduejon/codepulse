@@ -1,8 +1,8 @@
-import { createSignal, type JSX, onCleanup, untrack } from "solid-js";
+import { createEffect, createSignal, type JSX, onCleanup, untrack } from "solid-js";
 import { useFieldList } from "../../hooks/use-lookup";
 import { clipLeft, clipRight } from "../../utils/terminal-text";
 import { DropdownField } from "../dropdown-field";
-import type { ListState } from "../dropdown-list";
+import { type ListState, typedAdded } from "../dropdown-list";
 import { cutTo, FitText } from "../fit-text";
 import { renderLines } from "./menu-lines-row";
 import {
@@ -35,8 +35,12 @@ function ListedInput(props: Readonly<{ v: MenuRowsView; item: EditableItem; inpu
   });
   const listed = untrack(() => shared.length > 0 || props.item.lookup?.() !== undefined);
   if (!listed) return props.input();
-  // The footer says what ↓, Enter and Esc do with the list.
-  onCleanup(() => props.v.setFieldList?.(null));
+  // The footer says what ↓, Enter and Esc do with the list, and when what is typed is listed already.
+  createEffect(() => props.v.setTypedAdded?.(typedAdded(field.offered(), props.v.editDraft())));
+  onCleanup(() => {
+    props.v.setFieldList?.(null);
+    props.v.setTypedAdded?.(false);
+  });
   return (
     <DropdownField
       initial={untrack(props.v.editDraft)}

@@ -168,7 +168,6 @@ test("native filter typing owns app shortcuts; Escape and navigation release edi
         detailNavRef: nav,
         loadData: () => {},
         loadMoreData: () => {},
-        handleFetch: () => {},
         commandBarMode: mode,
         setCommandBarMode: setMode,
         commandBarValue: command,

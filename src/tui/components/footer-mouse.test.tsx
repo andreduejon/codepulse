@@ -64,7 +64,6 @@ async function renderFooter(width = 100) {
         setSearchInputValue,
         clearSearchDebounce,
         loadData,
-        handleFetch: () => {},
         commandBarMode,
         commandBarValue,
         onPathExecute,

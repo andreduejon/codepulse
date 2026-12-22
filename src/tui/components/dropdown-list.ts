@@ -17,11 +17,19 @@ export type ListLine = { header: string; muted?: boolean } | { item: Suggestion;
 /** A value that can be chosen: not one added already. */
 const choosable = (item: Suggestion | undefined) => !!item && !item.added;
 
-/**
- * Whether `text` typed is this value whole: its address, or its label (a job's path) when it can be chosen, as a label
- * may be a start of others' too.
- */
-const typedWhole = (item: Suggestion, text: string) => item.value === text || (choosable(item) && item.label === text);
+/** Whether `text` typed is this value whole: its address, or its label (a job's path). */
+const typedWhole = (item: Suggestion, text: string) => item.value === text || item.label === text;
+
+/** The value typed whole: one that can be chosen first, else one added already. -1: none. */
+const wholeIndex = (items: readonly Suggestion[], text: string) => {
+  if (!text) return -1;
+  const free = items.findIndex(item => choosable(item) && typedWhole(item, text));
+  return free >= 0 ? free : items.findIndex(item => typedWhole(item, text));
+};
+
+/** What was typed is a value added already (a job listed), its address or its path whole: Enter and Tab take none. */
+export const typedAdded = (items: readonly Suggestion[], typed: string) =>
+  !!items[wholeIndex(items, typed.trim())]?.added;
 
 /**
  * The list for what was typed (nothing: all it shows before typing): the first `LIST_LIMIT` values holding it, the one
@@ -31,7 +39,7 @@ const typedWhole = (item: Suggestion, text: string) => item.value === text || (c
 export function dropdownList(all: readonly Suggestion[], typed: string) {
   const matching = matchingSuggestions(all, typed);
   const text = typed.trim();
-  const whole = text ? matching.findIndex(item => typedWhole(item, text)) : -1;
+  const whole = wholeIndex(matching, text);
   const items =
     whole >= LIST_LIMIT
       ? [...matching.slice(0, LIST_LIMIT - 1), matching[whole] as Suggestion]
@@ -68,15 +76,15 @@ export type Chosen = string | null | false;
  * arriving above it moves its line, not the choice): what ↑/↓ or a click chose, or what the field held as the list
  * opened. None held (just typed), or not in the list: the one typed whole (`typed`, `typedWhole`), else the first that
  * can be chosen as the list is now, so a server's values arriving above it are chosen instead. -1: none can be, none is
- * (`false`), the address typed is one added already, or a whole address typed (`://`) the list doesn't have: Enter and
- * Tab take what was typed.
+ * (`false`), the address or path typed is one added already, or a whole address typed (`://`) the list doesn't have:
+ * Enter and Tab take what was typed.
  */
 export function chosenIndex(items: readonly Suggestion[], chosen: Chosen, typed = ""): number {
   if (chosen === false) return -1;
   const at = chosen === null ? -1 : items.findIndex(item => item.value === chosen && choosable(item));
   if (at >= 0) return at;
   const text = typed.trim();
-  const exact = text ? items.findIndex(item => typedWhole(item, text)) : -1;
+  const exact = wholeIndex(items, text);
   if (exact >= 0) return choosable(items[exact]) ? exact : -1;
   // A whole address isn't a start of another's (`…/job/shop`, not `…/job/shop-nightly`): it is kept as typed.
   if (text.includes("://")) return -1;
