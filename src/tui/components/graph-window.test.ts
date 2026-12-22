@@ -5,6 +5,7 @@ import { createComponent } from "solid-js";
 import { buildGraph, getMaxGraphColumns } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
 import { testRender } from "../../testing/render";
+import { waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import GraphView from "./graph";
@@ -108,6 +109,19 @@ test("each row is as tall as its computed height", async () => {
     const total = rows.reduce((sum, row, index) => sum + graphRowHeight(row, index === rows.length - 1), 0);
     await setup.renderOnce();
     expect(scrollbox().scrollHeight).toBe(total);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a branch junction taller than the screen shows its commit's line when the cursor comes to it", async () => {
+  const { app, setup, show } = await mount(12);
+  try {
+    const tips = Array.from({ length: 15 }, (_, index) => makeCommit(hash(`t${index}`), [hash("base")]));
+    const rows = await show([...tips, makeCommit(hash("base"), [], "The junction")]);
+    expect(graphRowHeight(rows[15], true)).toBeGreaterThan(12);
+    app.actions.moveCursor(15);
+    await waitForFrame(setup, "The junction");
   } finally {
     await setup.dispose();
   }

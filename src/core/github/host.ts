@@ -42,7 +42,8 @@ export function parseGitHubRemote(url: string): GitHubRepo | null {
   // HTTPS: https://[user@]<host>/owner/repo[.git][/]
   const httpsMatch = trimmed.match(/^https?:\/\/(?:[^/@]+@)?([^/@]+)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i);
   if (httpsMatch) {
-    const hostname = httpsMatch[1]?.toLowerCase();
+    // As the trust check reads it: `github.com:443` is github.com, an Enterprise host keeps its own port.
+    const hostname = httpsMatch[1] && (normalizeGitHubHost(httpsMatch[1]) ?? httpsMatch[1].toLowerCase());
     const owner = httpsMatch[2];
     const repo = httpsMatch[3];
     if (hostname && owner && repo) return { hostname, owner, repo };

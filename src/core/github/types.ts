@@ -196,7 +196,8 @@ export const DEFAULT_GITHUB_CONFIG: GitHubProviderConfig = {
 };
 
 /**
- * One GraphQL listing of the runs of some commits. With an error on a later page, `incomplete`: the commits whose runs
- * were not all read (the others' are whole). Without it, an error leaves every commit incomplete.
+ * One GraphQL listing of the runs of some commits. `incomplete`: the commits whose runs were not all read (the others'
+ * are whole), on an error on a later page or cut short at the page limit. An error without it leaves every commit
+ * incomplete.
  */
 export type GraphQLFetchResult = GitHubResult<GitHubWorkflowRun[]> & { incomplete?: string[] };

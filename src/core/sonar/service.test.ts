@@ -68,6 +68,7 @@ function harness(seed?: { saved?: Map<string, SonarCacheEntry>; savedIssues?: Ma
     readIssues: async (_repo, sha, analysis) => savedIssues.get(`${sha}:${analysis}`) ?? null,
     writeIssues: async (_repo, sha, analysis, issues) => {
       if (saved.has(sha)) savedIssues.set(`${sha}:${analysis}`, issues);
+      return saved.has(sha);
     },
   };
   const sonar = {

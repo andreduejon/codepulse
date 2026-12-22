@@ -28,6 +28,9 @@ export interface ProjectTake {
   listed: readonly { id: string; date: string | null }[];
 }
 
+/** How many analyses' issues the cache has are held too: the last ones used (a commit's tab shows a few). */
+const ISSUES_HELD = 10;
+
 export function createSonarStore() {
   /** Every analysis held, by its key. */
   const analyses = new Map<string, SonarAnalysis>();
@@ -49,9 +52,25 @@ export function createSonarStore() {
   /**
    * Each analysis's open issues asked for this session, by its key, as read while it was its branch's newest (Sonar
    * keeps none for an older one). The cache keeps them apart from the analyses, so an analysis keeps them after a
-   * newer one comes.
+   * newer one comes. Held here, the most recently used last: of those the cache has (`issuesOnDisk`), only the last
+   * few, the others read from it again when asked; one it couldn't keep stays for the session.
    */
   const issues = new Map<string, SonarIssues>();
+  const issuesOnDisk = new Set<string>();
+
+  /** Held as the most recently used, then those on disk beyond the last few let go. */
+  function holdIssues(key: string, list: SonarIssues): void {
+    issues.delete(key);
+    issues.set(key, list);
+    let extra = [...issues.keys()].filter(held => issuesOnDisk.has(held)).length - ISSUES_HELD;
+    for (const held of issues.keys()) {
+      if (extra <= 0) break;
+      if (issuesOnDisk.has(held)) {
+        issues.delete(held);
+        extra--;
+      }
+    }
+  }
   /** Each project's name, asked until Sonar says it; its key meanwhile. */
   const projectNames = new Map<string, string>();
 
@@ -160,8 +179,26 @@ export function createSonarStore() {
     branchRead: branchRead as ReadonlyMap<string, string | null>,
     issues: issues as ReadonlyMap<string, SonarIssues>,
     projectNames: projectNames as ReadonlyMap<string, string>,
-    /** An analysis's open issues, read from Sonar or the cache. */
-    keepIssues: (key: string, list: SonarIssues) => void issues.set(key, list),
+    /** An analysis's open issues held, now the most recently used. */
+    issuesOf: (key: string): SonarIssues | undefined => {
+      const list = issues.get(key);
+      if (list) holdIssues(key, list);
+      return list;
+    },
+    /** Whether an analysis's open issues are held or on disk. */
+    knowsIssues: (key: string) => issues.has(key) || issuesOnDisk.has(key),
+    /** An analysis's open issues, read from Sonar (not on disk yet) or the cache (`onDisk`). */
+    keepIssues: (key: string, list: SonarIssues, onDisk = false) => {
+      if (onDisk) issuesOnDisk.add(key);
+      else issuesOnDisk.delete(key);
+      holdIssues(key, list);
+    },
+    /** An analysis's open issues written to disk, unless others were kept since. */
+    issuesSaved: (key: string, list: SonarIssues) => {
+      if (issues.get(key) !== list) return;
+      issuesOnDisk.add(key);
+      holdIssues(key, list);
+    },
     /** Every branch is read again on the next fetch, changed or not. */
     readBranchesAgain: () => branchRead.clear(),
     queued,
@@ -183,6 +220,7 @@ export function createSonarStore() {
       listedBranches.clear();
       listedProjects.clear();
       issues.clear();
+      issuesOnDisk.clear();
       projectNames.clear();
     },
   };

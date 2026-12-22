@@ -166,6 +166,28 @@ test("a Reload during a fetch runs after it, and its promise waits until then", 
   expect(h.calls.map(call => call.kind)).toEqual(["initial", "refresh"]);
 });
 
+test("a fetch queued behind another is dropped when its caller stops first: leaving the view asks nothing after", async () => {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const h = harness({ hold });
+  const background = h.lifecycle.fetchInitial(undefined, ["b".repeat(40)]);
+  h.app.view = "ci";
+  h.lifecycle.onViewChange();
+  // A quiet catch-up queued too: it has no view to leave, so it still runs.
+  void h.lifecycle.fetchInitial(undefined, ["c".repeat(40)]);
+  h.app.view = "git";
+  h.lifecycle.onViewChange();
+  release();
+  await background;
+  await h.settle();
+  expect(h.calls.map(call => [call.kind, call.args.showStatus, call.args.shas])).toEqual([
+    ["initial", false, ["b".repeat(40)]],
+    ["initial", false, ["c".repeat(40)]],
+  ]);
+});
+
 test("another window in focus: it polls a quarter as often; back in focus, what is stale fetches at once", async () => {
   const h = harness({ view: "ci", interval: 120_000 });
   h.lifecycle.onViewChange();

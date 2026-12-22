@@ -255,6 +255,24 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       run,
     });
 
+  /** Asked by name: a pod or build made again under it is another one, whose object, events and log aren't this one's. */
+  const throwIfReplaced = (resource: OpenShiftResource, object: unknown) => {
+    const uid = str(metadata(object).uid);
+    if (resource.uid && uid && uid !== resource.uid)
+      throw new Error(OPENSHIFT_BANNER.replaced(resource.kind, resource.name));
+  };
+  /** A log is read by name: the name still being the opened resource's says the log is its own. */
+  const checkNotReplaced = async (resource: OpenShiftResource, signal?: AbortSignal) => {
+    if (!resource.uid) return;
+    const object = await tokenRequest<unknown>(
+      null,
+      (token, reqSignal) => ports.api.fetchOpenShiftObject(ports.config().serverUrl, token, resource, reqSignal),
+      signal,
+      // One that can't be read can't say: the log stands.
+    ).catch(() => null);
+    throwIfReplaced(resource, object);
+  };
+
   /**
    * Every cached commit shows its builds, also below the fetch depth (the cache limit decides how many commits keep
    * builds, the fetch depth only which ones the inventory asks about). Commits in the fetch window are read, which
@@ -516,13 +534,14 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       const log = await tokenRequest("", (token, reqSignal) =>
         ports.api.fetchOpenShiftBuildLog(ports.config().serverUrl, token, resource.namespace, resource.name, reqSignal),
       );
+      await checkNotReplaced(resource);
       if (sha && isTerminalBuildStatus(resource.status) && lifecycle().isCurrent(epoch, repoPath)) {
         await ports.cache().writeLog(repoPath, sha, resource.namespace, logKey, log);
       }
       return log;
     },
-    loadPodLog: (resource: OpenShiftResource, container?: string) =>
-      tokenRequest("", (token, reqSignal) =>
+    loadPodLog: async (resource: OpenShiftResource, container?: string) => {
+      const log = await tokenRequest("", (token, reqSignal) =>
         ports.api.fetchOpenShiftPodLog(
           ports.config().serverUrl,
           token,
@@ -531,13 +550,17 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
           container,
           reqSignal,
         ),
-      ),
+      );
+      await checkNotReplaced(resource);
+      return log;
+    },
     followLog: async (resource: OpenShiftResource, signal: AbortSignal, onText: (text: string) => void) => {
       const url =
         resource.kind === "Pod"
           ? openShiftPodLogUrl(ports.config().serverUrl, resource.namespace, resource.name, undefined, true)
           : openShiftBuildLogUrl(ports.config().serverUrl, resource.namespace, resource.name, true);
       let acc = "";
+      await checkNotReplaced(resource, signal);
       await tokenRequest(
         undefined,
         (token, reqSignal, isCurrent) =>
@@ -566,10 +589,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       const object = await tokenRequest<unknown>(null, (token, reqSignal) =>
         ports.api.fetchOpenShiftObject(ports.config().serverUrl, token, resource, reqSignal),
       );
-      // Asked by name: a pod or build made again under it is another one, whose events and log aren't this one's.
-      const uid = str(metadata(object).uid);
-      if (resource.uid && uid && uid !== resource.uid)
-        throw new Error(OPENSHIFT_BANNER.replaced(resource.kind, resource.name));
+      throwIfReplaced(resource, object);
       return object;
     },
     loadResourceEvents: (resource: OpenShiftResource) =>

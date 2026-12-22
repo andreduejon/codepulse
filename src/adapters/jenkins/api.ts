@@ -74,7 +74,7 @@ export const jenkinsApiUrl = (jobUrl: string, suffix = "api/json") =>
   `${normalizeJenkinsJobUrl(jobUrl)}/${suffix.replace(/^\/+/, "")}`;
 export function deriveJenkinsJobLabel(job: JenkinsJobConfig): string {
   if (job.label?.trim()) return job.label.trim();
-  return decodeURIComponent(normalizeJenkinsJobUrl(job.url).split("/").filter(Boolean).at(-1) ?? "jenkins");
+  return safeDecode(normalizeJenkinsJobUrl(job.url).split("/").filter(Boolean).at(-1) ?? "jenkins");
 }
 
 const isEnabledMultibranchJob = (job: JenkinsMultibranchChildApi) =>
@@ -134,7 +134,8 @@ export const fetchJson = async <T>(
   token: string,
   signal?: AbortSignal,
   policy = JENKINS_HTTP_POLICY,
-) => (await (await jenkinsFetch(url, username, token, signal, JENKINS_BANNER.fetchFailed, policy)).json()) as T;
+  errorBanner: string = JENKINS_BANNER.fetchFailed,
+) => (await (await jenkinsFetch(url, username, token, signal, errorBanner, policy)).json()) as T;
 
 export const safeDecode = (value: string) => {
   try {
@@ -670,6 +671,8 @@ export async function fetchJenkinsRunJobs(
       username,
       token,
       signal,
+      JENKINS_HTTP_POLICY,
+      JENKINS_BANNER.stagesFailed,
     ).catch((err: unknown): JenkinsWfapiDescribe => {
       if ((err as { status?: number }).status === 404) return {};
       throw err;

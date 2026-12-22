@@ -150,8 +150,7 @@ export const runSnykCommand: SnykCommandRunner = async (command, options) => {
   const started = monotonicNow();
   const source = command[0] === "git" ? "Git" : "Snyk";
   const message = command.map(redactDebugValue).join(" ");
-  const isolateGroup = command[0] !== "git";
-  const env = isolateGroup ? options.env : gitEnvironment(options.env ?? process.env);
+  const env = command[0] === "git" ? gitEnvironment(options.env ?? process.env) : options.env;
   const spawnCommand = await snykSpawnCommand(command, options);
   throwIfAborted(options.signal);
   const child = (() => {
@@ -161,7 +160,8 @@ export const runSnykCommand: SnykCommandRunner = async (command, options) => {
         env,
         stdout: "pipe",
         stderr: "pipe",
-        detached: isolateGroup && process.platform !== "win32",
+        // Git too: what it starts (a checkout hook, an LFS filter) is stopped with it.
+        detached: process.platform !== "win32",
       });
     } catch (error) {
       if (command[0] === "snyk" && (error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -175,17 +175,15 @@ export const runSnykCommand: SnykCommandRunner = async (command, options) => {
     cleanup ??= (async () => {
       if (process.platform === "win32") {
         await killSnykProcessGroup(child.pid, "SIGKILL");
-      } else if (isolateGroup) {
+      } else {
         await killSnykProcessGroup(child.pid, "SIGTERM");
         await new Promise(resolve => setTimeout(resolve, SNYK_GROUP_KILL_GRACE_MS));
         // The leader may already have exited while descendants are still alive.
         await killSnykProcessGroup(child.pid, "SIGKILL");
-      } else if (child.exitCode == null) {
-        child.kill("SIGKILL");
       }
       await child.exited;
       // Its descendants too, before the worktree they run in is removed.
-      if (isolateGroup) await processGroupGone(child.pid);
+      await processGroupGone(child.pid);
     })();
     return cleanup;
   };

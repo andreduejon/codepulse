@@ -94,24 +94,27 @@ export function isSelectableProjectSelectorRow(
   return (row.kind === "repo" && !row.current) || row.kind === "path-input";
 }
 
-function shortPath(path: string, home: string): string {
-  return home ? path.replace(home, "~") : path;
+/** `path` with the home folder at its start as `~`: a folder beside it whose name begins with home's keeps its path. */
+export function shortPath(path: string, home: string): string {
+  const rest = path.slice(home.length);
+  return home && path.startsWith(home) && (rest === "" || rest[0] === "/" || rest[0] === "\\") ? `~${rest}` : path;
 }
 
+/** The folders all paths begin with, split at `/` or `\\` (Windows). */
 function commonPathPrefix(paths: string[]): string {
   if (paths.length === 0) return "";
-  const split = paths.map(path => path.split("/"));
+  const split = paths.map(path => path.split(/[\\/]/));
   const prefix: string[] = [];
   for (let i = 0; i < split[0].length; i++) {
     const segment = split[0][i];
     if (split.every(parts => parts[i] === segment)) prefix.push(segment);
     else break;
   }
-  return prefix.join("/");
+  return paths[0].slice(0, prefix.join("/").length);
 }
 
 function uniquePathSuffix(path: string, common: string): string {
   if (!common || common === path) return path;
-  const suffix = path.slice(common.length).replace(/^\/+/, "");
+  const suffix = path.slice(common.length).replace(/^[\\/]+/, "");
   return suffix || path;
 }

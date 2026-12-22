@@ -9,7 +9,7 @@ import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { makeOpenShiftResource } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { eventually, settle } from "../../../testing/wait";
+import { eventually, settle, waitForFrame } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import OpenShiftResourceDialog, { OPENSHIFT_NO_SAVED_LOG } from "./resource-dialog";
 
@@ -44,10 +44,15 @@ async function renderResource(kind: OpenShiftResource["kind"], opts: RenderResou
   const loadObject = mock(
     opts.loadObject ?? (async () => (opts.object !== undefined ? opts.object : { objectMarker: "fake-object" })),
   );
-  const streams: { signal: AbortSignal; emit: (text: string) => void; end: () => void }[] = [];
+  const streams: {
+    signal: AbortSignal;
+    emit: (text: string) => void;
+    end: () => void;
+    fail: (error: Error) => void;
+  }[] = [];
   const followLog = mock(
     (_resource: OpenShiftResource, signal: AbortSignal, emit: (text: string) => void) =>
-      new Promise<void>(end => streams.push({ signal, emit, end })),
+      new Promise<void>((end, fail) => streams.push({ signal, emit, end, fail })),
   );
   const theme = createThemeState();
   const [open, setOpen] = createSignal(true);
@@ -289,19 +294,73 @@ test("native wheel and keyboard share scroll position and suspend/resume sticky 
 });
 
 test("a failed log shows its reason in an error box, and an empty log says so, neither as numbered lines", async () => {
-  await withSetup(await renderResource("Build"), async d => {
-    d.loadLog.mockRejectedValueOnce(new Error(OPENSHIFT_BANNER.tokenExpired));
+  await withSetup(
+    await renderResource("Build", {
+      loadLog: async () => {
+        throw new Error(OPENSHIFT_BANNER.tokenExpired);
+      },
+    }),
+    async d => {
+      await settle();
+      await d.flush();
+      expect(d.frame()).toContain("Failed to load log");
+      expect(d.frame()).toContain("OpenShift refused the token.");
+      expect(d.line("Failed to load log").indexOf("│")).toBe(d.line("OpenShift · Build").indexOf("OpenShift"));
+      expect(d.frame()).not.toMatch(/\b1 {2}OpenShift refused the token/);
+      d.loadLog.mockResolvedValueOnce("");
+      await d.key("r");
+      await d.flush();
+      expect(d.frame()).toContain("No log output.");
+      expect(d.frame()).not.toMatch(/^\s+1 {2}\s*$/m);
+    },
+  );
+});
+
+test("a failed r keeps the log, object or events on screen and says why above them", async () => {
+  const timeout = new Error(OPENSHIFT_BANNER.timeout);
+  const note = `Not read again. ${OPENSHIFT_BANNER.timeout}`;
+  const loadEvents = mock(
+    async (): Promise<OpenShiftEvent[]> => [
+      { type: "Warning", reason: "BackOff", message: "Back-off restarting", count: 3, lastSeen: minutesAgo(2) },
+    ],
+  );
+  await withSetup(await renderResource("Build", { loadEvents }), async d => {
+    expect(d.frame()).toContain("normal");
+    d.loadLog.mockRejectedValueOnce(timeout);
     await d.key("r");
-    await d.flush();
-    expect(d.frame()).toContain("Failed to load log");
-    expect(d.frame()).toContain("OpenShift refused the token.");
-    expect(d.line("Failed to load log").indexOf("│")).toBe(d.line("OpenShift · Build").indexOf("OpenShift"));
-    expect(d.frame()).not.toMatch(/\b1 {2}OpenShift refused the token/);
-    d.loadLog.mockResolvedValueOnce("");
+    await waitForFrame(d, note);
+    expect(d.frame()).toContain("normal");
+    expect(d.frame()).not.toContain("Failed to load log");
+    // Read again: the note goes.
     await d.key("r");
+    await settle();
     await d.flush();
-    expect(d.frame()).toContain("No log output.");
-    expect(d.frame()).not.toMatch(/^\s+1 {2}\s*$/m);
+    expect(d.frame()).not.toContain(note);
+    expect(d.frame()).toContain("normal");
+
+    await d.key("c");
+    await waitForFrame(d, "fake-object");
+    d.loadObject.mockRejectedValueOnce(timeout);
+    await d.key("r");
+    await waitForFrame(d, note);
+    expect(d.frame()).toContain("fake-object");
+    expect(d.frame()).not.toContain("Failed to load object");
+
+    await d.key("c");
+    await waitForFrame(d, "Back-off restarting");
+    loadEvents.mockRejectedValueOnce(timeout);
+    await d.key("r");
+    await waitForFrame(d, note);
+    expect(d.frame()).toContain("Back-off restarting");
+  });
+  await withSetup(await renderResource("Pod", { follow: true }), async d => {
+    d.streams[0]?.emit("live-output");
+    await waitForFrame(d, "live-output");
+    await d.key("r");
+    d.streams[1]?.fail(timeout);
+    await waitForFrame(d, note);
+    expect(d.frame()).toContain("live-output");
+    expect(d.frame()).not.toContain("Failed to load log");
   });
 });
 

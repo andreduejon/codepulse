@@ -60,6 +60,7 @@ export function repositoryItems(input: RepositoryTabInput): SettingItem[] {
     // Empty clears it: saved as removed, not left as it was.
     set: v => input.setLabel(key, optionalRepoMetadataValue(v)),
     isDraftValid: isOptionalRepoMetadataValid,
+    maxLength: REPO_METADATA_MAX_LENGTH,
     showValidity: false,
     staySelectedOnSave: true,
   });

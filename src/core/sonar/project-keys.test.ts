@@ -66,6 +66,20 @@ describe("sonarKeysIn", () => {
     ]);
     expect(keys.map(key => key.value)).toEqual(["shop", "active"]);
   });
+  test("an escaped properties key is read as the scanner reads it", () => {
+    const keys = sonarKeysIn([
+      { name: "sonar-project.properties", text: "sonar.projectKey=demo\\:shop\r\nsonar.projectName=Shop\r\n" },
+    ]);
+    expect(keys.map(key => key.value)).toEqual(["demo:shop"]);
+    expect(sonarKeysIn([{ name: "sonar-project.properties", text: "sonar.projectKey=shop\\u002dapi" }])[0]?.value).toBe(
+      "shop-api",
+    );
+  });
+  test("a shell line commented out in the pipeline is no key", () => {
+    const text =
+      "sh '''\n  # mvn sonar:sonar -Dsonar.projectKey=retired\n  mvn sonar:sonar -Dsonar.projectKey=shop\n'''";
+    expect(sonarKeysIn([{ name: "Jenkinsfile", text }]).map(key => key.value)).toEqual(["shop"]);
+  });
 });
 
 describe("sonarProjectLookup", () => {

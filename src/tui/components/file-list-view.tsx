@@ -101,15 +101,6 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
   // Element refs for scroll-into-view
   const itemRefs: Renderable[] = [];
 
-  // findItemIndex: linear scan matching type + tree row index
-  const findItemIndex = (type: "file-dir" | "file", treeIdx: number): number => {
-    const items = interactiveItems();
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type === type && items[i].index === treeIdx) return i;
-    }
-    return -1;
-  };
-
   // Activate an item: toggle dir or open diff
   const activateItem = (item: InteractiveItem) => {
     if (item.type === "file-dir") {
@@ -149,10 +140,7 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
       props.navRef.scrollToFile = (filePath: string) => {
         const rows = fileTreeRows();
         const treeIdx = rows.findIndex(r => !r.isDir && r.file?.path === filePath);
-        if (treeIdx >= 0) {
-          const itemIdx = findItemIndex("file", treeIdx);
-          if (itemIdx >= 0) actions.setDetailCursorIndex(itemIdx);
-        }
+        if (treeIdx >= 0) actions.setDetailCursorIndex(treeIdx);
       };
     }
   });
@@ -197,7 +185,8 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
       <TotalLinesChangedRow totalAdd={fileWidths().totalAdd} totalDel={fileWidths().totalDel} />
       <For each={fileTreeRows()}>
         {(treeRow, i) => {
-          const itemIdx = () => findItemIndex(treeRow.isDir ? "file-dir" : "file", i());
+          // Each row is one item, in order: its item is its own index.
+          const itemIdx = i;
           const cursored = () => isCursored(itemIdx());
           const collapsed = () => treeRow.isDir && collapsedDirs().has(treeRow.dirPath);
 

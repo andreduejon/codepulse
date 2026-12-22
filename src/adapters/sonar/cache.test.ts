@@ -84,11 +84,11 @@ test("an analysis's issues are kept apart: not in the commit's entry, kept when 
     sha: commit,
     analyses: [analysis(key, commit)],
   });
-  // Without its commit's entry, nothing is written.
-  await cache.writeIssues(repo, sha(1), "an-1", issues);
+  // Without its commit's entry, nothing is written, and the service is told so (it keeps them itself).
+  expect(await cache.writeIssues(repo, sha(1), "an-1", issues)).toBe(false);
   expect(await cache.readIssues(repo, sha(1), "an-1")).toBeNull();
   await cache.write(repo, entry(sha(1), "an-1"));
-  await cache.writeIssues(repo, sha(1), "an-1", issues);
+  expect(await cache.writeIssues(repo, sha(1), "an-1", issues)).toBe(true);
   expect(await cache.readIssues(repo, sha(1), "an-1")).toEqual(issues);
   expect(JSON.stringify(await cache.peekAll(repo))).not.toContain("java:S1");
   // The entry merged with a new analysis: the issues stay.

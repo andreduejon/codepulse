@@ -166,8 +166,16 @@ export function LogViewer(props: Readonly<LogViewerProps>) {
       });
   });
 
-  // Wrapped or not, the lines take other rows: the current hit is shown again.
-  createEffect(on(wrapEnabled, () => untrack(search.revealCurrent), { defer: true }));
+  // Wrapped or not, or wrapped at another width (a resize), the lines take other rows: the current hit is shown again.
+  createEffect(
+    on(
+      [wrapEnabled, textWidth],
+      ([wrap], previous) => {
+        if (wrap || previous?.[0]) search.revealCurrent();
+      },
+      { defer: true },
+    ),
+  );
   const toggleWrap = () => setWrapEnabled(value => !value);
 
   /**

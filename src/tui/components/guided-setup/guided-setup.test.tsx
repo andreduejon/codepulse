@@ -1306,7 +1306,7 @@ test("a long list never ends on a header without its values, and its last line s
           {
             suggestions: {
               "New job": [
-                ...["web", "api", "admin", "search", "cart", "auth", "docs"].map(n => job(n, "shop")),
+                ...["web", "api", "admin", "search", "cart", "auth"].map(n => job(n, "shop")),
                 ...["billing", "ledger", "payout", "refund", "tax"].map(n => job(n, "Others")),
               ],
             },
@@ -1335,8 +1335,8 @@ test("a long list never ends on a header without its values, and its last line s
       expect(frame).toContain("job/ledger");
       for (let i = 0; i < 6; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "up");
       expect(await d.wait("│ ↓  more")).toContain("job/web");
-      // The wheel down chose the first value it showed, cart at last, kept as it came back: three down is billing.
-      await d.arrow("down", 3);
+      // The wheel down chose the first value it showed, cart at last, kept as it came back: two down is billing.
+      await d.arrow("down", 2);
       frame = await d.wait("│ ↑↓ more");
       const lines = frame.split("\n");
       expect(lines.findIndex(line => line.includes("│ Others"))).toBe(
@@ -1568,6 +1568,29 @@ test("a value chosen stays chosen as the server's values come above it; a server
     await d.wait("│ Jenkins lists no jobs.");
   });
 });
+
+for (const height of [24, 20])
+  test(`at 80x${height}, a list opened above its field stays under the banner: what the banner says shows whole`, async () => {
+    const jobs = Array.from({ length: 12 }, (_, at) => ({ value: `https://ci.example.com/job/app-${at}` }));
+    await withSetup(
+      await open({ providers: [jenkins({ enabled: true }, { suggestions: { "New job": jobs } })] }),
+      async d => {
+        d.setup.resize(80, height);
+        await d.tabTo(3, "next to each commit");
+        await d.arrow("down", 4);
+        await d.wait("The address of a Jenkins job");
+        d.enter();
+        await d.wait("↓ open list");
+        await d.arrow("down");
+        const frame = await d.wait("enter choose");
+        const lines = frame.split("\n");
+        expect(lines.findIndex(line => line.includes("┌"))).toBeLessThan(
+          lines.findLastIndex(line => line.includes("New job")),
+        );
+        expect(frame).toContain("The address of a Jenkins job");
+      },
+    );
+  });
 
 test("a list holds the first 100 of what matches, its last line saying how many more there are: typing narrows all of them", async () => {
   const jobs = Array.from({ length: 140 }, (_, at) => ({ value: `https://ci.example.com/job/app-${at}` }));

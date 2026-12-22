@@ -34,6 +34,8 @@ export interface SetupRowContext {
   status: () => string | null;
   /** The first screen row the field's list may not reach below. */
   listBottom: () => number | undefined;
+  /** The first screen row the field's list may reach above: the card's, never over the banner. */
+  listTop: () => number | undefined;
   /** A click on a row: the selected one changes, as Enter does, another is selected. */
   activate: (row: SelectableRow) => void;
   select: (row: SelectableRow) => void;
@@ -237,6 +239,7 @@ export function SetupRowView(
                 listOverhang={ctx.marked() ? MARK_WIDTH : 0}
                 // Inside the card, its version line covered whole: past the card, the list opens above.
                 listBottom={ctx.listBottom}
+                listTop={ctx.listTop}
                 onListChange={ctx.setList}
                 onChosen={ctx.setChosen}
                 // Read `field()` now, before the edit closes and this branch unmounts.

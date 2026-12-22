@@ -686,3 +686,16 @@ test("r that fails keeps the log on screen, and says above it that it wasn't rea
     expect(d.frame()).not.toContain("Failed to load log");
   });
 });
+
+test("r that fails in a view with no lines says so there too", async () => {
+  await withSetup(await renderLog("jenkins", true), async d => {
+    await d.key("c");
+    await eventually(() => expect(d.frame()).toContain("No log lines in this view."));
+    d.fetchLog.mockImplementationOnce(async () => {
+      throw new Error("Jenkins log fetch failed.");
+    });
+    await d.key("r");
+    await eventually(() => expect(d.frame()).toContain("Not read again. Jenkins log fetch failed."));
+    expect(d.frame()).toContain("No log lines in this view.");
+  });
+});

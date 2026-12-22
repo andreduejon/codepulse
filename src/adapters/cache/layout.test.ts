@@ -3,13 +3,14 @@
  * or by `tidyProviderCache`, and an older codepulse still opens the file.
  */
 import { Database } from "bun:sqlite";
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import { mkdtemp, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeFolder } from "../../testing/remove-folder";
 import { cleanupInactiveProviderCaches, getProviderCacheSummary } from "./cache-management";
 import { decodeBody, encodeBody } from "./frames";
+import { adoptLegacyKey } from "./schema";
 import {
   closeProviderCaches,
   providerCacheDatabase,
@@ -276,6 +277,33 @@ test("summaries are listed without reading the entries; one moved over gets its 
   // From the summaries alone: a body gone from under them changes nothing.
   db.query("UPDATE entry_bodies SET body = ?").run(encodeBody("{}"));
   expect(await summaries()).toEqual([1, 2, 3]);
+});
+
+test("a row another window moves over between the two layouts' reads is still listed", async () => {
+  const root = await cacheRoot();
+  const hash = await olderCache(root, [
+    { sha: sha(1), value: "one", count: 1 },
+    { sha: sha(2), value: "two", count: 2 },
+  ]);
+  const disk = cache(root);
+  const db = providerCacheDatabase(root);
+  const other = new Database(join(root, "cache.sqlite"));
+  const query = db.query.bind(db);
+  const moving = [sha(1), sha(2)];
+  // Once the new layout is read and before the old one is, another window moves a row over.
+  const spy = spyOn(db, "query").mockImplementation(((sql: string) => {
+    const next = sql.includes("payload AS text FROM snapshots") && moving.shift();
+    if (next) other.transaction(() => adoptLegacyKey(other, "test", hash, next)).immediate();
+    return query(sql);
+  }) as typeof db.query);
+  try {
+    expect((await disk.peekAll("/repo")).map(entry => entry.value)).toEqual(["one", "two"]);
+    expect((await disk.peekSummaries("/repo")).map(summary => summary.count)).toEqual([1, 2]);
+    expect(moving).toEqual([]);
+  } finally {
+    spy.mockRestore();
+    other.close();
+  }
 });
 
 test("the cache screen and the cleanup see both layouts", async () => {

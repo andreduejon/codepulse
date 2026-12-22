@@ -43,8 +43,10 @@ interface PendingFetch {
   window: boolean;
   showStatus: boolean;
   retry: boolean;
-  /** Callers awaiting the request: settled once it has run, or when a cancel drops it. */
-  waiters: (() => void)[];
+  /** The caller's: one stopped before its turn (its view left) is dropped, not fetched for. */
+  signal?: AbortSignal;
+  /** Settles the caller's promise: once the request has run, or when it is dropped. */
+  done: () => void;
 }
 
 /** What the lifecycle reads from the app, and the time. */
@@ -100,10 +102,10 @@ export interface LifecycleProvider {
 export class FetchLifecycle {
   private fetchInFlight = false;
   /**
-   * A request that arrived while another fetch ran. It keeps what the caller asked for (explicit retry, status,
-   * selected SHAs, refresh vs initial) and runs once the current fetch settles; requests merge while waiting.
+   * Requests that arrived while another fetch ran. Each keeps what its caller asked for (explicit retry, status,
+   * selected SHAs, refresh vs initial); once the current fetch settles, those whose caller is still there run as one.
    */
-  private pendingFetch: PendingFetch | null = null;
+  private pendingFetches: PendingFetch[] = [];
   /** Counts status-showing fetches as they start: only the latest may settle a `loading` it was cancelled under. */
   private statusFetchSeq = 0;
   private hasFetchedOnce = false;
@@ -206,32 +208,29 @@ export class FetchLifecycle {
   }
 
   /** Queue a request behind the running fetch; the promise settles once the queued request has run (or is dropped). */
-  private queueFetch(next: Omit<PendingFetch, "waiters">): Promise<void> {
-    return new Promise(resolve => {
-      const current = this.pendingFetch;
-      this.pendingFetch = current
-        ? {
-            kind: current.kind === "initial" || next.kind === "initial" ? "initial" : "refresh",
-            shas: [...new Set([...current.shas, ...next.shas])],
-            window: current.window || next.window,
-            showStatus: current.showStatus || next.showStatus,
-            retry: current.retry || next.retry,
-            waiters: [...current.waiters, resolve],
-          }
-        : { ...next, waiters: [resolve] };
-    });
+  private queueFetch(next: Omit<PendingFetch, "done">): Promise<void> {
+    return new Promise(done => this.pendingFetches.push({ ...next, done }));
   }
 
-  private settleWaiters(request: PendingFetch | null) {
-    for (const resolve of request?.waiters ?? []) resolve();
+  private settleWaiters(requests: readonly PendingFetch[]) {
+    for (const request of requests) request.done();
   }
 
   private finishFetch(epoch: number) {
     if (this.stopped() || epoch !== this.cacheEpoch) return;
     this.fetchInFlight = false;
-    const next = this.pendingFetch;
-    if (!next) return;
-    this.pendingFetch = null;
+    const queued = this.pendingFetches;
+    this.pendingFetches = [];
+    this.settleWaiters(queued.filter(request => request.signal?.aborted));
+    const live = queued.filter(request => !request.signal?.aborted);
+    if (live.length === 0) return;
+    const next = {
+      kind: live.some(request => request.kind === "initial") ? "initial" : "refresh",
+      shas: [...new Set(live.flatMap(request => request.shas))],
+      window: live.some(request => request.window),
+      showStatus: live.some(request => request.showStatus),
+      retry: live.some(request => request.retry),
+    };
     const ctrl = new AbortController();
     this.backgroundFetchAbortCtrl = ctrl;
     let run: Promise<void>;
@@ -245,7 +244,7 @@ export class FetchLifecycle {
           : undefined;
       run = this.fetchInitial(ctrl.signal, shas, next.showStatus, next.retry);
     }
-    void run.finally(() => this.settleWaiters(next));
+    void run.finally(() => this.settleWaiters(live));
   }
 
   /**
@@ -261,7 +260,7 @@ export class FetchLifecycle {
     const epoch = this.cacheEpoch;
     if (!showStatus && this.inBackoff()) return;
     if (this.fetchInFlight)
-      return this.queueFetch({ kind: "initial", shas: shas ?? [], window: !shas, showStatus, retry });
+      return this.queueFetch({ kind: "initial", shas: shas ?? [], window: !shas, showStatus, retry, signal });
     if (!this.provider.isAvailable()) {
       this.provider.reportUnavailable(showStatus);
       return;
@@ -284,7 +283,8 @@ export class FetchLifecycle {
     if (this.stopped()) return;
     const epoch = this.cacheEpoch;
     if (!showStatus && this.inBackoff()) return;
-    if (this.fetchInFlight) return this.queueFetch({ kind: "refresh", shas: [], window: true, showStatus, retry });
+    if (this.fetchInFlight)
+      return this.queueFetch({ kind: "refresh", shas: [], window: true, showStatus, retry, signal });
     if (!this.provider.isAvailable()) return;
     this.fetchInFlight = true;
     const seq = showStatus ? ++this.statusFetchSeq : null;
@@ -361,8 +361,8 @@ export class FetchLifecycle {
     for (const ctrl of this.activeRequestControllers) ctrl.abort();
     this.activeRequestControllers.clear();
     this.fetchInFlight = false;
-    const dropped = this.pendingFetch;
-    this.pendingFetch = null;
+    const dropped = this.pendingFetches;
+    this.pendingFetches = [];
     this.settleWaiters(dropped);
   };
 

@@ -54,7 +54,10 @@ export const commitShaFromItem = (item: unknown, key: string): string | undefine
 
 export function commitLabelSelector(key: string, shas: readonly string[]): string | null {
   const values = [...new Set(shas.map(sha => sha.toLowerCase()).filter(sha => /^[0-9a-f]{40,64}$/i.test(sha)))];
-  return values.length === 0 ? null : `labelSelector=${encodeURIComponent(`${key} in (${values.join(",")})`)}`;
+  // A label value holds at most 63 characters: a SHA-256 commit is only found by listing in full.
+  return values.length === 0 || values.some(sha => sha.length > 63)
+    ? null
+    : `labelSelector=${encodeURIComponent(`${key} in (${values.join(",")})`)}`;
 }
 
 export function matchLabelsSelector(matchLabels: Record<string, string>): string | null {

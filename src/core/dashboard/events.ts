@@ -172,16 +172,20 @@ const isNewSince = (event: DashboardEvent, seen: DashboardSeen, now: number): bo
 
 /**
  * What the Dashboard saves as it is left at `left`, having shown `events` (what its filter, mode and provider badges
- * left): the newest of them, never older than the newest saved before. Null without either: nothing was seen.
+ * left): the newest of them, never older than the newest saved before. A time from a clock far ahead counts only
+ * when there is no other (as `left`): it would move the line past what was really seen. Null without either: nothing
+ * was seen.
  */
 export function seenOnLeaving(
   events: readonly DashboardEvent[],
   left: number,
   previous?: DashboardSeen | null,
 ): DashboardSeen | null {
-  let newest = previous ? seenTime(previous.newest, left) : Number.NEGATIVE_INFINITY;
-  for (const event of events) newest = Math.max(newest, seenTime(event.time, left));
-  return Number.isFinite(newest) ? { newest, left } : null;
+  const times = events.map(event => event.time);
+  if (previous) times.push(previous.newest);
+  if (times.length === 0) return null;
+  const newest = times.reduce((max, time) => (seenTime(time, left) === time ? Math.max(max, time) : max), -Infinity);
+  return { newest: Number.isFinite(newest) ? newest : left, left };
 }
 
 export interface DashboardRowOptions {

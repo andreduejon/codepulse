@@ -391,13 +391,15 @@ export function useDashboardController(opts: {
   };
 
   const handleDashboardDialogKey = (event: KeyEvent) => {
+    // Its keys are bare, as the graph's: held with ctrl or alt, a letter is another key (ctrl+p is no `p`).
+    const modified = event.ctrl || event.meta || event.option;
     // `o`: the tab's row when it has its own page (a job, a resource), as in the wide layout; else the event's.
-    if (event.name === "o" && !dashboardRowOpens()) {
+    if (!modified && event.name === "o" && !dashboardRowOpens()) {
       event.preventDefault();
       openSelectedEvent();
       return;
     }
-    if (event.name === "s" && dashboardActiveTab()) {
+    if (!modified && event.name === "s" && dashboardActiveTab()) {
       event.preventDefault();
       showSelectedInGraph();
       return;
@@ -406,6 +408,7 @@ export function useDashboardController(opts: {
       handleDashboardTabKey(event);
       return;
     }
+    if (modified) return;
     switch (event.name) {
       case "return":
       case "enter":
@@ -442,6 +445,7 @@ export function useDashboardController(opts: {
       handleDashboardTabKey(event);
       return;
     }
+    if (event.ctrl || event.meta || event.option) return;
     const step = event.shift ? 10 : 1;
     switch (event.name) {
       case "right":

@@ -26,6 +26,13 @@ test("the scroll delta brings an item into view with padding, and is 0 when it s
   expect(scrollDeltaFor(40, 30, 10, 10, 1)).toBe(29);
 });
 
+test("an item taller than the screen with a focus line shows that line, from above or below", () => {
+  // The screen shows lines 10 to 19; the item is lines 30 to 49, its line 15 (45) the one to show.
+  expect(scrollDeltaFor(30, 20, 10, 10, 1, 15)).toBe(27);
+  expect(scrollDeltaFor(30, 20, 60, 10, 1, 15)).toBe(-16);
+  expect(scrollDeltaFor(30, 20, 40, 10, 1, 15)).toBe(0);
+});
+
 test("the mounted items stay while the screen keeps half the overscan inside them, and move on by a block near an edge", () => {
   // 1,000 one-line items, a screen of 50, an overscan of 40: from line 100 the items 60 to 190 are mounted.
   const range = { start: 60, end: 190 };

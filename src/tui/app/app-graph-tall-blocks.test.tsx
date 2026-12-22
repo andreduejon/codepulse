@@ -57,6 +57,17 @@ test("a tall block's line above the commit is its node: lighter under the mouse,
   });
 });
 
+test("a click on a tall block's line above the commit is ancestry mode, also before a frame shows the hover it lit", async () => {
+  await withSetup(await mountApp({ commits, width: 120, height: 30, config: { tallCommitBlocks: true } }), async a => {
+    await waitForFrame(a.setup, "Base");
+    const { x, y } = baseColumn(a);
+    // The mouse comes onto the node, which lightens the block's lines, and presses before the next frame.
+    await a.setup.mockMouse.moveTo(x, y - 1);
+    await a.setup.mockMouse.click(x, y - 1);
+    await eventually(() => expect(a.state.ancestryAnchor()).toBe(hash("b")));
+  });
+});
+
 test("Tall blocks is a Menu preference below Show all branches, saved and drawn at once", async () => {
   const repo = resolve("/repo/tall-blocks");
   await withSetup(await mountApp({ repo, commits, height: 70 }), async a => {

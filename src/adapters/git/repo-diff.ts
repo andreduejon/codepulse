@@ -30,8 +30,11 @@ async function readWorktreeFile(repoPath: string, filePath: string): Promise<Fil
 /** A file's exact path for a diff: Git reads `--` arguments as patterns (`:(top)x`, `*`) without this. */
 const literal = (path: string) => `:(literal)${path}`;
 
-/** The plain patch, whatever the user's Git config says: an external diff tool (difftastic) or colours would leave no hunks to read. */
-const PLAIN = ["--no-ext-diff", "--no-color"];
+/**
+ * The plain patch, whatever the user's Git config says: an external diff tool (difftastic) or colours would leave no
+ * hunks to read, and `diff.context=0` hunks without a line on one side, which the whole file and staged blame misplace.
+ */
+const PLAIN = ["--no-ext-diff", "--no-color", "--unified=3"];
 
 /** A file with a merge conflict: Git gives a combined diff (`diff --cc`) or, for the index, only says it's unmerged. */
 const UNMERGED = /^(diff --cc |\* Unmerged path )/m;

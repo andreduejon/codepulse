@@ -388,6 +388,8 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       setEditing(true);
     }
   };
+  /** The card, so the band's tooltips stay on it: they end by its right edge. */
+  let card: BoxRenderable | undefined;
   const rowContext: SetupRowContext = {
     selected,
     editing,
@@ -400,6 +402,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     offered,
     status: looked.status,
     listBottom: () => (stepList ? stepList.screenY + stepHeight() + 3 : undefined),
+    listTop: () => (card ? card.screenY : undefined),
     activate,
     select: row => {
       // Leaving a field sets its value, and a provider's rows are made again from it: the clicked row is found by
@@ -427,9 +430,6 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     setChosen,
     rowRefs,
   };
-
-  /** The card, so the band's tooltips stay on it: they end by its right edge. */
-  let card: BoxRenderable | undefined;
 
   return (
     <box width="100%" height="100%" flexDirection="column" backgroundColor={t().backgroundPanel}>

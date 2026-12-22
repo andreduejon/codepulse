@@ -11,6 +11,7 @@ import type { ProviderDefinition } from "../../core/provider-set";
 import {
   type CodepulseConfig,
   missingDefaults,
+  repoEntryIn,
   withoutRepoSettings,
   withRepoSettings,
 } from "../../core/settings/config";
@@ -35,8 +36,13 @@ export function backfillRepoConfig(
   if (!missingDefaults(loadConfig(repoPath, configPath, providers).config, providers)) return;
   // What is missing is worked out again under the lock: a key another window saved meanwhile is not set back.
   updateConfigFile(configPath, existing => {
-    const missing = missingDefaults(loadConfig(repoPath, configPath, providers).config, providers);
-    return missing ? withRepoSettings(existing, repoKeyOf(existing, repoPath), missing) : existing;
+    const key = repoKeyOf(existing, repoPath);
+    const missing = missingDefaults(
+      loadConfig(repoPath, configPath, providers).config,
+      providers,
+      repoEntryIn(existing, key),
+    );
+    return missing ? withRepoSettings(existing, key, missing) : existing;
   });
 }
 

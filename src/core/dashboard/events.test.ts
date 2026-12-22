@@ -705,6 +705,22 @@ describe("dashboardRows", () => {
     expect(eventsSince([real], seenOnLeaving([ahead], left), real.time)).toEqual({ count: 1, failed: 0 });
   });
 
+  test("a time from a clock far ahead doesn't move the newest seen past a real one: a failure read later is new", () => {
+    // Shown: a run at 09:00 and a commit dated tomorrow. Left at 10:00. The refresh after it reads a failure at 09:55.
+    const left = at("2026-03-02T10:00:00Z");
+    const shown = { ...event("shop", 0), id: "shown", time: at("2026-03-02T09:00:00Z") };
+    const ahead = { ...event("shop", 0), id: "ahead", time: at("2026-03-03T10:00:00Z") };
+    const late = { ...event("shop", 0), id: "late", status: "fail" as const, time: at("2026-03-02T09:55:00Z") };
+    const seen = seenOnLeaving([shown, ahead], left);
+    expect(seen).toEqual({ newest: shown.time, left });
+    expect(eventsSince([ahead, late, shown], seen, at("2026-03-02T11:00:00Z"))).toEqual({ count: 1, failed: 1 });
+    // One saved before from a clock far ahead doesn't either.
+    expect(seenOnLeaving([shown], left, { newest: ahead.time, left: ahead.time })).toEqual({
+      newest: shown.time,
+      left,
+    });
+  });
+
   test("an event from a clock far ahead isn't new on each visit until its time: only one really newer is", () => {
     const left = at("2026-03-02T10:00:00Z");
     const ahead = { ...event("shop", 0), id: "ahead", time: at("2026-03-03T10:00:00Z") };
