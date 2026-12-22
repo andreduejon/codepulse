@@ -134,7 +134,7 @@ export function visibleLines(lines: readonly ListLine[], top: number, rows: numb
 /**
  * The wheel a line `down` or up from `top`: the first line shown then, and, when the chosen value's line (`at`, -1:
  * none chosen) scrolls out of sight, the one chosen instead: the nearest that can be chosen shown, else none (`false`).
- * Tab never takes one unseen.
+ * Tab never takes one unseen. What shows is `visibleLines`' (with a `gap`, a header's first value in its line).
  */
 export function wheelTo(
   lines: readonly ListLine[],
@@ -142,11 +142,13 @@ export function wheelTo(
   top: number,
   at: number,
   down: boolean,
+  gap = 0,
 ): { top: number; chosen?: Chosen } {
   const next = within(lines.length, rows, top + (down ? 1 : -1));
-  if (at < 0 || (at >= next && at < next + rows)) return { top: next };
+  const { end } = visibleLines(lines, next, rows, gap);
+  if (at < 0 || (at >= next && at < end)) return { top: next };
   const inView = lines
-    .slice(next, next + rows)
+    .slice(next, end)
     .flatMap(line => ("item" in line && choosable(line.item) ? [line.item.value] : []));
   return { top: next, chosen: (down ? inView[0] : inView.at(-1)) ?? false };
 }

@@ -151,6 +151,18 @@ describe("wheelTo", () => {
     // None chosen stays none.
     expect(wheelTo(lines, 4, 2, -1, false)).toEqual({ top: 1 });
   });
+  test("the chosen value in the gap's line under its header shows: it stays chosen", () => {
+    const { lines: grouped } = dropdownList(
+      [
+        { value: "a1", group: "A" },
+        { value: "a2", group: "A" },
+        { value: "b", group: "B" },
+      ],
+      "",
+    );
+    // From the line after `# A`: a1, a2, `# B`, and in the gap's line its `b`.
+    expect(wheelTo(grouped, 3, 0, 4, true, 1)).toEqual({ top: 1 });
+  });
 });
 
 describe("followTop", () => {

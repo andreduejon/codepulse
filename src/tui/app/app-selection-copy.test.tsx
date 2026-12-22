@@ -2,9 +2,12 @@ import { afterEach, expect, spyOn, test } from "bun:test";
 import { mountApp } from "../../testing/app-harness";
 import { testClipboard } from "../../testing/clipboard";
 import { makeCommit } from "../../testing/fixtures";
+import { testRender } from "../../testing/render";
 import { rgba, withSetup } from "../../testing/ui-harness";
 import { eventually, settle, waitFor, waitForFrame } from "../../testing/wait";
+import { SELECTION_COPY_FLASH_MS } from "../hooks/use-selection-copy";
 import { copySelectionColours, dragSelectionBg } from "../utils/selection-colours";
+import Root from "./app";
 
 const hash = (c: string) => c.repeat(40);
 const commits = [
@@ -106,6 +109,49 @@ test("a theme changed while a copy is marked is still followed after", async () 
     await settle();
     expect(renderer.selectionBg).toEqual(rgba(dragSelectionBg(a.themeState.theme()) ?? ""));
   });
+});
+
+test("a drag started while the last copy is marked is tinted as a drag at once, not in the copy's colour", async () => {
+  copy = spyOn(testClipboard, "copy");
+  await withSetup(await mountApp({ commits, width: 120, height: 30 }), async a => {
+    await waitForFrame(a.setup, "Base commit here");
+    const { renderer } = a.setup;
+    const theme = a.themeState.theme();
+    const word = at(a, "Base commit here");
+    await a.setup.mockMouse.drag(word.x, word.y, word.end + 1, word.y);
+    await eventually(() => expect(copy).toHaveBeenCalled());
+    const other = at(a, "Branch A work");
+    await a.setup.mockMouse.pressDown(other.x, other.y);
+    await a.setup.mockMouse.moveTo(other.end, other.y);
+    // Well within the copy's mark.
+    await waitFor(() => renderer.selectionBg?.equals(rgba(dragSelectionBg(theme) ?? "")), {
+      timeoutMs: SELECTION_COPY_FLASH_MS / 4,
+    });
+    await a.setup.mockMouse.release(other.end, other.y);
+  });
+});
+
+test("text dragged over in the startup project selector is copied", async () => {
+  copy = spyOn(testClipboard, "copy");
+  const setup = await testRender(
+    () => (
+      <Root
+        repoPath="/repo/missing"
+        startupMode={{ kind: "selector", knownRepos: [{ path: "/repo/alpha", appName: "Alpha" }] }}
+      />
+    ),
+    { width: 110, height: 40, useMouse: true },
+  );
+  try {
+    const frame = await waitForFrame(setup, "Alpha");
+    const lines = frame.split("\n");
+    const y = lines.findIndex(line => line.includes("Alpha"));
+    const x = lines[y]?.indexOf("Alpha") ?? 0;
+    await setup.mockMouse.drag(x, y, x + 5, y);
+    await eventually(() => expect(copy).toHaveBeenCalledWith("Alpha"));
+  } finally {
+    await setup.dispose();
+  }
 });
 
 test("a copy the clipboard refused flashes in the error's colour", async () => {

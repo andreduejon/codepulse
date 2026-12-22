@@ -5,7 +5,7 @@ import {
   type Renderable,
   type ScrollBoxRenderable,
 } from "@opentui/core";
-import { batch, createEffect, createSignal, For, Show, untrack } from "solid-js";
+import { batch, createEffect, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
 import { scrollDeltaFor } from "../../../core/scroll-window";
@@ -436,12 +436,20 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     });
   };
   /**
-   * The Menu resized while a prompt is edited: its cursor and counter stay in view. Told once laid out, not on the
+   * The Menu resized while a row is edited: a prompt's cursor and counter stay in view, a value on one line its row
+   * (Tab would save it unseen, and the wheel doesn't move the rows while it is edited). Told once laid out, not on the
    * screen's new size: a slow machine draws later than a timer looks, at the rows' old places.
    */
   const rowsResized = () => {
-    if (lastRows && editingIdx() != null) showRows(lastRows);
+    if (editedField())
+      scheduleScrollAfterLayout(selectedSchedule, () => {
+        const edited = editedField();
+        const row = edited && itemRefs.get(edited.item);
+        return !scrollboxRef || !row || scrollElementIntoView(scrollboxRef, row, 0);
+      });
+    else if (lastRows && editingIdx() != null) showRows(lastRows);
   };
+  onCleanup(() => scrollboxRef?.viewport.off("resize", rowsResized));
 
   // ── Rows ──────────────────────────────────────────────────────────
   const rowsView: MenuRowsView = {

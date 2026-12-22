@@ -238,6 +238,18 @@ test("an address listed already, typed whole: the footer says so, and has no sav
   }
 });
 
+test("the screen shrunk while a field is edited, its row is brought into view: Tab never saves a value unseen", async () => {
+  const { setup, screen } = await openNewJob(45);
+  try {
+    await screen.type("https://ci.example/job/new");
+    await waitForFrame(setup, "ci.example/job/new");
+    setup.resize(80, 20);
+    await waitForFrame(setup, frame => /New job.*ci\.example\/job\/new/.test(frame));
+  } finally {
+    await setup.dispose();
+  }
+});
+
 test("the wheel over the Menu's other rows doesn't move them while a field is edited: its list stays under it", async () => {
   const { setup, screen, answer } = await openNewJob(20);
   try {

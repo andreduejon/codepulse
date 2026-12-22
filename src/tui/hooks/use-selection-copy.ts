@@ -57,8 +57,18 @@ export function useSelectionCopy(): void {
     const bg = dragSelectionBg(t());
     if (timer === undefined) renderer.setSelectionColors(bg, undefined);
   });
+  /** The copy marked now: a drag started while it is (no event says so, a frame does) is tinted as a drag at once. */
+  let flashed: Selection | undefined;
+  const nextDrag = async () => {
+    if (timer === undefined || renderer.getSelection() === flashed) return;
+    clearTimeout(timer);
+    timer = undefined;
+    dragging();
+  };
+  renderer.setFrameCallback(nextDrag);
   const flash = (selection: Selection, copied: boolean) => {
     if (!alive || renderer.getSelection() !== selection) return;
+    flashed = selection;
     renderer.setSelectionColors(...copySelectionColours(t(), copied));
     renderer.requestRender();
     clearTimeout(timer);
@@ -78,6 +88,7 @@ export function useSelectionCopy(): void {
   onCleanup(() => {
     alive = false;
     clearTimeout(timer);
+    renderer.removeFrameCallback(nextDrag);
     stop();
     renderer.setSelectionColors(undefined, undefined);
   });

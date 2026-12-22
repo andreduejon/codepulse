@@ -348,7 +348,14 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
                 if (direction !== "up" && direction !== "down") return;
                 event.preventDefault();
                 event.stopPropagation();
-                const { top: next, chosen } = wheelTo(lines(), rows(), top(), chosenLine(), direction === "down");
+                const { top: next, chosen } = wheelTo(
+                  lines(),
+                  rows(),
+                  top(),
+                  chosenLine(),
+                  direction === "down",
+                  layout().gap,
+                );
                 if (chosen !== undefined) setChosen(chosen);
                 // After the choice: keeping it in view would move the list back to its header.
                 setView(next);
