@@ -401,26 +401,46 @@ async function checkedOutBranches(repoPath: string): Promise<Set<string> | null>
   );
 }
 
-/**
- * The branches a rebase paused in any worktree will move when it goes on (`refs/heads/x`): its worktree is detached
- * meanwhile, so the worktree list doesn't name them. Null when Git can't say where the worktrees' state is.
- */
-async function rebasingBranches(repoPath: string): Promise<Set<string> | null> {
+/** The folder the worktrees share (the main `.git`), or null when Git can't say. */
+async function gitCommonDir(repoPath: string): Promise<string | null> {
   const common = await runGit(repoPath, ["rev-parse", "--git-common-dir"]);
   if (common.exitCode !== 0) {
     if (common.stderr.trim()) debugError("Git", common.stderr.trim());
     return null;
   }
-  const commonDir = resolve(repoPath, common.stdout.trim());
-  const linked = await readdir(join(commonDir, "worktrees")).catch(() => []);
-  const branches = new Set<string>();
-  for (const gitDir of [commonDir, ...linked.map(name => join(commonDir, "worktrees", name))]) {
-    for (const state of ["rebase-merge", "rebase-apply"]) {
-      const name = (await readFile(join(gitDir, state, "head-name"), "utf-8").catch(() => "")).trim();
-      if (name.startsWith("refs/heads/")) branches.add(name);
+  return resolve(repoPath, common.stdout.trim());
+}
+
+/** For a file or folder that may not be there: `fallback` when it isn't, any other error (unreadable) thrown. */
+function ifMissing<T>(fallback: T) {
+  return (error: NodeJS.ErrnoException): T => {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return fallback;
+    throw error;
+  };
+}
+
+/**
+ * The branches a rebase paused in any worktree will move when it goes on (`refs/heads/x`): the one rebased, and with
+ * `--update-refs` the ones in its stack. Its worktree is detached meanwhile, so the worktree list doesn't name them.
+ * Null when it can't tell: no common dir, or a rebase's state it can't read.
+ */
+async function rebasingBranches(commonDir: string | null): Promise<Set<string> | null> {
+  if (!commonDir) return null;
+  try {
+    const linked = await readdir(join(commonDir, "worktrees")).catch(ifMissing<string[]>([]));
+    const branches = new Set<string>();
+    for (const gitDir of [commonDir, ...linked.map(name => join(commonDir, "worktrees", name))]) {
+      // update-refs: each ref to move is a line of its name, then lines of its old and new commit.
+      for (const file of ["rebase-merge/head-name", "rebase-apply/head-name", "rebase-merge/update-refs"]) {
+        const text = await readFile(join(gitDir, file), "utf-8").catch(ifMissing(""));
+        for (const line of text.split("\n")) if (line.startsWith("refs/heads/")) branches.add(line.trim());
+      }
     }
+    return branches;
+  } catch (error) {
+    debugError("Git", String(error));
+    return null;
   }
-  return branches;
 }
 
 /**
@@ -450,6 +470,7 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
     .filter(branch => branch.upstream && (branch.track === "<" || branch.track === "<>"));
   if (branches.length === 0) return result;
 
+  const commonDir = await gitCommonDir(repoPath);
   for (const branch of branches) {
     if (branch.track === "<>") {
       result.skipped.push({ branch: branch.name, reason: "diverged" });
@@ -507,7 +528,7 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
     } else {
       // Read right before it moves: a worktree may have checked it out while the checks above ran. Without the list,
       // one may have it checked out: moving it would leave that worktree's files behind.
-      const [checkedOut, rebasing] = await Promise.all([checkedOutBranches(repoPath), rebasingBranches(repoPath)]);
+      const [checkedOut, rebasing] = await Promise.all([checkedOutBranches(repoPath), rebasingBranches(commonDir)]);
       if (!checkedOut || !rebasing) {
         result.skipped.push({
           branch: branch.name,

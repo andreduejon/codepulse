@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot, createSignal } from "solid-js";
@@ -193,6 +193,16 @@ test(
   GIT_TIMEOUT,
 );
 
+/** Runs `git rebase --continue` after the conflict in file.txt, as someone would. */
+async function continueRebase(cwd: string) {
+  await writeFile(join(cwd, "file.txt"), "resolved\n");
+  await git(cwd, "add", "file.txt");
+  return Bun.spawnSync(["git", "rebase", "--continue"], {
+    cwd,
+    env: { ...process.env, GIT_EDITOR: "true", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.test" },
+  });
+}
+
 test.each([
   ["this worktree", false],
   ["a linked worktree", true],
@@ -221,14 +231,66 @@ test.each([
       { branch: "main", reason: "failed", detail: "A rebase of it is paused. Branch left unchanged." },
     ]);
     expect(await head("main")).toBe(before);
-    await writeFile(join(rebasing, "file.txt"), "resolved\n");
-    await git(rebasing, "add", "file.txt");
-    const resumed = Bun.spawnSync(["git", "rebase", "--continue"], {
-      cwd: rebasing,
-      env: { ...process.env, GIT_EDITOR: "true", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.test" },
-    });
+    const resumed = await continueRebase(rebasing);
     expect(resumed.stderr.toString()).not.toContain("cannot lock ref");
     expect(resumed.exitCode).toBe(0);
+  },
+  GIT_TIMEOUT,
+);
+
+test(
+  "never moves a branch lower in a stack a paused `git rebase --update-refs` will move",
+  async () => {
+    const { root, local, push, head } = await setup();
+    await git(join(root, "other"), "push", "-q", "origin", "main:lower");
+    await push("lower", "lower 1");
+    await git(local, "branch", "--track", "lower", "origin/lower");
+    await git(local, "switch", "-q", "-c", "upper", "lower");
+    await commit(local, "upper 1", "upper.txt");
+    await push("lower", ["lower 2", "lower.txt"]);
+    await push("main", "merged");
+    // lower 1 meets main's change to the same file: the rebase stops with lower in its update-refs.
+    expect((await runGit(local, ["rebase", "--update-refs", "origin/main"])).exitCode).not.toBe(0);
+    const before = await head("lower");
+
+    expect(await fastForwardBranches(local)).toEqual({
+      moved: [{ branch: "main", commits: 1 }],
+      skipped: [{ branch: "lower", reason: "failed", detail: "A rebase of it is paused. Branch left unchanged." }],
+    });
+    expect(await head("lower")).toBe(before);
+    const resumed = await continueRebase(local);
+    expect(resumed.stderr.toString()).not.toContain("cannot lock ref");
+    expect(resumed.exitCode).toBe(0);
+  },
+  GIT_TIMEOUT,
+);
+
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "leaves a branch alone when it can't read a paused rebase's state",
+  async () => {
+    const { root, local, push, head } = await setup();
+    const other = join(root, "other");
+    await commit(local, "mine");
+    await git(local, "push", "-q", "origin", "main");
+    await git(other, "fetch", "-q");
+    await push("dev", "dev work");
+    await push("main", ["merged", "merged.txt"]);
+    expect((await runGit(local, ["rebase", "origin/dev"])).exitCode).not.toBe(0);
+    const headName = join(local, ".git", "rebase-merge", "head-name");
+    await chmod(headName, 0o000);
+    const before = await head("main");
+
+    const result = await fastForwardBranches(local);
+    await chmod(headName, 0o644);
+    const unchecked = { reason: "failed", detail: "Could not check other worktrees. Branch left unchanged." } as const;
+    expect(result).toEqual({
+      moved: [],
+      skipped: [
+        { branch: "dev", ...unchecked },
+        { branch: "main", ...unchecked },
+      ],
+    });
+    expect(await head("main")).toBe(before);
   },
   GIT_TIMEOUT,
 );
