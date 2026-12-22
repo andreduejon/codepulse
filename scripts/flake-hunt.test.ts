@@ -2,9 +2,16 @@ import { expect, test } from "bun:test";
 import { failuresOf, flakeReport } from "./flake-hunt";
 
 const run = (...lines: string[]) =>
-  ["bun test v1.4.3", "", ...lines, "", " 2370 pass", " 1 fail", "Ran 2371 tests across 235 files. [178.67s]"].join(
-    "\n",
-  );
+  [
+    "bun test v1.4.3",
+    "",
+    ...lines,
+    "",
+    " 2370 pass",
+    " 1 fail",
+    "Ran 2371 tests across 235 files. [178.67s]",
+    `flake-hunt: bun exited with ${lines.some(line => line.startsWith("(fail)")) ? 1 : 0}`,
+  ].join("\n");
 
 test("a failed test is named with its file", () => {
   const output = run(
@@ -62,6 +69,38 @@ test("the report lists each test that failed, how often, most often first; no fa
     failed: false,
     markdown: "## Flake hunt: 1 run on windows-11-arm\n\nNo test failed.",
   });
+});
+
+test("a run Bun exited from unsuccessfully fails the report, though no test failed by name", () => {
+  const passed = run("a.test.ts:", "(pass) one [1.00ms]");
+  const exited = passed.replace("bun exited with 0", "bun exited with 1");
+  expect(failuresOf(exited)).toEqual(["Bun exited with 1 though no test failed by name"]);
+  expect(flakeReport([passed, exited], "windows-11-arm").failed).toBe(true);
+  // On Windows, Bun's lines end in \r\n.
+  expect(failuresOf(passed.replaceAll("\n", "\r\n"))).toEqual([]);
+  const unkept = passed.replace(/\nflake-hunt: .*$/, "");
+  expect(failuresOf(unkept)).toEqual(["the run's exit status was not kept"]);
+});
+
+test("the golden plays after the suite: each play that failed, and plays cut or failing without a name", () => {
+  const suite = run("a.test.ts:", "(pass) one [1.00ms]");
+  const golden = (...lines: string[]) => [suite, "flake-hunt: golden plays", ...lines].join("\n");
+  const passed = golden("$ bun run scripts/demo/golden.ts", "✓ end-to-end", "flake-hunt: golden exited with 0");
+  expect(failuresOf(passed)).toEqual([]);
+  expect(failuresOf(passed.replaceAll("\n", "\r\n"))).toEqual([]);
+  const failed = golden(
+    "✗ views-compact (the graph's compact details and the Dashboard: each keeps its own, away and back)",
+    "=== shot 3: back (160x45) ===",
+    "✗ openshift-cached: the play failed (exit 1)",
+    "flake-hunt: golden exited with 1",
+  );
+  expect(failuresOf(failed)).toEqual(["demo:golden > views-compact", "demo:golden > openshift-cached"]);
+  expect(failuresOf(golden("✓ end-to-end"))).toEqual([
+    "the golden plays ended before their exit status (cut or crashed)",
+  ]);
+  expect(failuresOf(golden("flake-hunt: golden exited with 2"))).toEqual([
+    "demo:golden exited with 2 though no play failed by name",
+  ]);
 });
 
 test("on GitHub Actions: files come in ::group:: lines, and the summary repeats each failure without its file", () => {

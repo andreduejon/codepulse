@@ -6,6 +6,7 @@
 
 import type { CopyCommand } from "./copy-prompts";
 import type { DashboardEvent } from "./dashboard/events";
+import { createLookupCache, type LookupCache } from "./settings/lookup";
 import type { ProviderSettingsDefinition, SettingsSection } from "./settings/provider-section";
 
 export type ProviderCategory = "source" | "ci" | "runtime" | "scan-quality";
@@ -97,6 +98,8 @@ export interface ProviderSet {
   adapters: <Adapters, Settings extends SettingsSection>(
     definition: ProviderDefinition<Adapters, Settings>,
   ) => Adapters;
+  /** What the providers' servers offered the setup's fields this session (Jenkins' jobs): Reload forgets it. */
+  lookups: LookupCache;
 }
 
 /** Git's own detail tabs: no provider may take their ids. */
@@ -171,5 +174,6 @@ export function createProviderSet(entries: readonly ProviderEntry[]): ProviderSe
         throw new Error(`Provider "${definition.id}" is registered with another definition`);
       return entry.adapters as Adapters;
     },
+    lookups: createLookupCache(),
   };
 }

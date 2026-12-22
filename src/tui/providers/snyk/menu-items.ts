@@ -61,6 +61,7 @@ export function buildSnykProviderItems(
       get: () => snykStaleDaysLabel(cfg.staleAfterDays),
       set: value => update({ staleAfterDays: snykStaleDaysOf(value) }),
     },
+    { kind: "toggle", label: "Rescan stale", get: () => cfg.rescanStale, set: rescanStale => update({ rescanStale }) },
     ...listFieldItems({
       noun: "branch",
       placeholder: "Enter branch…",
@@ -80,7 +81,7 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
   sections: [
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
     listSection("Branches", "branch", { optional: true }),
-    { header: "Scans", rows: ["Cache count", "Stale after"] },
+    { header: "Scans", rows: ["Cache count", "Stale after", "Rescan stale"] },
   ],
   explanations: {
     ...TOKEN_SETUP.explanations,
@@ -88,6 +89,8 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
     "Branch #": "codepulse scans the newest commit of this branch.",
     "Cache count": "Caches the scans of this many commits.",
     "Stale after": "Scans older than this get a warning. They miss vulnerabilities found since then.",
+    "Rescan stale":
+      "Stale branch scans rerun on open or reload. Each snyk test run can count towards your Snyk allowance.",
   },
   suggest: TOKEN_SETUP.suggest,
 };

@@ -1,6 +1,7 @@
-import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { useT } from "../../hooks/use-t";
+import { onClick } from "../../utils/click";
 import { useBadgeTip, useHintTip } from "../hover-tip";
 import {
   type BadgePiece,
@@ -73,14 +74,16 @@ export function StepBand(props: Readonly<StepBandProps>) {
       setHoveredStep(null);
       opts.clearTip();
     },
-    onMouseDown: (event: MouseEvent) => {
-      if (event.button !== MouseButton.LEFT || (opts.enabled && !opts.enabled())) return;
-      event.stopPropagation();
-      // Over the step it opened: closed until the mouse moves, then naming what it hides now.
-      tips.quiet = true;
-      opts.clearTip();
-      opts.onClick();
-    },
+    ...onClick(
+      () => {
+        if (opts.enabled && !opts.enabled()) return;
+        // Over the step it opened: closed until the mouse moves, then naming what it hides now.
+        tips.quiet = true;
+        opts.clearTip();
+        opts.onClick();
+      },
+      { stop: true },
+    ),
   });
 
   /**

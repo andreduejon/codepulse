@@ -14,14 +14,20 @@ export interface RepoSettings {
   set: <Settings extends SettingsSection>(definition: SettingsOwner<Settings>, next: Settings) => void;
   dashboard: Accessor<ReturnType<typeof dashboardSettings>>;
   setDashboard: Setter<ReturnType<typeof dashboardSettings>>;
-  /** Changes the Dashboard's settings and saves them for the open repository: its mode, from the footer or `p`. */
-  saveDashboard: (next: ReturnType<typeof dashboardSettings>) => void;
+  /**
+   * Changes the Dashboard's settings and saves them for the open repository: its mode, from the footer or `p`. False
+   * when the file couldn't be written: the change holds for this session only.
+   */
+  saveDashboard: (next: ReturnType<typeof dashboardSettings>) => boolean;
   /** The view this repository opens in, as Menu → Providers → Start in shows it. */
   startView: Accessor<ProviderView>;
   setStartView: Setter<ProviderView>;
   /** Menu → Repository → Preferences → Auto fast-forward: `f` and Auto fetch fast-forward too. */
   autoFastForward: Accessor<boolean>;
   setAutoFastForward: Setter<boolean>;
+  /** Menu → Repository → Preferences → Tall blocks: a commit that starts several branches is a tall bar. */
+  tallCommitBlocks: Accessor<boolean>;
+  setTallCommitBlocks: Setter<boolean>;
   /** Menu → Repository → Preferences → Tooltips: a badge whose text is cut or that counts hidden ones shows the rest. */
   tooltips: Accessor<boolean>;
   setTooltips: Setter<boolean>;
@@ -38,7 +44,9 @@ export interface RepoSettings {
   saveCopyPrompts: (change: CopyPromptChange) => boolean;
   /** A repository's config; what it ignores goes to Debug. */
   read: (path: string) => CodepulseConfig;
-  /** Reads the open repository's settings again (`:reload` and Menu → Reload). */
+  /** Sets every preference from a repository's config, the graph's included (page size, all branches, intervals). */
+  applyPreferences: (config: CodepulseConfig) => void;
+  /** Reads the open repository's settings again, every one: `:reload`, the guided setup's Save, another repository. */
   reload: () => void;
   /** Where the settings are kept. */
   port: SettingsPort;

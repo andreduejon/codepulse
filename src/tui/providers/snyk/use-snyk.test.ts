@@ -263,14 +263,16 @@ describe("useSnyk", () => {
     expect(snyk.getCommitData(SHA_B)?.sha).toBe(SHA_B);
   });
 
-  test("a partial scan that kept the complete snapshot is a warning for the tab notice", async () => {
+  test("a partial rescan that kept the complete scan is that commit's tab notice, not the status", async () => {
     const { state, snyk } = mountSnyk({
       scan: async () => {
         throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
       },
     });
     await snyk.scanCommit(SHA_A);
-    expect(state.providerStatusFor("snyk")).toEqual({ kind: "warning", message: SNYK_BANNER.partialRescan });
+    expect(state.providerStatusFor("snyk").kind).toBe("idle");
+    expect(snyk.keptComplete(SHA_A)).toBe(true);
+    expect(snyk.keptComplete(SHA_B)).toBe(false);
   });
 
   test("reports scanning as background activity while scans run or wait", async () => {

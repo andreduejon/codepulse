@@ -1,13 +1,16 @@
 import { useRenderer } from "@opentui/solid";
 import { createComputed, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { BANNER, bannerOrFallback } from "../../core/banner";
 import { clickNodeAncestry } from "../../core/highlights";
 import { DEFAULT_MAX_COUNT } from "../../core/settings/config";
 import type { SystemPort } from "../../core/system";
 import { HoverTipHost } from "../components/hover-tip";
+import { SelectionCopy } from "../components/selection-copy";
 import { COMPACT_THRESHOLD_WIDTH, isBasicLayout, MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { PortsContext, resolvePorts } from "../context/ports";
 import { defaultProviderModules, ProviderModulesContext } from "../context/provider-modules";
 import { AppStateContext, createAppState } from "../context/state";
+import { TallCommitBlocksContext } from "../context/tall-commit-blocks";
 import { ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { graphLaneLimit } from "../graph/viewport";
@@ -65,6 +68,12 @@ export function AppContent(props: Readonly<AppContentProps>) {
   const clock = setInterval(tickClock, CLOCK_TICK_MS);
 
   const [activeRepoPath, setActiveRepoPath] = createSignal(props.repoPath);
+  /** Counts the repositories opened: a reload or fetch begun before a switch ends quietly, also back in its repository. */
+  let repoVisit = 0;
+  createComputed(() => {
+    activeRepoPath();
+    repoVisit++;
+  });
   const [cacheScreenVisible, setCacheScreenVisible] = createSignal(false);
   let disposed = false;
   /** The providers' cache, as the cache screen manages it. */
@@ -143,7 +152,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
     themeState,
     repoPath: activeRepoPath,
     closeDialog: () => dialogs.setDialog(null),
-    reloadAll: () => void handleReloadAll(),
+    // Its Save wrote the settings: they are read again, and the graph (Page size, Show all branches, Snyk's tips).
+    reloadAll: () => void readAgain(),
   });
 
   const { setAnchor, clearAnchor, reanchorIfOutsideChain } = useAncestry(state, actions);
@@ -221,6 +231,8 @@ export function AppContent(props: Readonly<AppContentProps>) {
     actions,
     repoPath: activeRepoPath,
     loadEvents: ports.dashboard.readEvents,
+    readSeen: ports.dashboard.readSeen,
+    writeSeen: ports.dashboard.writeSeen,
     openUrl: system.openUrl,
     onCacheWrite: cacheStore.onWrite,
     settings,
@@ -236,16 +248,42 @@ export function AppContent(props: Readonly<AppContentProps>) {
     closeSearch: commandBar.closeSearch,
   });
 
-  const handleReloadAll = async () => {
+  /**
+   * The graph read again, and only the graph: what a changed Page size or Show all branches needs. A failure shows as
+   * Git's banner, as a failed load does.
+   */
+  const reloadGraph = () =>
+    graph.loadData(undefined, undefined, false, true).catch(error => {
+      actions.setError(bannerOrFallback(error, BANNER.git.logFailed, "Git"));
+    });
+  /** The settings and the graph read again. */
+  const readAgain = () => {
+    // Their tips may have moved outside codepulse: Snyk scans none until Git's read replaces them.
+    actions.setBranches(state.branches().map(branch => ({ ...branch, restored: true as const })));
     settings.reload();
-    await graph.loadData(undefined, undefined, false, true);
-    await providers.refreshActive();
+    return reloadGraph();
+  };
+  /**
+   * `:reload`: the settings and the graph read again, and each provider does what it does on a reload (Snyk rescans
+   * stale tips, which spends its quota) and fetches again, also when the graph couldn't be read.
+   */
+  const handleReloadAll = async () => {
+    const visit = repoVisit;
+    try {
+      await readAgain();
+    } finally {
+      // Another repository opened, or the app closed, while Git read: its providers are not this reload's.
+      if (!disposed && repoVisit === visit) {
+        providers.reloaded();
+        await providers.refreshActive();
+      }
+    }
   };
   const fetchAndRefresh = async (mode?: "pull") => {
-    const path = activeRepoPath();
+    const visit = repoVisit;
     if (mode === "pull") messages.setGitNotice(null);
     await graph.handleFetch(mode);
-    if (activeRepoPath() === path) await providers.refreshActive();
+    if (!disposed && repoVisit === visit) await providers.refreshActive();
   };
   const handleFetchAll = () => fetchAndRefresh();
   /** ctrl+f and `:pull`: like `f`, and the local branches that are only behind follow their remote branches. */
@@ -317,7 +355,6 @@ export function AppContent(props: Readonly<AppContentProps>) {
     detailNavRef,
     loadData: graph.loadData,
     loadMoreData: graph.loadMoreData,
-    handleFetch: graph.handleFetch,
     commandBarMode: commandBar.commandBarMode,
     setCommandBarMode: commandBar.setCommandBarMode,
     commandBarValue: commandBar.commandBarValue,
@@ -373,29 +410,32 @@ export function AppContent(props: Readonly<AppContentProps>) {
         <GraphColumnsContext.Provider value={providers.graphColumns}>
           <ThemeContext.Provider value={{ ...themeState, theme: providerTheme }}>
             <AppStateContext.Provider value={{ state, actions }}>
-              <TooltipSettingsContext.Provider value={{ enabled: settings.tooltips, delay: settings.tooltipDelay }}>
-                <HoverTipHost layer={dialogs.dialog}>
-                  <AppLayout
-                    baseTheme={themeState.theme}
-                    layoutMode={layoutMode}
-                    repoPath={activeRepoPath}
-                    configInfo={props.configInfo}
-                    setup={guidedSetup}
-                    session={session}
-                    cacheScreenVisible={cacheScreenVisible}
-                    settings={settings}
-                    providers={providers}
-                    dialogs={dialogs}
-                    messages={messages}
-                    commandBar={commandBar}
-                    graph={graph}
-                    dashboard={dashboardController}
-                    keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
-                    run={{ reloadAll: handleReloadAll, fetchAll: handleFetchAll, pullAll: handlePullAll }}
-                    detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
-                  />
-                </HoverTipHost>
-              </TooltipSettingsContext.Provider>
+              <TallCommitBlocksContext.Provider value={settings.tallCommitBlocks}>
+                <TooltipSettingsContext.Provider value={{ enabled: settings.tooltips, delay: settings.tooltipDelay }}>
+                  <HoverTipHost layer={dialogs.dialog}>
+                    <AppLayout
+                      baseTheme={themeState.theme}
+                      layoutMode={layoutMode}
+                      repoPath={activeRepoPath}
+                      configInfo={props.configInfo}
+                      setup={guidedSetup}
+                      session={session}
+                      cacheScreenVisible={cacheScreenVisible}
+                      settings={settings}
+                      providers={providers}
+                      dialogs={dialogs}
+                      messages={messages}
+                      commandBar={commandBar}
+                      graph={graph}
+                      dashboard={dashboardController}
+                      keys={{ onEnter: onFooterEnter, onEscape: onFooterEscape }}
+                      run={{ reloadGraph, fetchAll: handleFetchAll, pullAll: handlePullAll }}
+                      detail={{ navRef: detailNavRef, providerProps: providerDetailProps }}
+                    />
+                    <SelectionCopy />
+                  </HoverTipHost>
+                </TooltipSettingsContext.Provider>
+              </TallCommitBlocksContext.Provider>
             </AppStateContext.Provider>
           </ThemeContext.Provider>
         </GraphColumnsContext.Provider>

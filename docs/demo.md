@@ -74,13 +74,14 @@ Steps are separated by spaces or new lines. Quote text with spaces: `wait:"full 
 | `later:8d` / `later:3h` / `later:30m` | Moves the clock on at once, without waiting: what an age says days later (a stale Snyk scan). What the app draws next reads the new time. |
 | `click:TEXT` / `click:TEXT#2` / `click:X,Y` | Clicks the middle of the first (or second, up to the 1000th) place the text shows, or a cell (from `0,0`). A `#` inside quotes is part of the text: `click:"CI #812"`. |
 | `dblclick:TEXT` | Double-clicks it: two clicks at once, as `click:` points at it. Two `click:` steps are never one, as each step waits for the screen to settle. |
+| `drag:TEXT` / `drag:X,Y>X,Y` | Drags over the text, from its first column to its last, or from one cell to the other: what is dragged over is copied as the mouse is let go. |
 | `hover:TEXT` | Moves the mouse over the text. |
 | `scroll:down*5@TEXT` | Scrolls the wheel over the text, or over the middle of the screen without `@`. |
 | `sleep:MS` | Waits a fixed time, for things on a timer (up to 600000), and moves the clock on by that time. |
 
 The same play prints the same screens every run: the commits and the app's clock start at a fixed moment
 (2 March 2026, 09:30 UTC), and the clock stands still however long the run takes, so a slow machine shows the
-same ages. Only `sleep:` moves it, by exactly its time. Dates are shown in UTC, and long text in the selected row
+same ages. Only `sleep:` (by exactly its time) and `later:` move it. Dates are shown in UTC, and long text in the selected row
 stays still instead of scrolling sideways. So comparing before and after a change shows only what the change did:
 
 ```sh
@@ -187,7 +188,7 @@ Everything lives in `scripts/demo/`:
 | File | Role |
 |------|------|
 | `run.ts` | The launcher: reads the options, builds the folder, starts the app, removes the folder. |
-| `world.ts` | The folder: both repositories and their remotes, the config, the fake tools, and the app's environment (home, config, cache and temp all inside the folder, on every OS). |
+| `world.ts` | The folder: the repositories and their remotes, the config, the fake tools, and the app's environment (home, config, cache and temp all inside the folder, on every OS). |
 | `repositories.ts`, `history.ts` | The repositories' histories, and the importer that builds them in one `git fast-import`. |
 | `codebase.ts`, `logs.ts`, `random.ts` | The shop's files, the CI and cluster logs, and the seeded randomness they use. |
 | `scenario.ts` | The made-up GitHub, Jenkins and OpenShift data, per phase. |

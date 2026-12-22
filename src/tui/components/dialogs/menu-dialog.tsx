@@ -1,5 +1,11 @@
-import { MouseButton, type MouseEvent, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
-import { batch, createEffect, createSignal, For, on, Show, untrack } from "solid-js";
+import {
+  type BoxRenderable,
+  MouseButton,
+  type MouseEvent,
+  type Renderable,
+  type ScrollBoxRenderable,
+} from "@opentui/core";
+import { batch, createEffect, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import type { DashboardSettings } from "../../../core/dashboard-settings";
 import type { ProviderView } from "../../../core/provider-model";
 import { scrollDeltaFor } from "../../../core/scroll-window";
@@ -16,6 +22,7 @@ import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
 import type { RepoSettings } from "../../types/repo-settings";
+import { onClick } from "../../utils/click";
 import {
   scheduleScrollAfterLayout,
   scrollElementIntoView,
@@ -23,6 +30,7 @@ import {
   useScrollSchedule,
 } from "../../utils/scroll";
 import { scrolledCells } from "../../utils/terminal-text";
+import type { ListState } from "../dropdown-list";
 import { useHoverTip } from "../hover-tip";
 import { type KeyHintItem, KeyHintList } from "../key-hint";
 import MoreMarker from "../more-marker";
@@ -53,6 +61,8 @@ interface MenuDialogProps {
   onStartViewChange?: (view: ProviderView) => void;
   autoFastForward?: boolean;
   onAutoFastForwardChange?: (enabled: boolean) => void;
+  tallCommitBlocks?: boolean;
+  onTallCommitBlocksChange?: (enabled: boolean) => void;
   tooltips?: boolean;
   onTooltipsChange?: (enabled: boolean) => void;
   tooltipDelay?: number;
@@ -66,6 +76,8 @@ const MENU_TABS: readonly { id: MenuTab; label: string }[] = [
   { id: "providers", label: "Providers" },
   { id: "prompts", label: "Prompts" },
 ];
+/** The footer's word for a New row's draft that its list has already, as the guided setup's banner says it. */
+const ALREADY_LISTED = "Already listed";
 
 export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   const quit = useQuit();
@@ -118,6 +130,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     onStartViewChange: props.onStartViewChange,
     autoFastForward: () => props.autoFastForward,
     onAutoFastForwardChange: props.onAutoFastForwardChange,
+    tallCommitBlocks: () => props.tallCommitBlocks,
+    onTallCommitBlocksChange: props.onTallCommitBlocksChange,
     tooltips: () => props.tooltips,
     onTooltipsChange: props.onTooltipsChange,
     tooltipDelay: () => props.tooltipDelay,
@@ -151,6 +165,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   // ── Token edit mode (native OpenTUI input only while explicitly editing) ──
   const [editingIdx, setEditingIdx] = createSignal<number | null>(null);
+  /** The edited field's list: the footer says what ↓, Enter and Esc do with it. */
+  const [fieldList, setFieldList] = createSignal<ListState | null>(null);
+  const [typedAdded, setTypedAdded] = createSignal(false);
   const [editDraft, setEditDraft] = createSignal("");
   const [autoEditSuppressedIdx, setAutoEditSuppressedIdx] = createSignal<number | null>(null);
   const [pendingSelectionLabel, setPendingSelectionLabel] = createSignal<string | null>(null);
@@ -210,41 +227,74 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   const close = () => (editingIdx() == null ? props.onClose() : cancelEdit());
 
-  const rowMouse = (item: SettingItem, idx: () => number) => ({
-    onMouseOver: () => setHoveredItem(item),
-    onMouseOut: () => setHoveredItem(null),
-    onMouseDown: (event: MouseEvent) => {
-      if (event.button !== MouseButton.LEFT) return;
-      event.stopPropagation();
-      // Let the native input position its caret without restarting the draft. A list open on its row closes, as
-      // the click that opened it would close a menu.
-      if (editingIdx() === idx()) {
-        if (item.kind === "select") {
-          event.preventDefault();
-          cancelEdit();
+  /** The field edited, when it is a value on one line (not a prompt's lines, nor a list to choose from). */
+  const editedField = () => {
+    const idx = editingIdx();
+    const item = idx == null ? undefined : activeItems()[idx];
+    return item?.kind === "editable" && !item.multiline ? { item, idx: idx as number } : undefined;
+  };
+  /** The draft is an entry its list has already (New job's address or path listed): it is no draft to save. */
+  const draftListed = () => {
+    const edited = editedField();
+    if (!edited?.item.isDraftValid || edited.item.isDraftValid(editDraft())) return false;
+    if (typedAdded()) return true;
+    const entry = (value: string) => value.trim().replace(/\/+$/, "");
+    const draft = entry(editDraft());
+    const after = activeItems().slice(edited.idx + 1);
+    const stop = after.findIndex(row => row.kind !== "copyable" || !row.onForget);
+    const entries = stop < 0 ? after : after.slice(0, stop);
+    return !!draft && entries.some(row => row.kind === "copyable" && entry(row.get()) === draft);
+  };
+
+  /** A row clicked: the field edited is saved, the row selected, and it opens (an edit) or does what it does. */
+  const activateRow = (item: SettingItem, idx: number) =>
+    batch(() => {
+      // Saving a provider draft can rebuild/insert rows before the clicked target.
+      const matches = (candidate: SettingItem) =>
+        candidate.kind === item.kind &&
+        (candidate.kind === "branch" && item.kind === "branch"
+          ? candidate.name === item.name
+          : "label" in candidate && "label" in item && candidate.label === item.label);
+      const occurrence = activeItems().slice(0, idx).filter(matches).length;
+      if (!saveEdit()) return;
+      setPendingSelectionLabel(null);
+      const target = activeItems()
+        .map((candidate, index) => (matches(candidate) ? index : -1))
+        .filter(index => index >= 0)[occurrence];
+      if (!selectItem(target)) return;
+      if (item.kind === "editable" || item.kind === "select") startEdit();
+      else activateItem();
+    });
+
+  const rowMouse = (item: SettingItem, idx: () => number) => {
+    // As the mouse is let go, and not after a drag over the row: that copies its text.
+    const click = onClick(
+      up => {
+        up.stopPropagation();
+        activateRow(item, idx());
+      },
+      { stop: true },
+    );
+    return {
+      onMouseOver: () => setHoveredItem(item),
+      onMouseOut: () => setHoveredItem(null),
+      onMouseDown: (event: MouseEvent) => {
+        // Let the native input position its caret without restarting the draft. A list open on its row closes, as
+        // the click that opened it would close a menu.
+        if (event.button === MouseButton.LEFT && editingIdx() === idx()) {
+          event.stopPropagation();
+          if (item.kind === "select") {
+            event.preventDefault();
+            cancelEdit();
+          }
+          return;
         }
-        return;
-      }
-      event.preventDefault();
-      batch(() => {
-        // Saving a provider draft can rebuild/insert rows before the clicked target.
-        const matches = (candidate: SettingItem) =>
-          candidate.kind === item.kind &&
-          (candidate.kind === "branch" && item.kind === "branch"
-            ? candidate.name === item.name
-            : "label" in candidate && "label" in item && candidate.label === item.label);
-        const occurrence = activeItems().slice(0, idx()).filter(matches).length;
-        if (!saveEdit()) return;
-        setPendingSelectionLabel(null);
-        const target = activeItems()
-          .map((candidate, index) => (matches(candidate) ? index : -1))
-          .filter(index => index >= 0)[occurrence];
-        if (!selectItem(target)) return;
-        if (item.kind === "editable" || item.kind === "select") startEdit();
-        else activateItem();
-      });
-    },
-  });
+        click.onMouseDown(event);
+      },
+      onMouseDrag: click.onMouseDrag,
+      onMouseUp: click.onMouseUp,
+    };
+  };
 
   createEffect(() => {
     const targetLabel = pendingSelectionLabel();
@@ -352,8 +402,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
 
   // ── Scrollbox ref and auto-scroll into view ──────────────────────
   let scrollboxRef: ScrollBoxRenderable | undefined;
+  let dialogRef: BoxRenderable | undefined;
   const scrollMore = useScrollMore();
-  const itemRefs = new Map<SettingItem, Renderable>();
+  const itemRefs = new WeakMap<SettingItem, Renderable>();
   const selectedRef = () => {
     const idx = selectedItemIndex();
     const item = idx == null ? undefined : activeItems()[idx];
@@ -386,16 +437,21 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       return true;
     });
   };
-  // The screen resized while a prompt is edited: its cursor and counter stay in view.
-  createEffect(
-    on(
-      dimensions,
-      () => {
-        if (lastRows && editingIdx() != null) showRows(lastRows);
-      },
-      { defer: true },
-    ),
-  );
+  /**
+   * The Menu resized while a row is edited: a prompt's cursor and counter stay in view, a value on one line its row
+   * (Tab would save it unseen, and the wheel doesn't move the rows while it is edited). Told once laid out, not on the
+   * screen's new size: a slow machine draws later than a timer looks, at the rows' old places.
+   */
+  const rowsResized = () => {
+    if (editedField())
+      scheduleScrollAfterLayout(selectedSchedule, () => {
+        const edited = editedField();
+        const row = edited && itemRefs.get(edited.item);
+        return !scrollboxRef || !row || scrollElementIntoView(scrollboxRef, row, 0);
+      });
+    else if (lastRows && editingIdx() != null) showRows(lastRows);
+  };
+  onCleanup(() => scrollboxRef?.viewport.off("resize", rowsResized));
 
   // ── Rows ──────────────────────────────────────────────────────────
   const rowsView: MenuRowsView = {
@@ -414,11 +470,20 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     editDraft,
     setEditDraft,
     submitSelect,
+    submitEdit: value => {
+      setEditDraft(value);
+      saveEdit();
+    },
     cancelEdit,
     showRows,
     listBottom: () => (scrollboxRef ? scrollboxRef.screenY + scrollboxRef.height : undefined),
-    listTop: () => scrollboxRef?.screenY,
-    hoverTip: (target, text, note) => hoverTip(target, target && text ? { text, hint: note } : null),
+    // Its title and tabs too: a small screen's list covers them before it cuts its values (or its server's line).
+    listTop: () => (dialogRef ? dialogRef.screenY + 1 : undefined),
+    // None while a row is edited: it would cover the field's list or editor.
+    hoverTip: (target, text, note) =>
+      hoverTip(target, target && text && editingIdx() == null ? { text, hint: note } : null),
+    setFieldList,
+    setTypedAdded,
   };
 
   const footerHints = (): KeyHintItem[] => {
@@ -436,9 +501,20 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         { key: "ctrl+j", desc: " new line" },
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
+    // A field with a list: as the guided setup's, open ↑/↓ choose in it and Esc closes it, closed ↓ opens it. Open
+    // with none chosen (nothing matches), Enter saves what was typed: an entry listed already, nothing.
+    const list = fieldList();
+    const save: KeyHintItem[] = draftListed() ? [] : [{ key: "enter", desc: " save", onClick: saveEdit }];
+    if (editing != null && (list === "chosen" || list === "open"))
+      return [
+        ...(list === "chosen" ? [{ key: "enter", desc: " choose" }] : save),
+        { key: "↑/↓", desc: " navigate" },
+        { key: "esc", desc: " close list" },
+      ];
     if (editing != null)
       return [
-        { key: "enter", desc: " save", onClick: saveEdit },
+        ...save,
+        ...(fieldList() === "closed" ? [{ key: "↓", desc: " open list" }] : []),
         { key: "esc", desc: " cancel", onClick: cancelEdit },
       ];
     const idx = selectedItemIndex();
@@ -462,6 +538,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
   return (
     <DialogOverlay>
       <box
+        ref={box => {
+          dialogRef = box;
+        }}
         width={dialogWidth}
         height={dialogHeight()}
         backgroundColor={t().background}
@@ -489,6 +568,7 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           ref={box => {
             scrollboxRef = box;
             scrollMore.attach(box);
+            box.viewport.on("resize", rowsResized);
           }}
           flexGrow={1}
           flexShrink={1}
@@ -502,7 +582,11 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
             if (editing != null && activeItems()[editing]?.kind === "select") cancelEdit();
           }}
         >
-          <box flexDirection="column">
+          <box
+            flexDirection="column"
+            // A value edited on one line keeps its place: scrolled away, it would be typed in out of sight.
+            onMouseScroll={(event: MouseEvent) => editedField() && event.stopPropagation()}
+          >
             <For each={activeItems()}>
               {(item, itemIndex) => <MenuRow view={rowsView} item={item} index={itemIndex} />}
             </For>
@@ -511,9 +595,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
         {/* Context-aware footer */}
         <DialogFooter
           left={
-            <Show when={notSaved()} fallback={<MoreMarker text={scrollMore.more()} />}>
+            <Show when={draftListed() || notSaved()} fallback={<MoreMarker text={scrollMore.more()} />}>
               <text wrapMode="none" fg={t().error}>
-                {NOT_SAVED}
+                {draftListed() ? ALREADY_LISTED : NOT_SAVED}
               </text>
             </Show>
           }

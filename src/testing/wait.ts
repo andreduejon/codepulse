@@ -22,6 +22,12 @@ export interface Screen {
 
 const POLL_MS = 5;
 const DEFAULT_TIMEOUT_MS = 5_000;
+/**
+ * A poll this much later than asked means the process was stalled (a busy runner stopping it for seconds): the app
+ * couldn't run either, so that time doesn't count against the wait, up to the wait's own length again: an app that
+ * blocks itself still fails here, with what it waited for, not at the test's time limit.
+ */
+const STALL_MS = 250;
 /** Turns of the event loop `settle` gives: a chain of mocks resolving now, each step on its own turn. */
 const SETTLE_TURNS = 5;
 /** Frames `settle` draws at most: a layout measured in one frame and cut in the next needs two or three. */
@@ -77,7 +83,8 @@ export async function waitFor<T>(
   options: { timeoutMs?: number; what?: string } = {},
 ): Promise<Truthy<T>> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const deadline = performance.now() + timeoutMs;
+  const latest = performance.now() + 2 * timeoutMs;
+  let deadline = latest - timeoutMs;
   for (;;) {
     let failure: unknown;
     try {
@@ -93,7 +100,10 @@ export async function waitFor<T>(
       if (failure) throw failure;
       throw new Error(`Waited ${timeoutMs} ms for ${options.what ?? "the check to hold"}; it did not.`);
     }
+    const asked = performance.now();
     await new Promise(resolve => setTimeout(resolve, POLL_MS));
+    const late = performance.now() - asked - POLL_MS;
+    if (late > STALL_MS) deadline = Math.min(deadline + late, latest);
   }
 }
 

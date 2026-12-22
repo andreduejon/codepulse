@@ -77,6 +77,7 @@ Steps (inside --play, separated by spaces or new lines, quote text with spaces)
   size:WxH                resize (up to 1000x1000)
   advance                 move the world to its next phase
   click:TEXT  click:TEXT#2  click:X,Y  hover:TEXT  scroll:down*5@TEXT    mouse
+  drag:TEXT  drag:X,Y>X,Y   drag over a text or from one cell to another (copies it)
   sleep:MS                wait a fixed time (up to 600000)
 
 Example

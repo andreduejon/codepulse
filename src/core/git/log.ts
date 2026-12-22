@@ -279,6 +279,8 @@ export type FastForwardSkip =
 export interface FastForwardResult {
   moved: { branch: string; commits: number }[];
   skipped: FastForwardSkip[];
+  /** Git couldn't list the local branches (it failed, or timed out): none was looked at. */
+  unlisted?: boolean;
 }
 
 /**

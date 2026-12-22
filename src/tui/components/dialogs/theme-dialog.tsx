@@ -1,4 +1,4 @@
-import { MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
+import type { Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { SHIFT_JUMP } from "../../constants";
 import { themes as predefinedThemes, type Theme, themeNames, useTheme } from "../../context/theme";
@@ -6,6 +6,7 @@ import { useQuit } from "../../hooks/use-quit";
 import { useScrollMore } from "../../hooks/use-scroll-more";
 import { useTerminalDimensions } from "../../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../../keyboard/dispatcher";
+import { onClick } from "../../utils/click";
 import { scrollIndexedItemIntoView } from "../../utils/scroll";
 import { cutTo, FitText } from "../fit-text";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
@@ -260,14 +261,15 @@ export default function ThemeDialog(
                         backgroundColor={isHighlighted() ? t().backgroundElement : undefined}
                         onMouseOver={() => setHoveredTheme(opt.key)}
                         onMouseOut={() => setHoveredTheme(null)}
-                        onMouseDown={event => {
-                          if (event.button !== MouseButton.LEFT) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          setCursor(optIndex());
-                          setTheme(opt.key);
-                          selectTheme();
-                        }}
+                        // As the mouse is let go, and not after a drag over the row: that copies its text.
+                        {...onClick(
+                          () => {
+                            setCursor(optIndex());
+                            setTheme(opt.key);
+                            selectTheme();
+                          },
+                          { stop: true },
+                        )}
                       >
                         <FitText fg={isHighlighted() ? t().accent : t().foreground}>
                           {width => cutTo(opt.name, width)}

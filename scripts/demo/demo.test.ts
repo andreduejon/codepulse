@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { removeFolder } from "../../src/testing/remove-folder";
 import { waitFor } from "../../src/testing/wait";
-import { END_TO_END_PLAY, keptScreens, screenDifferences, withoutDemoFolder } from "./golden";
+import { END_TO_END_PLAY, keptScreens, playOnce, screenDifferences, withoutDemoFolder } from "./golden";
 import { parseDemoOptions } from "./options";
 import { buildWorld, installFakeCli } from "./world";
 
@@ -121,6 +121,18 @@ describe("bun run demo --play", () => {
       expect(result.stdout).not.toContain("=== shot");
       expect(result.stdout).toContain("Graph");
       expect(contents(user.temp)).toEqual([]);
+    },
+    { timeout: 120_000 },
+  );
+
+  atOnce(
+    "a golden play past its time limit is stopped, and says so",
+    async () => {
+      // Stopped wherever it is by then: a play starts in 15 to 30 s on a loaded Windows runner.
+      const result = await playOnce({ args: ["--play", "shot sleep:600000 shot"] }, undefined, 5_000);
+      expect(result.code).toBe(124);
+      expect(result.stdout).not.toContain("=== shot 2");
+      expect(result.stderr).toContain("The play took more than 5 s and was stopped.");
     },
     { timeout: 120_000 },
   );

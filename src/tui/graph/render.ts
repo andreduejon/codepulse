@@ -200,16 +200,17 @@ export function renderConnectorRow(row: GraphRow, opts: RenderOptions = {}): Gra
  *
  * The connectors array is pre-built by buildGraph — one entry per column.
  *
- * @param asCommitRow - The row stands in for the commit's own row (the last
- *   fan-out row of a commit without connections): its node column draws the
- *   commit's █ block. Rows above the commit draw a ├ / ┤ junction there, so a
- *   commit with many branches stays one block instead of a tall bar.
+ * @param drawsBlock - The node column draws the commit's █ block: the row
+ *   stands in for the commit's own row (the last fan-out row of a commit
+ *   without connections), or every row does (Tall blocks, a tall bar).
+ *   Otherwise it draws a ├ / ┤ junction there, so a commit with many branches
+ *   stays one block.
  */
 export function renderFanOutRow(
   fanOutConnectors: Connector[],
   opts: RenderOptions = {},
   nodeColumn?: number,
-  asCommitRow = false,
+  drawsBlock = false,
 ): GraphChar[] {
   const padToColumns = opts.padToColumns;
   const result: GraphChar[] = [];
@@ -224,7 +225,7 @@ export function renderFanOutRow(
     if (c.column >= maxCol) maxCol = c.column + 1;
   }
 
-  // The commit's own row uses █ at the node column. Rows above it, and other
+  // A row drawing the block uses █ at the node column. Other rows, and other
   // columns (e.g. absorbed merge connectors), use ├/┤ so they don't look like
   // another commit.
   const nodeConfig: ConnectorGlyphConfig = {
@@ -245,8 +246,8 @@ export function renderFanOutRow(
       continue;
     }
 
-    // █ only at the node column of the commit's own row; ├/┤ everywhere else
-    const config = asCommitRow && (nodeColumn === undefined || col === nodeColumn) ? nodeConfig : mergeConfig;
+    // █ only at the node column of a row drawing the block; ├/┤ everywhere else
+    const config = drawsBlock && (nodeColumn === undefined || col === nodeColumn) ? nodeConfig : mergeConfig;
 
     if (!renderConnectorGlyphs(connectors, col, byCol, result, opts, config)) {
       result.push({ char: "  ", color: getBaseColor(col, opts) });

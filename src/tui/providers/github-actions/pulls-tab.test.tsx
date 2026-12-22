@@ -5,7 +5,7 @@ import type { GitHubPullRequest } from "../../../core/github/types";
 import { deferred, makeNavRef } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { settle } from "../../../testing/wait";
+import { settle, waitForFrame } from "../../../testing/wait";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { type GitHubDetailSource, githubPullsDetail } from "./detail-entry";
@@ -312,14 +312,14 @@ test("a pull request's mark says its state under the mouse, in the legend's word
       withTips: true,
     }),
     async t => {
-      const hover = async (mark: string) => {
+      const hover = async (mark: string, shows: string) => {
         const y = t.rows().findIndex(line => line.trimEnd().endsWith(mark));
         await t.mockMouse.moveTo(t.rows()[y]?.lastIndexOf(mark) ?? 0, y);
-        await t.renderOnce();
-        return t.frame();
+        // Its tooltip: on a slow runner a frame later.
+        await waitForFrame(t, shows);
       };
-      expect(await hover("✓")).toContain("│ merged │");
-      expect(await hover("◀")).toContain("│ draft │");
+      await hover("✓", "│ merged │");
+      await hover("◀", "│ draft │");
     },
   );
 });

@@ -7,24 +7,25 @@ import { type Accessor, createEffect, createMemo, createSignal, untrack } from "
 import type { AppPorts } from "../../core/app-ports";
 import { dashboardSettings } from "../../core/dashboard-settings";
 import type { ProviderView } from "../../core/provider-model";
-import { type CodepulseConfig, type ProviderSection, providerSettings } from "../../core/settings/config";
+import type { CodepulseConfig, ProviderSection } from "../../core/settings/config";
 import { type SettingsSection, settingsChanges } from "../../core/settings/provider-section";
-import { copySources, sharedValueSuggestions } from "../../core/settings/suggestions";
+import { copySources } from "../../core/settings/suggestions";
 import { type TokenSettings, tokenCommandOf, tokenCommandRequirements } from "../../core/token";
 import type { CopySource, GuidedSetupValues, SetupProvider } from "../components/guided-setup/model";
 import type { AppActions, AppState } from "../context/state";
 import { type createThemeState, themeNames } from "../context/theme";
 import type { AnyProviderModule, ProviderSetup } from "../providers/module";
 import type { TokenChecks } from "../providers/shared/menu-rows";
+import { lookupOf, sharedSuggestions } from "../settings/provider-suggestions";
 import {
   applyPreferences,
-  changesNeedReload,
   livePreferenceStore,
   type PreferenceChoices,
   preferencesIn,
   readPreferences,
 } from "../settings/repository-preferences";
 import type { RepoSettings } from "../types/repo-settings";
+import { isSameRepo } from "../utils/group-repos";
 import type { AppLayoutProps } from "./layout";
 import { resolvedSettings } from "./repo-settings";
 
@@ -66,7 +67,7 @@ export interface GuidedSetupControllerOptions {
   repoPath: Accessor<string>;
   /** What opening it from the app closes first: the dialog it was opened from. */
   closeDialog: () => void;
-  /** Reload as `R` does: after a Save whose preferences the graph reads again. */
+  /** The settings and the graph read again, after every Save: as `:reload` does, without the providers' reload. */
   reloadAll: () => void;
 }
 
@@ -85,6 +86,8 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
     setMaxCount: actions.setMaxCount,
     showAllBranches: state.showAllBranches,
     setShowAllBranches: actions.setShowAllBranches,
+    tallCommitBlocks: settings.tallCommitBlocks,
+    setTallCommitBlocks: settings.setTallCommitBlocks,
     autoRefreshInterval: state.autoRefreshInterval,
     setAutoRefreshInterval: actions.setAutoRefreshInterval,
     autoFetchInterval: state.autoFetchInterval,
@@ -107,8 +110,8 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
     startViews: state.providers.set.views().map(view => ({ id: view, name: state.providers.set.displayName(view) })),
   });
   /**
-   * The tokens as the setup reads them: whether a variable is set, nothing about a command. It runs after Save, not
-   * before: nothing the setup shows asks a server or runs a program.
+   * The tokens as the setup's rows read them: whether a variable is set, nothing about a command. A row runs it only as
+   * its list reads from the server (New job's): nothing else in the setup asks a server or runs a program.
    */
   const tokens: TokenChecks = { isSet: ports.system.tokens.isSet, failure: () => null, ran: () => false };
   /**
@@ -148,7 +151,7 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
   const others = createMemo(() => {
     if (!open.open()) return { others: [], configs: new Map<string, CodepulseConfig>() };
     return untrack(() => {
-      const list = settingsPort.knownRepos().filter(repo => repo.path !== repoPath());
+      const list = settingsPort.knownRepos().filter(repo => !isSameRepo(repo.path, repoPath()));
       return { others: list, configs: settingsPort.loadMany(list.map(repo => repo.path)) };
     });
   });
@@ -156,7 +159,7 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
   const sources = createMemo((): CopySource[] => {
     const { others: list, configs } = others();
     return untrack(() =>
-      copySources(list, repoPath()).map(({ path, name }) => {
+      copySources(list, repoPath(), isSameRepo).map(({ path, name }) => {
         const config = configs.get(path) ?? {};
         return {
           name,
@@ -185,6 +188,8 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
           sections: [],
           explanations: {},
         };
+        const suggestions = (label: string, group: string) =>
+          sharedSuggestions(module, label, { list, configs }, path, group);
         return {
           id: definition.id,
           name: definition.displayName,
@@ -193,17 +198,14 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
             module.menuItems({ settings: draft, update, lastRefresh: () => "never", tokens, state }),
           setup,
           requirements: draft => requirements(module, draft),
-          suggestions: (label, group) => {
-            const suggest = setup.suggest?.[label];
-            return suggest
-              ? sharedValueSuggestions(
-                  list,
-                  path,
-                  repo => suggest(providerSettings(configs.get(repo.path) ?? {}, definition) ?? {}),
-                  group,
-                )
-              : [];
-          },
+          suggestions,
+          lookup: (label, draft, repo) =>
+            lookupOf(module, ports.providers, label, draft, {
+              path,
+              remoteUrl: state.remoteUrl(),
+              ...repo,
+              others: () => ({ list, configs }),
+            }),
         };
       });
     });
@@ -219,7 +221,7 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
     /** Each provider changed: what changed in its section, as the Menu writes it. */
     const changedProviders = modules.flatMap(module => {
       const next = values.providers[module.definition.id];
-      return next ? [{ module, next, changes: settingsChanges(settings.of(module.definition)(), next) }] : [];
+      return next ? [{ module, changes: settingsChanges(settings.of(module.definition)(), next) }] : [];
     });
     const written = settingsPort.write(
       {
@@ -233,20 +235,19 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
               ),
             }
           : {}),
-        ...(values.dashboard ? { dashboard: values.dashboard } : {}),
+        // Only what changed: another window's Days or Mode, written since this one read them, stay.
+        ...(values.dashboard ? { dashboard: settingsChanges(settings.dashboard(), values.dashboard) } : {}),
       } as CodepulseConfig,
       path,
     );
     if (!written) return false;
-    for (const { module, next } of changedProviders) settings.set(module.definition, next);
     if (values.dashboard) settings.setDashboard(values.dashboard);
     if (open.open()?.firstRun) settingsPort.backfill(path);
     open.close();
-    // Each changed one as the Menu changes it. The graph reads again for its own (Page size, Show all branches), and
-    // the group and app name come back with the settings.
+    // Each changed one as the Menu changes it. The providers' settings, the group and app name come back with the
+    // settings, which the reload reads after marking the branches: Snyk scans no tip Git hasn't read again.
     applyPreferences(livePreferences, values.changed);
-    if (changesNeedReload(values.changed)) opts.reloadAll();
-    else settings.reload();
+    opts.reloadAll();
     return true;
   };
 

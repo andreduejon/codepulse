@@ -3,7 +3,10 @@ import { addDebugEvent, type DebugEventSource, redactDebugValue } from "../core/
 import { monotonicNow } from "../core/monotonic";
 
 export interface FetchWithRetryOptions {
+  /** The longest silence of the body, and the wait for the headers unless `headersTimeoutMs` is given. Infinity: none. */
   timeoutMs: number;
+  /** The longest wait for the headers, when it isn't `timeoutMs`: a stream that may stay quiet long still starts soon. */
+  headersTimeoutMs?: number;
   attempts: number;
   retryDelayMs: number;
   timeoutMessage: string;
@@ -43,7 +46,7 @@ export async function runLimited<T>(
 /**
  * A request with a timeout. The timeout and the caller's cancel cover the body too, not only the headers: a server can
  * send its headers and then stall. While the body arrives the timeout counts silence, so a large log that keeps coming
- * is read whole.
+ * is read whole. The wait for the headers can have a limit of its own (`headersTimeoutMs`).
  */
 export async function fetchWithTimeout(
   url: string,
@@ -52,7 +55,8 @@ export async function fetchWithTimeout(
 ): Promise<Response> {
   const ctrl = new AbortController();
   const timeout = () => ctrl.abort(new Error(opts.timeoutMessage));
-  let timer = setTimeout(timeout, opts.timeoutMs);
+  const arm = (ms: number) => (Number.isFinite(ms) ? setTimeout(timeout, ms) : undefined);
+  let timer = arm(opts.headersTimeoutMs ?? opts.timeoutMs);
   const externalSignal = init.signal;
   const onAbort = () => ctrl.abort(externalSignal?.reason);
   let finished = false;
@@ -75,6 +79,8 @@ export async function fetchWithTimeout(
     finish();
     throw error;
   }
+  clearTimeout(timer);
+  timer = arm(opts.timeoutMs);
   if (!res.body) {
     finish();
     return res;
@@ -90,7 +96,7 @@ export async function fetchWithTimeout(
           return;
         }
         clearTimeout(timer);
-        timer = setTimeout(timeout, opts.timeoutMs);
+        timer = arm(opts.timeoutMs);
         controller.enqueue(chunk.value);
       } catch (error) {
         finish();

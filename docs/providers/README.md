@@ -27,7 +27,7 @@ row has no mark until it has run). Its first line of output is the token, kept i
 memory only, and shared by every provider and repository with the same command. It
 runs again after a server refuses the token (401). One that gave no token gives
 none again until Reload (Reload commit, `:reload`, `f`, or Rescan commit for
-Snyk), so a password manager asks once, not at every refresh: sign in to the tool,
+Snyk) or a server's list opens in the setup, so a password manager asks once, not at every refresh: sign in to the tool,
 then Reload. The provider's banner says why there is no token, without what looks
 like a secret in the command's error output: `GitHub unavailable. No token from
 gh: not logged in. Sign in, then Reload.` **Requirements** at the end of Menu →

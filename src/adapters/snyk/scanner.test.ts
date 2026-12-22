@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { chmod, copyFile, mkdir, mkdtemp, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { basename, delimiter, dirname, join } from "node:path";
 import { ProviderAuthError } from "../../core/provider-failure";
 import { SNYK_BANNER } from "../../core/snyk/banner";
 import type { SnykDependencyGraph, SnykScanResult } from "../../core/snyk/types";
@@ -334,9 +334,11 @@ process.exit(1);
   });
 
   test.each([
-    { rescan: true, kept: false },
-    { rescan: false, kept: true },
-  ])("a partial result replaces a complete snapshot only on a manual rescan (%o)", async ({ rescan, kept }) => {
+    { force: true, replace: true, kept: false },
+    // A stale rescan bypasses the cache, but keeps the complete snapshot.
+    { force: true, replace: false, kept: true },
+    { force: false, replace: false, kept: true },
+  ])("a partial result replaces a complete snapshot only on a manual rescan (%o)", async ({ force, replace, kept }) => {
     const cacheRoot = await root();
     const cache = new SnykCache({ root: cacheRoot });
     const complete: SnykScanResult = {
@@ -361,12 +363,12 @@ process.exit(1);
         },
       ],
     };
-    // A manual rescan starts over a cached snapshot; otherwise another instance writes one during the scan.
-    if (rescan) await cache.write("/repo", complete);
+    // A forced scan starts over a cached snapshot; otherwise another instance writes one during the scan.
+    if (force) await cache.write("/repo", complete);
     const runner: SnykCommandRunner = async command => {
       if (command[1] === "rev-parse") return { stdout: SHA, exitCode: 0 };
       if (command[0] === "snyk") {
-        if (!rescan) await cache.write("/repo", complete);
+        if (!force) await cache.write("/repo", complete);
         return {
           stdout: JSON.stringify([{ error: "unsupported project" }, { projectName: "working", vulnerabilities: [] }]),
           exitCode: 2,
@@ -375,7 +377,7 @@ process.exit(1);
       return { stdout: "", exitCode: 0 };
     };
 
-    const scan = scanSnykCommit({ repoPath: "/repo", sha: SHA, force: rescan }, { cacheRoot, runCommand: runner });
+    const scan = scanSnykCommit({ repoPath: "/repo", sha: SHA, force, replace }, { cacheRoot, runCommand: runner });
     if (kept) {
       await expect(scan).rejects.toThrow("Partial scan. Kept last complete snapshot.");
       expect(await cache.read("/repo", SHA)).toEqual(complete);
@@ -409,6 +411,94 @@ process.exit(1);
 
     expect(result).toMatchObject({ partial: true, failedProjects: 1, counts: { high: 1 } });
     expect(await new SnykCache({ root: cacheRoot }).read("/repo", SHA)).toEqual(result);
+  });
+
+  test("a complete scan another scan stores while this one writes its partial result is kept", async () => {
+    const cacheRoot = await root();
+    const cache = new SnykCache({ root: cacheRoot });
+    const complete: SnykScanResult = {
+      sha: SHA,
+      scannedAt: "2026-09-10T10:00:00.000Z",
+      counts: { critical: 0, high: 0, medium: 0, low: 0 },
+      findings: [],
+      includesDev: true,
+      dependencyProjects: [],
+    };
+    let scanned = false;
+    let stored = false;
+    /** The other scan stores its result once this one has scanned: after any look at the cache it took, before its write. */
+    const storeOther = async () => {
+      if (!scanned || stored) return;
+      stored = true;
+      await cache.write("/repo", complete);
+    };
+    const read = SnykCache.prototype.read;
+    const mergeMany = SnykCache.prototype.mergeMany;
+    const readSpy = spyOn(SnykCache.prototype, "read").mockImplementation(async function (this: SnykCache, ...args) {
+      const value = await read.apply(this, args);
+      await storeOther();
+      return value;
+    });
+    const mergeSpy = spyOn(SnykCache.prototype, "mergeMany").mockImplementation(async function (
+      this: SnykCache,
+      ...args: Parameters<typeof mergeMany>
+    ) {
+      await storeOther();
+      return mergeMany.apply(this, args as never);
+    } as never);
+    const runner: SnykCommandRunner = async command => {
+      if (command[1] === "rev-parse") return { stdout: SHA, exitCode: 0 };
+      if (command[0] === "snyk") {
+        scanned = true;
+        return {
+          stdout: JSON.stringify([{ error: "unsupported project" }, { projectName: "working", vulnerabilities: [] }]),
+          exitCode: 2,
+        };
+      }
+      return { stdout: "", exitCode: 0 };
+    };
+    try {
+      // An automatic scan, of September 9.
+      const scan = scanSnykCommit(
+        { repoPath: "/repo", sha: SHA, replace: false },
+        { cacheRoot, runCommand: runner, now: () => new Date("2026-09-09T10:00:00.000Z") },
+      );
+      await expect(scan).rejects.toThrow(SNYK_BANNER.partialRescan);
+    } finally {
+      readSpy.mockRestore();
+      mergeSpy.mockRestore();
+    }
+    expect(stored).toBe(true);
+    expect(await cache.read("/repo", SHA)).toEqual(complete);
+  });
+
+  test("a complete scan losing to a newer one another window stored returns the stored scan", async () => {
+    const cacheRoot = await root();
+    const cache = new SnykCache({ root: cacheRoot });
+    const newer: SnykScanResult = {
+      sha: SHA,
+      scannedAt: "2026-09-10T10:00:00.000Z",
+      counts: { critical: 0, high: 0, medium: 0, low: 0 },
+      findings: [],
+      includesDev: true,
+      dependencyProjects: [],
+    };
+    const runner: SnykCommandRunner = async command => {
+      if (command[1] === "rev-parse") return { stdout: SHA, exitCode: 0 };
+      if (command[0] === "snyk") {
+        await cache.write("/repo", newer);
+        return { stdout: JSON.stringify({ projectName: "working", vulnerabilities: [] }), exitCode: 0 };
+      }
+      return { stdout: "", exitCode: 0 };
+    };
+
+    const result = await scanSnykCommit(
+      { repoPath: "/repo", sha: SHA, force: true, replace: true },
+      { cacheRoot, runCommand: runner, now: () => new Date("2026-09-09T10:00:00.000Z") },
+    );
+
+    expect(result).toEqual(newer);
+    expect(await cache.read("/repo", SHA)).toEqual(newer);
   });
 
   test("converts Bun only in the worktree, scans sequentially with dev dependencies and caches graphs", async () => {
@@ -1356,7 +1446,7 @@ setInterval(() => {}, 1000);
     expect(commands.some(command => command.slice(0, 4).join(" ") === "git worktree remove --force")).toBe(true);
   });
 
-  test("removes only scan worktrees whose codepulse process is gone", async () => {
+  test("removes only scan worktrees in the temporary folder whose codepulse process is gone", async () => {
     const testRoot = await root();
     const repoPath = join(testRoot, "repo");
     await mkdir(repoPath);
@@ -1367,19 +1457,50 @@ setInterval(() => {}, 1000);
     );
     const exited = Bun.spawn(["git", "--version"], { stdout: "ignore" });
     await exited.exited;
-    const orphan = join(testRoot, `codepulse-snyk-${exited.pid}-old`, "worktree");
-    const live = join(testRoot, `codepulse-snyk-${process.ppid}-now`, "worktree");
+    const scanRoot = async (pid: number) => {
+      const path = await mkdtemp(join(tmpdir(), `codepulse-snyk-${pid}-`));
+      roots.push(path);
+      return join(path, "worktree");
+    };
+    const orphan = await scanRoot(exited.pid);
+    const live = await scanRoot(process.ppid);
+    // Named like a scan's, but not in the temporary folder: not the scanner's to remove.
+    const elsewhere = join(testRoot, `codepulse-snyk-${exited.pid}-elsewhere`, "worktree");
     const user = join(testRoot, "user-worktree");
-    for (const path of [orphan, live, user]) await runLocal(["git", "worktree", "add", "--detach", path], repoPath);
+    for (const path of [orphan, live, elsewhere, user])
+      await runLocal(["git", "worktree", "add", "--detach", path], repoPath);
 
     await removeOrphanedScanWorktrees(repoPath);
 
     const listed = await runLocal(["git", "worktree", "list", "--porcelain"], repoPath);
-    expect(listed).not.toContain(`codepulse-snyk-${exited.pid}-old`);
-    expect(listed).toContain(`codepulse-snyk-${process.ppid}-now`);
+    expect(listed).not.toContain(basename(dirname(orphan)));
+    expect(listed).toContain(basename(dirname(live)));
+    expect(listed).toContain(`codepulse-snyk-${exited.pid}-elsewhere`);
     expect(listed).toContain("user-worktree");
     await expect(stat(dirname(orphan))).rejects.toMatchObject({ code: "ENOENT" });
     expect((await stat(live)).isDirectory()).toBe(true);
+    expect((await stat(elsewhere)).isDirectory()).toBe(true);
+  });
+
+  test("leaves an orphaned scan worktree Git refuses to remove as it is", async () => {
+    const exited = Bun.spawn(["git", "--version"], { stdout: "ignore" });
+    await exited.exited;
+    const scanRoot = await mkdtemp(join(tmpdir(), `codepulse-snyk-${exited.pid}-`));
+    roots.push(scanRoot);
+    const worktree = join(scanRoot, "worktree");
+    await mkdir(worktree);
+    await writeFile(join(worktree, "changed.txt"), "the user's change");
+    const commands: string[][] = [];
+    const runner: SnykCommandRunner = async command => {
+      commands.push(command);
+      if (command[2] === "list") return { stdout: `worktree ${await realpath(worktree)}\nlocked\n`, exitCode: 0 };
+      return { stdout: "", stderr: "fatal: cannot remove a locked working tree", exitCode: 128 };
+    };
+
+    await removeOrphanedScanWorktrees("/repo", runner);
+
+    expect(commands.some(command => command.slice(0, 3).join(" ") === "git worktree remove")).toBe(true);
+    expect(await readFile(join(worktree, "changed.txt"), "utf8")).toBe("the user's change");
   });
 });
 

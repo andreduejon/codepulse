@@ -1,12 +1,16 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp } from "node:fs/promises";
+import { afterEach, describe, expect, mock, test } from "bun:test";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isSnykScanResult } from "../../core/snyk/parser";
+import { createSnykService, type SnykServicePorts } from "../../core/snyk/service";
 import type { SnykDependencyGraph, SnykScanResult } from "../../core/snyk/types";
 import { removeFolder } from "../../testing/remove-folder";
+import { fixedTokens } from "../../testing/tokens";
+import { settle, waitFor } from "../../testing/wait";
 import { decodeBody, encodeBody } from "../cache/frames";
-import { closeProviderCaches, providerCacheDatabase } from "../cache/sha-sqlite-cache";
+import { closeProviderCaches, ProviderCacheRegistry, providerCacheDatabase } from "../cache/sha-sqlite-cache";
+import { snykAdapters } from "./adapters";
 import { SnykCache } from "./cache";
 
 const roots: string[] = [];
@@ -193,6 +197,62 @@ describe("SnykCache", () => {
     expect(await cache.read("/repo", shas[0])).not.toBeNull();
     expect(await cache.read("/repo", shas[1])).toBeNull();
     expect(await cache.read("/repo", newest)).not.toBeNull();
+  });
+
+  test("a cache that can't be read starts no automatic scan of a branch's tip: a failed read isn't a missing scan", async () => {
+    // Its folder is a file: the database can't open.
+    const unreadable = join(await cacheRoot(), "cache");
+    await writeFile(unreadable, "");
+    const adapters = snykAdapters(unreadable, new ProviderCacheRegistry());
+    const reads: Promise<unknown>[] = [];
+    const scan = mock(async () => result("a".repeat(40)));
+    const nothing = () => {};
+    const service = createSnykService({
+      app: {
+        repoPath: () => "/repo",
+        graphRows: () => [],
+        badges: () => new Map(),
+        status: () => ({ kind: "idle" }),
+        setStatus: nothing,
+        setBadges: nothing,
+        noteSuccess: nothing,
+        suspended: () => false,
+        view: () => "git",
+      },
+      config: () => ({
+        enabled: true,
+        tokenEnvVar: "SNYK_TOKEN",
+        autoScanBranches: ["main"],
+        maxCachedScans: 50,
+        staleAfterDays: 7,
+        rescanStale: false,
+      }),
+      token: fixedTokens(),
+      scan: scan as unknown as SnykServicePorts["scan"],
+      scanWorkingTree: adapters.scanWorkingTree,
+      workingTreeFingerprint: adapters.workingTreeFingerprint,
+      readSummaries: async () => [],
+      readCache: (...args) => {
+        const read = adapters.readCache(...args);
+        reads.push(read);
+        return read;
+      },
+      onResultsChange: nothing,
+      onScanningChange: nothing,
+      onWorkChange: nothing,
+      onBackgroundError: nothing,
+    });
+    try {
+      service.autoScanTips("/repo", [{ name: "main", isRemote: false, lastCommitHash: "a".repeat(40) }]);
+      await waitFor(() => reads.length > 0);
+      await Promise.allSettled(reads);
+      await settle();
+      expect(scan).not.toHaveBeenCalled();
+      // A tab's read of it reads as no scan, as before.
+      expect(await adapters.readCache("/repo", "a".repeat(40), { touch: false })).toBeNull();
+    } finally {
+      service.dispose();
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 import { afterEach, expect, spyOn, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRoot, createSignal } from "solid-js";
@@ -193,6 +193,108 @@ test(
   GIT_TIMEOUT,
 );
 
+/** Runs `git rebase --continue` after the conflict in file.txt, as someone would. */
+async function continueRebase(cwd: string) {
+  await writeFile(join(cwd, "file.txt"), "resolved\n");
+  await git(cwd, "add", "file.txt");
+  return Bun.spawnSync(["git", "rebase", "--continue"], {
+    cwd,
+    env: { ...process.env, GIT_EDITOR: "true", GIT_COMMITTER_NAME: "T", GIT_COMMITTER_EMAIL: "t@example.test" },
+  });
+}
+
+test.each([
+  ["this worktree", false],
+  ["a linked worktree", true],
+])(
+  "never moves a branch a rebase paused in %s will move back to: `git rebase --continue` must still work",
+  async (_, linked) => {
+    const { root, local, push, head } = await setup();
+    const other = join(root, "other");
+    await commit(local, "mine");
+    await git(local, "push", "-q", "origin", "main");
+    await git(other, "fetch", "-q");
+    await push("dev", "dev work");
+    await push("main", ["merged", "merged.txt"]);
+    let rebasing = local;
+    if (linked) {
+      await git(local, "switch", "-q", "dev");
+      rebasing = join(root, "main-worktree");
+      await git(local, "worktree", "add", "-q", rebasing, "main");
+    }
+    // main's own commit meets dev's change to the same file: the rebase stops, main is behind origin/main meanwhile.
+    expect((await runGit(rebasing, ["rebase", "origin/dev"])).exitCode).not.toBe(0);
+    const before = await head("main");
+
+    const result = await fastForwardBranches(local);
+    expect(result.skipped).toEqual([
+      { branch: "main", reason: "failed", detail: "A rebase of it is paused. Branch left unchanged." },
+    ]);
+    expect(await head("main")).toBe(before);
+    const resumed = await continueRebase(rebasing);
+    expect(resumed.stderr.toString()).not.toContain("cannot lock ref");
+    expect(resumed.exitCode).toBe(0);
+  },
+  GIT_TIMEOUT,
+);
+
+test(
+  "never moves a branch lower in a stack a paused `git rebase --update-refs` will move",
+  async () => {
+    const { root, local, push, head } = await setup();
+    await git(join(root, "other"), "push", "-q", "origin", "main:lower");
+    await push("lower", "lower 1");
+    await git(local, "branch", "--track", "lower", "origin/lower");
+    await git(local, "switch", "-q", "-c", "upper", "lower");
+    await commit(local, "upper 1", "upper.txt");
+    await push("lower", ["lower 2", "lower.txt"]);
+    await push("main", "merged");
+    // lower 1 meets main's change to the same file: the rebase stops with lower in its update-refs.
+    expect((await runGit(local, ["rebase", "--update-refs", "origin/main"])).exitCode).not.toBe(0);
+    const before = await head("lower");
+
+    expect(await fastForwardBranches(local)).toEqual({
+      moved: [{ branch: "main", commits: 1 }],
+      skipped: [{ branch: "lower", reason: "failed", detail: "A rebase of it is paused. Branch left unchanged." }],
+    });
+    expect(await head("lower")).toBe(before);
+    const resumed = await continueRebase(local);
+    expect(resumed.stderr.toString()).not.toContain("cannot lock ref");
+    expect(resumed.exitCode).toBe(0);
+  },
+  GIT_TIMEOUT,
+);
+
+test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  "leaves a branch alone when it can't read a paused rebase's state",
+  async () => {
+    const { root, local, push, head } = await setup();
+    const other = join(root, "other");
+    await commit(local, "mine");
+    await git(local, "push", "-q", "origin", "main");
+    await git(other, "fetch", "-q");
+    await push("dev", "dev work");
+    await push("main", ["merged", "merged.txt"]);
+    expect((await runGit(local, ["rebase", "origin/dev"])).exitCode).not.toBe(0);
+    const headName = join(local, ".git", "rebase-merge", "head-name");
+    await chmod(headName, 0o000);
+    const before = await head("main");
+
+    const result = await fastForwardBranches(local);
+    await chmod(headName, 0o644);
+    const unchecked = { reason: "failed", detail: "Could not check other worktrees. Branch left unchanged." } as const;
+    expect(result).toEqual({
+      moved: [],
+      skipped: [
+        { branch: "dev", ...unchecked },
+        { branch: "main", ...unchecked },
+      ],
+    });
+    expect(await head("main")).toBe(before);
+  },
+  GIT_TIMEOUT,
+);
+
 test(
   "never moves a branch backwards when its remote branch goes back while the others move (a fetch in another window)",
   async () => {
@@ -311,6 +413,80 @@ test(
       spy.mockRestore();
     }
     expect({ main: await head("main"), other: await head("other") }).toEqual(before);
+  },
+  GIT_TIMEOUT,
+);
+
+test(
+  "a branch another worktree checks out while it runs is left alone: the worktrees are read again before it moves",
+  async () => {
+    const { root, local, push, head } = await setup();
+    await push("dev", "dev work");
+    const devBefore = await head("dev");
+    const run = commands.runGit;
+    // Right after the commits to move are counted, another terminal checks dev out in a worktree.
+    const spy = spyOn(commands, "runGit").mockImplementation(async (...args) => {
+      const result = await run(...args);
+      if (args[1][0] === "rev-list") await run(local, ["worktree", "add", "-q", join(root, "dev-worktree"), "dev"]);
+      return result;
+    });
+    try {
+      expect(await fastForwardBranches(local)).toEqual({
+        moved: [],
+        skipped: [{ branch: "dev", reason: "other-worktree" }],
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await head("dev")).toBe(devBefore);
+  },
+  GIT_TIMEOUT,
+);
+
+test(
+  "says so when Git can't list the local branches (it timed out), instead of reporting them up to date",
+  async () => {
+    const { local, push, head } = await setup();
+    await push("main", "merged");
+    const before = await head("main");
+    const run = commands.runGit;
+    const spy = spyOn(commands, "runGit").mockImplementation(async (...args) =>
+      args[1][0] === "for-each-ref"
+        ? { stdout: "", stderr: "git for-each-ref timed out after 60 s", exitCode: 124 }
+        : run(...args),
+    );
+    try {
+      expect(await fastForwardBranches(local)).toEqual({ moved: [], skipped: [], unlisted: true });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await head("main")).toBe(before);
+  },
+  GIT_TIMEOUT,
+);
+
+test(
+  "leaves the other branches alone when Git can't list the worktrees: one may have them checked out",
+  async () => {
+    const { local, push, head } = await setup();
+    await push("main", "merged");
+    await push("dev", "dev work");
+    const devBefore = await head("dev");
+    const run = commands.runGit;
+    const spy = spyOn(commands, "runGit").mockImplementation(async (...args) =>
+      args[1][0] === "worktree" ? { stdout: "", stderr: "fatal: worktree list failed", exitCode: 1 } : run(...args),
+    );
+    try {
+      expect(await fastForwardBranches(local)).toEqual({
+        moved: [{ branch: "main", commits: 1 }],
+        skipped: [
+          { branch: "dev", reason: "failed", detail: "Could not check other worktrees. Branch left unchanged." },
+        ],
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await head("dev")).toBe(devBefore);
   },
   GIT_TIMEOUT,
 );

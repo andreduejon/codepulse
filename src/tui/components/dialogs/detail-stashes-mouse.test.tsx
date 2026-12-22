@@ -135,7 +135,8 @@ test("stash directory and header shifts route exact indices to cached stash diff
         (n): n is TextRenderable => n instanceof TextRenderable && n.plainText === label,
       );
       if (!node) throw new Error(`Missing stash row text: ${label}`);
-      expect(node.selectable).toBe(false);
+      // Its text can still be dragged over: a click activates the row, a drag copies.
+      expect(node.selectable).toBe(true);
       const visibleText = label.trim();
       const x = node.x + label.length - label.trimStart().length;
       expect(node.y).toBe(d.point("beta.ts").y);

@@ -1,4 +1,4 @@
-import { MouseButton, type ScrollBoxRenderable } from "@opentui/core";
+import type { ScrollBoxRenderable } from "@opentui/core";
 import { type Accessor, createEffect, createMemo, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { CommitInfo } from "../../core/dashboard/load";
@@ -10,6 +10,7 @@ import { markLegend } from "../dashboard/legend";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import type { TabNotice } from "../types/tab-notice";
+import { onClick } from "../utils/click";
 import { formatDateTime } from "../utils/date";
 import { sameList } from "../utils/same-list";
 import { DashboardEventText } from "./dashboard-event-text";
@@ -168,11 +169,9 @@ export function DashboardDetail(
                   flexDirection="column"
                   onMouseOver={() => setHoveredTab(tab.id)}
                   onMouseOut={() => setHoveredTab(null)}
-                  onMouseDown={mouse => {
-                    if (mouse.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                    mouse.preventDefault();
-                    props.onSelectTab?.(tab.id);
-                  }}
+                  {...onClick(() => {
+                    if (props.mouseEnabled?.() !== false) props.onSelectTab?.(tab.id);
+                  })}
                 >
                   <box border={["top"]} borderStyle="single" borderColor={line()} flexShrink={0} />
                   <box flexDirection="row" justifyContent="center" flexShrink={0}>
@@ -218,11 +217,9 @@ export function DashboardDetail(
                   }
                   onMouseOver={() => setActionHovered(true)}
                   onMouseOut={() => setActionHovered(false)}
-                  onMouseDown={mouse => {
-                    if (mouse.button !== MouseButton.LEFT || props.mouseEnabled?.() === false) return;
-                    mouse.preventDefault();
-                    props.onShowInGraph?.();
-                  }}
+                  {...onClick(() => {
+                    if (props.mouseEnabled?.() !== false) props.onShowInGraph?.();
+                  })}
                 >
                   <text flexGrow={1} fg={t().foreground} wrapMode="none">
                     {`Show in ${providers.displayName(event().source)}`}

@@ -6,10 +6,14 @@
 import { type Dirent, type FSWatcher, watch } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { RECENT_APPS, rememberRecent } from "../../core/recent";
 import { runGit } from "./repo-git";
 
-/** Each repository's Git folders, read once: the worktree's own (HEAD, index) and the shared one (refs, packs). */
-const folders = new Map<string, Promise<{ gitDir: string; commonDir: string } | null>>();
+/**
+ * Each repository's Git folders, read once: the worktree's own (HEAD, index) and the shared one (refs, packs). Only
+ * the last few repositories' (`RECENT_APPS`): an older one's are read again, with one Git process.
+ */
+let folders = new Map<string, Promise<{ gitDir: string; commonDir: string } | null>>();
 
 function gitFolders(repoPath: string) {
   let known = folders.get(repoPath);
@@ -21,7 +25,7 @@ function gitFolders(repoPath: string) {
     });
     // A failed read is asked again next time (a repository still being cloned).
     known.then(result => result === null && folders.delete(repoPath)).catch(() => folders.delete(repoPath));
-    folders.set(repoPath, known);
+    folders = rememberRecent(folders, repoPath, known, RECENT_APPS);
   }
   return known;
 }

@@ -47,6 +47,8 @@ export interface MountAppOptions {
   height?: number;
   /** Called when the app starts its loader, after the commits are set: a test reads or changes the state there. */
   onLoader?: (options: LoaderOptions) => void;
+  /** The graph read again (`:reload`, a changed Page size): nothing by default. */
+  loadData?: () => Promise<void>;
   /** More spies, restored with the others when the app is disposed of. */
   extraSpies?: () => Array<{ mockRestore(): void }>;
 }
@@ -95,7 +97,7 @@ export async function mountApp(opts: MountAppOptions = {}) {
       if (opts.detail) options.actions.setCommitDetail(opts.detail);
       options.actions.setLoading(false);
       opts.onLoader?.(options);
-      return { loadData: async () => {}, loadMoreData: async () => {}, handleFetch };
+      return { loadData: opts.loadData ?? (async () => {}), loadMoreData: async () => {}, handleFetch };
     }),
     ...(opts.extraSpies?.() ?? []),
   ];

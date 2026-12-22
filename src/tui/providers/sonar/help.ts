@@ -17,5 +17,8 @@ export const SONAR_HELP = providerHelpSection("Sonar", [
     "Auto refresh",
     "Look for new analyses and queued scans while the Sonar view or the Dashboard is shown. Options: off, 2m, 5m, 10m. Default 2m.",
   ],
-  ["New project", "Add a project by its exact key, as Sonar shows it on the project's page (2598_shop:web)."],
+  [
+    "New project",
+    "Add a project by its exact key, as Sonar shows it on the project's page (2598_shop:web). ↓ lists the keys in this repository's files and the server's projects named after it.",
+  ],
 ]);

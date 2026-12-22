@@ -7,7 +7,7 @@ import { resourceFromWatchObject } from "../../../core/openshift/resources";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../../core/openshift/types";
 import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { testRender } from "../../../testing/render";
-import { settle } from "../../../testing/wait";
+import { settle, waitForFrame } from "../../../testing/wait";
 import { HoverTipHost } from "../../components/hover-tip";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { createDetailMemory, type DetailMemory } from "../../hooks/detail-memory";
@@ -440,16 +440,16 @@ test("a resource's mark and its ! say what they mean under the mouse, in the leg
     lastSeen: "2026-03-02T09:20:00Z",
   };
   const t = await renderOpenShiftTab({ pods: [resource("Pod", "payments-api-6d2b-m9w3")], warnings: [warning] });
-  const hover = async (mark: string) => {
+  const hover = async (mark: string, shows: string) => {
     const lines = t.captureCharFrame().split("\n");
     const y = lines.findIndex(line => line.includes("m9w3"));
     await t.mockMouse.moveTo(lines[y]?.lastIndexOf(mark) ?? 0, y);
-    await t.settle();
-    return t.captureCharFrame();
+    // Its tooltip: on a slow runner a frame later.
+    await waitForFrame(t, shows);
   };
   try {
-    expect(await hover("✓")).toContain("│ passed │");
-    expect(await hover("!")).toContain("│ warning: its events are in the Events tab │");
+    await hover("✓", "│ passed │");
+    await hover("!", "│ warning: its events are in the Events tab │");
   } finally {
     await t.dispose();
   }

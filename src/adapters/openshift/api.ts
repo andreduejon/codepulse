@@ -36,7 +36,7 @@ import { isValidOpenShiftNamespace } from "../../core/openshift/validation";
 import type { OpenShiftWarning, OpenShiftWarningList } from "../../core/openshift/warnings";
 import { isOpenShiftWatchGone, type OpenShiftWatchEvent, parseOpenShiftWatchBuffer } from "../../core/openshift/watch";
 import { failureOf, ProviderAuthError, type ProviderFailure } from "../../core/provider-failure";
-import { fetchWithRetry } from "../http";
+import { fetchWithRetry, fetchWithTimeout } from "../http";
 
 const FETCH_OPTS = { timeoutMs: 15000, attempts: 2, retryDelayMs: 500, timeoutMessage: OPENSHIFT_BANNER.timeout };
 export const MAX_LIST_PAGES = 100;
@@ -173,6 +173,19 @@ export const fetchOpenShiftPodLog = (
     signal,
   );
 
+/** The server ends a watch after this, and one quiet for `WATCH_SILENCE_MS` ends here: either way it starts again. */
+const WATCH_TIMEOUT_SECONDS = 300;
+/**
+ * A watch with no event or bookmark for this long is taken as a connection lost without a word (a VPN that dropped, a
+ * laptop that slept): ended as `quiet`, so it starts again from the last version it heard.
+ */
+const WATCH_SILENCE_MS = 150_000;
+/**
+ * A watch or a followed log whose answer doesn't start within this fails: the cluster answers at once, even when the
+ * stream then stays quiet, so a connection that is gone is found soon, not after the silence limit.
+ */
+const STREAM_HEADERS_MS = 15_000;
+
 export async function watchOpenShiftStream(
   serverUrl: string,
   token: string,
@@ -180,22 +193,38 @@ export async function watchOpenShiftStream(
   resourceVersion: string,
   signal: AbortSignal,
   onEvent: (event: OpenShiftWatchEvent) => void,
+  silenceMs = WATCH_SILENCE_MS,
+  headersMs = STREAM_HEADERS_MS,
 ): Promise<OpenShiftWatchResult> {
   const url = openShiftApiUrl(
     serverUrl,
-    `${path}?watch=true&allowWatchBookmarks=true&resourceVersion=${encodeURIComponent(resourceVersion)}`,
+    `${path}?watch=true&allowWatchBookmarks=true&timeoutSeconds=${WATCH_TIMEOUT_SECONDS}&resourceVersion=${encodeURIComponent(resourceVersion)}`,
   );
   let res: Response;
   try {
-    res = await fetch(url, { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+    res = await fetchWithTimeout(
+      url,
+      { signal, headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+      {
+        timeoutMs: silenceMs,
+        headersTimeoutMs: headersMs,
+        attempts: 1,
+        retryDelayMs: 0,
+        timeoutMessage: OPENSHIFT_BANNER.timeout,
+      },
+    );
   } catch (err) {
     if (isAbortError(err, signal)) return "end";
     throw err;
   }
-  if (res.status === 410) return "gone";
-  if (isOpenShiftAuthStatus(res.status)) return "auth";
-  if (res.status === 403) return "forbidden";
-  if (!res.ok) throw new Error(`OpenShift ${path} watch failed: ${res.status}`);
+  if (!res.ok) {
+    // Unread, it would keep its connection open.
+    await res.body?.cancel().catch(() => {});
+    if (res.status === 410) return "gone";
+    if (isOpenShiftAuthStatus(res.status)) return "auth";
+    if (res.status === 403) return "forbidden";
+    throw new Error(`OpenShift ${path} watch failed: ${res.status}`);
+  }
   const reader = res.body?.getReader();
   if (!reader) return "end";
   const decoder = new TextDecoder();
@@ -213,8 +242,11 @@ export async function watchOpenShiftStream(
     }
   } catch (err) {
     if (isAbortError(err, signal)) return "end";
+    if (err instanceof Error && err.message === OPENSHIFT_BANNER.timeout) return "quiet";
     throw err;
   } finally {
+    // A watch that ends before its body does (gone, quiet) closes its connection now, not when the caller aborts.
+    await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
   return "end";
@@ -225,8 +257,21 @@ export async function followOpenShiftLog(
   token: string,
   signal: AbortSignal,
   onChunk: (text: string) => void,
+  headersMs = STREAM_HEADERS_MS,
 ): Promise<void> {
-  const res = await fetch(url, { signal, headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" } });
+  // A log can be quiet for long (a build waiting on a step): only the wait for the answer to start has a limit.
+  const res = await fetchWithTimeout(
+    url,
+    { signal, headers: { Authorization: `Bearer ${token}`, Accept: "text/plain, */*" } },
+    {
+      timeoutMs: Number.POSITIVE_INFINITY,
+      headersTimeoutMs: headersMs,
+      attempts: 1,
+      retryDelayMs: 0,
+      timeoutMessage: OPENSHIFT_BANNER.timeout,
+    },
+  );
+  if (!res.ok) await res.body?.cancel().catch(() => {});
   if (isOpenShiftAuthStatus(res.status)) throw new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired);
   if (!res.ok) throw new Error(`OpenShift log follow failed: ${res.status}`);
   onChunk("");
@@ -337,13 +382,17 @@ async function runRequests(ctx: NsCtx, requests: InventoryRequest[], acc: ListAc
 }
 
 /**
- * Namespaces (by server, namespace and annotation key) and whether their last full Build list held a build with the
- * commit only in its annotation, and when it was read: a label query misses those, so such a namespace is read in full
- * each time. Another is read in full once, then by label while labelled builds come back, and in full again every
- * `FULL_BUILD_LIST_EVERY_MS`, so a build with only the annotation added since is found.
+ * Namespaces (by server, namespace and annotation key) whose last full Build list held no build with the commit only in
+ * its annotation, and when it was read: a label query misses those, so any other namespace is read in full each time.
+ * One kept here is read by label while labelled builds come back, and in full again every `FULL_BUILD_LIST_EVERY_MS`,
+ * so a build with only the annotation added since is found. Only those read within it are kept, so it can't grow with
+ * every namespace a long session has seen.
  */
-const annotatedBuildNamespaces = new Map<string, { annotatedOnly: boolean; at: number }>();
+const labelledBuildNamespaces = new Map<string, number>();
 const FULL_BUILD_LIST_EVERY_MS = 10 * 60_000;
+const isRecent = (at: number, now: number) => Math.abs(now - at) < FULL_BUILD_LIST_EVERY_MS;
+/** @internal Exported for testing: how many namespaces are kept as read by label. */
+export const labelledBuildNamespaceCount = () => labelledBuildNamespaces.size;
 const buildNamespaceKey = (ctx: NsCtx) => `${ctx.config.serverUrl}|${ctx.ns}|${ctx.key}`;
 
 /** Lists one kind of resource and keeps what `onItems` makes of it, also of a list cut short. */
@@ -377,9 +426,8 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
   const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
   // A namespace may hold labelled builds beside builds with only the annotation (a failed one among them): it is
   // listed in full while none came back by label, on its first read, and each time its full list held such a build.
-  const last = annotatedBuildNamespaces.get(buildNamespaceKey(ctx));
-  const listInFull =
-    known.size === 0 || !last || last.annotatedOnly || Math.abs(Date.now() - last.at) >= FULL_BUILD_LIST_EVERY_MS;
+  const last = labelledBuildNamespaces.get(buildNamespaceKey(ctx));
+  const listInFull = known.size === 0 || last === undefined || !isRecent(last, Date.now());
   // Every Build in the namespace, keeping those the label query didn't bring.
   if (!listInFull || acc.failures.some(f => f.namespace === ctx.ns && f.kind === "Build")) return;
   await fetchWithPartial(ctx, acc, "Build", buildPath(ctx.encoded, "Build"), null, (items, complete) => {
@@ -387,8 +435,12 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
       item => commitShaFromItem(item, ctx.key) !== undefined && labelValue(item, ctx.key) === undefined,
     );
     // A list cut short can't tell that no such build exists.
-    if (annotatedOnly || complete)
-      annotatedBuildNamespaces.set(buildNamespaceKey(ctx), { annotatedOnly, at: Date.now() });
+    if (annotatedOnly) labelledBuildNamespaces.delete(buildNamespaceKey(ctx));
+    else if (complete) {
+      const now = Date.now();
+      for (const [key, at] of labelledBuildNamespaces) if (!isRecent(at, now)) labelledBuildNamespaces.delete(key);
+      labelledBuildNamespaces.set(buildNamespaceKey(ctx), now);
+    }
     return items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []).filter(b => !known.has(b.id));
   });
 }
@@ -610,4 +662,17 @@ export async function fetchOpenShiftInventory(
     failures: listed.failures,
     successfulRequests: listed.successfulRequests,
   };
+}
+
+/** The projects (namespaces) the token can see, by name, for the setup's list. */
+export async function listOpenShiftProjects(serverUrl: string, token: string, signal?: AbortSignal): Promise<string[]> {
+  try {
+    const { items } = await fetchList(serverUrl, token, "/apis/project.openshift.io/v1/projects", signal);
+    return items.flatMap(item => str(obj(obj(item)?.metadata)?.name) ?? []).sort((a, b) => a.localeCompare(b));
+  } catch (err) {
+    if (isAbortError(err, signal)) throw err;
+    throw err instanceof OpenShiftListError && err.failure === "auth"
+      ? new ProviderAuthError(OPENSHIFT_BANNER.tokenExpired)
+      : new Error(OPENSHIFT_BANNER.inventoryFailed);
+  }
 }

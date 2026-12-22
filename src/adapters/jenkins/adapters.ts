@@ -8,6 +8,7 @@ import type { ProviderCacheRegistry } from "../cache/sha-sqlite-cache";
 import { terminalTokens } from "../system/token";
 import * as api from "./api";
 import { JenkinsCache } from "./cache";
+import * as jobList from "./job-list";
 
 export function jenkinsAdapters(cacheRoot?: string, registry?: ProviderCacheRegistry): JenkinsAdapters {
   return {
@@ -19,6 +20,7 @@ export function jenkinsAdapters(cacheRoot?: string, registry?: ProviderCacheRegi
       fetchJenkinsConsoleLog: (...args) => api.fetchJenkinsConsoleLog(...args),
       fetchJenkinsFailedStep: (...args) => api.fetchJenkinsFailedStep(...args),
       fetchJenkinsArtifacts: (...args) => api.fetchJenkinsArtifacts(...args),
+      listJobs: (...args) => jobList.listJenkinsJobs(...args),
     },
     cache: maxEntries => new JenkinsCache({ root: cacheRoot, maxEntries, registry }),
     token: terminalTokens,

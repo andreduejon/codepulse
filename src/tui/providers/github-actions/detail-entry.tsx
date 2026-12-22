@@ -60,8 +60,12 @@ export const githubDetail = detailEntry<GitHubDetailSource>({
 const hasPulls = (source: GitHubDetailSource, sha: string) =>
   (source.pullRequestsAt?.(sha).length ?? 0) + (source.closedPullRequestsAt?.(sha).length ?? 0) > 0;
 
-/** The pull request versions fetched wholly: one whose commits are still missing after that isn't fetched again. */
+/**
+ * The pull request versions fetched wholly: one whose commits are still missing after that isn't fetched again. The
+ * newest `FETCHED_PULLS_KEPT` are kept: one older is only fetched once more.
+ */
 const fetchedPulls = new Set<string>();
+const FETCHED_PULLS_KEPT = 500;
 
 /** The Pull requests tab: only on a commit a pull request's branch points (or pointed, merged or closed) at. */
 export const githubPullsDetail = detailEntry<GitHubDetailSource>({
@@ -98,7 +102,10 @@ export const githubPullsDetail = detailEntry<GitHubDetailSource>({
       onFetch();
       // Its head as GitHub keeps it for every pull request (a fork's too), and its target branch.
       const refs = [`refs/pull/${pr.number}/head`, ...(pr.baseRef ? [`refs/heads/${pr.baseRef}`] : [])];
-      if (await git.fetchRemoteRefs(repo, refs, reads.signal)) fetchedPulls.add(version);
+      if (await git.fetchRemoteRefs(repo, refs, reads.signal)) {
+        fetchedPulls.add(version);
+        if (fetchedPulls.size > FETCHED_PULLS_KEPT) fetchedPulls.delete(fetchedPulls.values().next().value as string);
+      }
       return reads.signal.aborted ? null : readFiles(repo, pr);
     };
     return (

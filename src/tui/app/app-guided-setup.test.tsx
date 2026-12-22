@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { mountApp } from "../../testing/app-harness";
 import { withSetup } from "../../testing/ui-harness";
-import { eventually, waitForFrame } from "../../testing/wait";
+import { eventually, settle, waitForFrame } from "../../testing/wait";
 import { MIN_TERMINAL_WIDTH } from "../constants";
 
 const repo = resolve("/repo/new-app");
@@ -62,6 +62,34 @@ test("a write that fails keeps the setup open, says so, and writes no defaults",
     expect(frame).toMatch(/Group\s+none {2}→ {2}shop/);
     expect(a.spies.backfill).not.toHaveBeenCalled();
   });
+});
+
+test("Save writes only the Dashboard setting changed: another window's mode stays", async () => {
+  await withSetup(
+    await mountApp({
+      repo,
+      width: 100,
+      knownRepos: [],
+      config: { dashboard: { enabled: true, windowDays: 7, mode: "problems first" } },
+      startupMode: { kind: "setup" },
+    }),
+    async a => {
+      await waitForFrame(a.setup, "codepulse shows the builds");
+      for (let step = 0; step < 6 && !a.frame().includes("in one view"); step++) {
+        a.setup.mockInput.pressTab();
+        await settle(a.setup);
+      }
+      a.setup.mockInput.pressArrow("down");
+      await waitForFrame(a.setup, "How far back");
+      a.setup.mockInput.pressEnter();
+      await eventually(() => expect(a.frame()).not.toMatch(/Time window\s+\[7d\]/));
+      for (let at = 0; at < 12; at++) a.setup.mockInput.pressArrow("right");
+      await waitForFrame(a.setup, "Changes");
+      a.setup.mockInput.pressEnter();
+      await eventually(() => expect(a.spies.write).toHaveBeenCalledTimes(1));
+      expect(a.spies.write.mock.calls[0]?.[0]).toEqual({ dashboard: { windowDays: expect.any(Number) } });
+    },
+  );
 });
 
 test("a terminal too small for a moment keeps the setup and what it holds, under the screen saying so", async () => {

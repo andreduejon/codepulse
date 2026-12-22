@@ -5,6 +5,7 @@ import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import type { CodepulseConfig } from "../../core/settings/config";
 import { mountApp } from "../../testing/app-harness";
 import { withSetup } from "../../testing/ui-harness";
+import { waitForFrame } from "../../testing/wait";
 import { providerError, providerIdle } from "../context/state";
 
 const repo = resolve("/repo/dashboard-errors");
@@ -74,28 +75,32 @@ test("turning the dashboard off in the menu while it is shown goes back to Git",
     await a.key("ESCAPE");
     expect(a.frame()).not.toContain("Dashboard");
     expect(a.frame()).toMatch(/Graph\s+Commit\s+Description/);
-    expect(configWrite.writeConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dashboard: expect.objectContaining({ enabled: false }) }),
-      repo,
-    );
+    // Only Enabled: another window's Time window or mode, written since, stay.
+    expect(configWrite.writeConfig).toHaveBeenLastCalledWith({ dashboard: { enabled: false } }, repo);
   });
 });
 
 test("p lists the next mode on the Dashboard and saves it for the repository; m still opens the menu", async () => {
   await withSetup(await launch({ startView: "dashboard" }), async a => {
     await a.key("p");
-    expect(configWrite.writeConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dashboard: expect.objectContaining({ mode: "problems first" }) }),
-      repo,
-    );
+    expect(configWrite.writeConfig).toHaveBeenLastCalledWith({ dashboard: { mode: "problems first" } }, repo);
     await a.key("p");
-    expect(configWrite.writeConfig).toHaveBeenLastCalledWith(
-      expect.objectContaining({ dashboard: expect.objectContaining({ mode: "problems only" }) }),
-      repo,
-    );
+    expect(configWrite.writeConfig).toHaveBeenLastCalledWith({ dashboard: { mode: "problems only" } }, repo);
     await a.key("m");
     expect(a.frame()).toMatch(/Menu\s+esc close/);
   });
+});
+
+test("a mode that couldn't be saved still switches, and the Dashboard says it holds for this session only", async () => {
+  await withSetup(
+    await mountApp({ repo, config: { startView: "dashboard" }, height: 50, writeResult: false }),
+    async a => {
+      await a.key("p");
+      const frame = await waitForFrame(a.setup, "Mode changed for this session");
+      expect(frame).toContain("Settings could not be saved.");
+      expect(a.frame()).toContain("problems first");
+    },
+  );
 });
 
 test("the config's warnings show in Debug", async () => {

@@ -20,11 +20,11 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/develop' }}
 
 jobs:
-  # The same on every runner: once is enough.
+  # The same on every runner: once is enough. Its name is what the Release waits for (scripts/ci-gate.ts).
   lint:
     name: Lint and types
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -44,6 +44,11 @@ jobs:
 
       - name: Check types
         run: bun run check:types
+
+      # The kept screens (scripts/demo/golden/): a changed one prints its lines, `-` kept and `+` now, and fails.
+      - name: Golden screens
+        timeout-minutes: 8
+        run: bun run demo:golden
 
   check:
     name: Check ${{ matrix.runner }}

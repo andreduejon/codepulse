@@ -1,0 +1,42 @@
+=== shot 1: jobs (100x40) ===
+
+
+                                     ██▌
+                   ██████▌██████▌██████▌██████▌██████▌██▌ ██▌██▌    ██████▌██████▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌ ██▌██▌    ██▌    ██▌ ██▌
+                   ██▌    ██▌ ██▌██▌ ██▌██▀▀▀▀▘██▌ ██▌██▌ ██▌██▌    ▀▀▀▀██▌██▀▀▀▀▘
+                   ██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌██████▌
+                                               ██▌
+
+
+                   │
+                   │     jenkins.demo.invalid/job/demo/job/shop-nightly
+                   │     Last built from github.com/demo/shop.
+                   │
+                   │
+
+                   │
+                   │      ◂   Dashboard   GitHub   Jenkins ✗   OpenShift   ▸
+                   │
+                   │     Enabled                                       [on]
+                   │     Username                                      demo ✓
+                   │     Token from                              [variable]
+                   │     Token variable                       JENKINS_TOKEN ✓
+                   │     New job           Enter job address…            ▴
+                   │     Cache count      ┌─────────────────────────────────┐
+                   │     Fetch size       │ Built from shop                 │
+                   │     Auto refresh     │ demo/shop-nightly               │
+                   │                      │ shop                            │
+                   │                      │ Used by other repositories      │
+                   │                      │ shop-web                        │
+                   │                      │ 3 more · type to find one       │
+                   │                      └─────────────────────────────────┘
+                   │
+                   │
+                   │                                                  v0.27.0
+                   │
+
+                                      enter choose · ↑/↓ navigate · esc close list
+
+
+

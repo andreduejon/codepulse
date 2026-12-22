@@ -3,6 +3,7 @@
 import { sonarProvider } from "../../../core/sonar/definition";
 import { sonarEvents } from "../../../core/sonar/events";
 import { SONAR_ISSUES_TAB } from "../../../core/sonar/id";
+import { sonarProjectLookup } from "../../../core/sonar/project-keys";
 import { runMark } from "../../components/detail-legend";
 import { providerModule } from "../module";
 import { type SonarDetailSource, sonarIssuesDetail, sonarQualityGateDetail } from "./detail-entry";
@@ -41,6 +42,7 @@ export const sonarModule = providerModule({
   },
   colors: theme => ({ bg: theme.sonarBg, fg: theme.sonarFg }),
   setup: SONAR_SETUP,
+  lookups: { "New project": ({ adapters, settings, repo }) => sonarProjectLookup(adapters, settings, repo) },
   menuItems: menu => buildSonarProviderItems(menu.settings, menu.update, menu.lastRefresh, menu.tokens),
   detailEntries: { [sonarProvider.id]: sonarQualityGateDetail, [SONAR_ISSUES_TAB]: sonarIssuesDetail },
   help: SONAR_HELP,

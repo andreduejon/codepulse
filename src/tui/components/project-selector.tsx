@@ -1,4 +1,4 @@
-import { type CliRenderer, MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
+import type { CliRenderer, MouseEvent, Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import packageJson from "../../../package.json";
@@ -9,6 +9,7 @@ import { useQuit } from "../hooks/use-quit";
 import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useModalKeys } from "../keyboard/dispatcher";
+import { onClick } from "../utils/click";
 import {
   buildProjectSelectorRows,
   isRepoRow,
@@ -153,6 +154,27 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
     }
   };
 
+  /** A row clicked, as the mouse is let go and not after a drag over it (that copies its text): it opens. */
+  const rowClick = (row: ProjectSelectorRow, idx: () => number) => {
+    const click = onClick(
+      up => {
+        up.stopPropagation();
+        setCursor(idx());
+        if (row.kind === "repo") void selectRepo(row.repo.path);
+      },
+      { stop: true },
+    );
+    return {
+      ...click,
+      onMouseDown: (event: MouseEvent) => {
+        if (!isSelectableProjectSelectorRow(row)) return;
+        // Keep native caret positioning when the path input already has focus.
+        if (row.kind === "path-input" && pathFocused()) return;
+        click.onMouseDown(event);
+      },
+    };
+  };
+
   useModalKeys(e => {
     if (e.eventType === "release") return;
     // q quits from any context except when typing in path input
@@ -257,15 +279,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
                       if (isSelectableProjectSelectorRow(row)) setHoveredRow(row);
                     }}
                     onMouseOut={() => setHoveredRow(null)}
-                    onMouseDown={event => {
-                      if (event.button !== MouseButton.LEFT || !isSelectableProjectSelectorRow(row)) return;
-                      // Keep native caret positioning when the path input already has focus.
-                      if (row.kind === "path-input" && pathFocused()) return;
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setCursor(idx());
-                      if (row.kind === "repo") void selectRepo(row.repo.path);
-                    }}
+                    {...rowClick(row, idx)}
                     backgroundColor={
                       (cursor() === idx() || hoveredRow() === row) && isSelectableProjectSelectorRow(row)
                         ? t().backgroundElement

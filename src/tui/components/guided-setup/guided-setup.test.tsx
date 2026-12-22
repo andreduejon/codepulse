@@ -3,7 +3,9 @@ import { DEFAULT_DASHBOARD_SETTINGS } from "../../../core/dashboard-settings";
 import { type JenkinsSettings, jenkinsProvider } from "../../../core/jenkins/definition";
 import { JENKINS_ID } from "../../../core/jenkins/id";
 import type { Requirement, ToolCheck } from "../../../core/requirements";
+import { createLookupCache } from "../../../core/settings/lookup";
 import type { SettingsSection } from "../../../core/settings/provider-section";
+import type { LookupResult } from "../../../core/settings/suggestions";
 import { testRender } from "../../../testing/render";
 import { rgba, withSetup } from "../../../testing/ui-harness";
 import { eventually, pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
@@ -29,6 +31,7 @@ const PREFERENCES: RepositoryPreferences = {
   startView: "git",
   pageSize: 200,
   showAllBranches: true,
+  tallCommitBlocks: false,
   autoRefreshSeconds: 30,
   autoFetchSeconds: 0,
   autoFastForward: false,
@@ -51,7 +54,7 @@ const jenkins = (
   own: {
     id?: string;
     name?: string;
-    suggestions?: Record<string, { value: string; group?: string }[]>;
+    suggestions?: Record<string, { value: string; label?: string; group?: string }[]>;
     asked?: (label: string, group: string) => void;
   } = {},
 ): SetupProvider => ({
@@ -303,6 +306,25 @@ test("a theme picked, a value cycled and a switch flipped: Save lists and writes
       providers: {},
       dashboard: undefined,
     });
+  });
+});
+
+test("a drag over a switch flips nothing; a click still does", async () => {
+  await withSetup(await open({ saved: { group: "shop" }, firstRun: false }), async d => {
+    await d.tabTo(1, "Predefined");
+    await d.tabTo(1, "in one view");
+    await d.tabTo(1, "[Git]");
+    await d.arrow("down", 2);
+    const lines = d.frame().split("\n");
+    const y = lines.findLastIndex(line => line.includes("Show all branches"));
+    const x = (lines[y] ?? "").indexOf("Show all branches");
+    await d.setup.mockMouse.drag(x, y, x + "Show all branches".length - 1, y);
+    await settle(d.setup);
+    expect(lineOf(d.frame(), "Show all branches")).toContain("[on]");
+    // What the app copies as the mouse is let go: the row's text, dragged over.
+    expect(d.setup.renderer.getSelection()?.getSelectedText()).toBe("Show all branches");
+    await d.clickText("Show all branches", true);
+    await eventually(() => expect(lineOf(d.frame(), "Show all branches")).toContain("[off]"));
   });
 });
 
@@ -636,7 +658,11 @@ test("a provider's rows change its draft, its list takes and forgets entries, an
       const top = listed.split("\n").find(line => line.includes("┐")) ?? "";
       expect(top.indexOf("┌")).toBe(field.indexOf("Enter username") - 1);
       expect(top.lastIndexOf("┐")).toBe(field.indexOf("▴") + 3);
+      // Typed into the open list, its match is chosen: Enter puts it in the field, Enter again takes it.
       await d.type("ci-bot");
+      await d.wait("enter choose");
+      d.enter();
+      await d.wait("↓ open list");
       d.enter();
       expect(lineOf(await d.wait("esc close"), "Username")).toMatch(/ci-bot ✓/);
       await d.arrow("down", 3);
@@ -869,8 +895,54 @@ test("a list's new entry it already has (with a trailing slash too) is refused, 
   });
 });
 
-test("New job with every suggestion already listed has no list, and its footer offers none", async () => {
-  const job = "https://ci.example.com/job/shop";
+test("the wheel over the step's other rows doesn't move them while a field is edited: it is never typed in unseen", async () => {
+  await withSetup(await open({ providers: [jenkins({ enabled: true })] }), async d => {
+    d.setup.resize(80, 20);
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down");
+    await d.wait("The Jenkins user the token belongs to");
+    d.enter();
+    await d.wait("enter confirm");
+    await d.type("tt");
+    const rows = () => d.frame().split("\n");
+    const field = rows().findLastIndex(line => line.includes("Username"));
+    const at = rows().findIndex(line => line.includes("Enabled"));
+    for (let i = 0; i < 8; i++) await d.setup.mockMouse.scroll(20, at, "down");
+    await settle(d.setup);
+    expect(rows().findLastIndex(line => line.includes("Username"))).toBe(field);
+  });
+});
+
+test("a job listed already, its path typed whole: Tab adds no other job holding it, and the banner says it is listed", async () => {
+  const shop = "https://ci.example.com/job/shop";
+  const nightly = "https://ci.example.com/job/demo/job/shop-nightly";
+  const suggestions = {
+    "New job": [
+      { value: shop, label: "shop" },
+      { value: nightly, label: "demo/shop-nightly" },
+    ],
+  };
+  await withSetup(
+    await open({ providers: [jenkins({ enabled: true, jobs: [{ url: shop }] }, { suggestions })] }),
+    async d => {
+      await d.tabTo(3, "next to each commit");
+      await d.arrow("down", 4);
+      await d.wait("The address of a Jenkins job");
+      d.enter();
+      await d.wait("enter confirm");
+      await d.arrow("down");
+      await d.wait("demo/shop-nightly");
+      await d.type("shop");
+      d.tab();
+      const frame = await d.wait("Already listed");
+      expect(frame).toContain("The list has this job already.");
+      expect(frame).not.toContain("Job #2");
+    },
+  );
+});
+
+test("New job's list shows a job listed already muted with ✓ at its right, a long address cut before it, never chosen", async () => {
+  const job = `https://ci.example.com/job/${"team/".repeat(12)}shop`;
   await withSetup(
     await open({
       providers: [jenkins({ enabled: true, jobs: [{ url: job }] }, { suggestions: { "New job": [{ value: job }] } })],
@@ -880,9 +952,21 @@ test("New job with every suggestion already listed has no list, and its footer o
       await d.arrow("down", 4);
       await d.wait("The address of a Jenkins job");
       d.enter();
-      const frame = await d.wait("enter confirm");
-      expect(frame).not.toContain("open list");
-      expect(lineOf(frame, "New job")).not.toContain("▾");
+      // Nothing to choose, but the list opens to show it is listed already.
+      await d.wait("↓ open list");
+      await d.arrow("down");
+      const frame = await d.wait("team/shop");
+      const line = lineOf(frame, "team/shop");
+      expect(line).toMatch(/team\/shop\s+✓ │/);
+      const spans = d.setup.captureSpans().lines.flatMap(l => l.spans);
+      expect(String(spans.find(span => span.text.includes("team/shop"))?.fg)).not.toBe(
+        String(spans.find(span => span.text.includes("Enabled"))?.fg),
+      );
+      // ↓ finds nothing to choose: Enter takes what the field holds, nothing, and leaves it.
+      await d.arrow("down");
+      d.enter();
+      await d.wait("enter edit");
+      expect(d.frame()).not.toContain("Job #2");
     },
   );
 });
@@ -1187,7 +1271,8 @@ test("New job offers other repositories' jobs under muted group headers, this on
       expect(at("│ shop ")).toBeLessThan(at("job/shop-web"));
       expect(at("job/shop-web")).toBeLessThan(at("│ Others"));
       expect(at("│ Others")).toBeLessThan(at("job/billing"));
-      expect(lines.some(line => /│ \S*job\/shop-api/.test(line))).toBe(false);
+      // The one listed already shows, with ✓.
+      expect(lines.find(line => /│ \S*job\/shop-api/.test(line))).toMatch(/job\/shop-api\s+✓ │/);
       const findFg = (text: string) =>
         d.setup
           .captureSpans()
@@ -1217,8 +1302,8 @@ test("a long list never ends on a header without its values, and its last line s
           {
             suggestions: {
               "New job": [
-                ...["web", "api", "admin", "search"].map(n => job(n, "shop")),
-                ...["billing", "ledger", "payout"].map(n => job(n, "Others")),
+                ...["web", "api", "admin", "search", "cart", "auth", "docs"].map(n => job(n, "shop")),
+                ...["billing", "ledger", "payout", "refund", "tax"].map(n => job(n, "Others")),
               ],
             },
           },
@@ -1234,24 +1319,26 @@ test("a long list never ends on a header without its values, and its last line s
       await d.arrow("down");
       let frame = await d.wait("│ ↓  more");
       expect(frame).toContain("job/search");
-      expect(frame).not.toContain("│ Others");
       const shown = frame.split("\n");
       const listLine = shown.findIndex(line => line.includes("│ ↓  more"));
-      expect(shown[listLine - 1]).toMatch(/│\s+│/);
+      // A header ending what shows has its first value under it, in the empty line's place.
+      expect(shown[listLine - 2]).toContain("│ Others");
+      expect(shown[listLine - 1]).toContain("job/billing");
       const listColumn = shown[listLine]?.indexOf("more") ?? 0;
-      for (let i = 0; i < 4; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "down");
+      for (let i = 0; i < 6; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "down");
       frame = await d.wait("│ ↑  more");
       expect(frame).toContain("│ Others");
       expect(frame).toContain("job/ledger");
-      for (let i = 0; i < 4; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "up");
+      for (let i = 0; i < 6; i++) await d.setup.mockMouse.scroll(listColumn, listLine, "up");
       expect(await d.wait("│ ↓  more")).toContain("job/web");
-      await d.arrow("down", 4);
+      // The wheel down chose the first value it showed, cart at last, kept as it came back: three down is billing.
+      await d.arrow("down", 3);
       frame = await d.wait("│ ↑↓ more");
       const lines = frame.split("\n");
       expect(lines.findIndex(line => line.includes("│ Others"))).toBe(
         lines.findIndex(line => line.includes("job/billing")) - 1,
       );
-      await d.arrow("down", 2);
+      await d.arrow("down", 4);
       expect(await d.wait("│ ↑  more")).toContain("job/payout");
     },
   );
@@ -1344,4 +1431,194 @@ test("a provider with no rows of its own has its step, with Enabled alone", asyn
     expect(frame).not.toContain("Token from");
     expect(frame).not.toContain("↑/↓ navigate");
   });
+});
+
+test("New job's list says it loads from Jenkins, then has the server's jobs first, the other repositories' after; open again, it asks no one", async () => {
+  const kept = createLookupCache();
+  const listed = "https://ci.example.com/job/shop";
+  let answer: (result: LookupResult) => void = () => {};
+  const load = mock(() => new Promise<LookupResult>(resolve => (answer = resolve)));
+  const asked = mock((_label: string, _settings: SettingsSection, _repo: { group: string; appName: string }) => {});
+  const provider: SetupProvider = {
+    ...jenkins(
+      { enabled: true, jobs: [{ url: listed }] },
+      { suggestions: { "New job": [{ value: "https://ci.example.com/job/billing" }] } },
+    ),
+    lookup: (label, settings, repo) => {
+      asked(label, settings, repo);
+      const lookup = { key: "jenkins", source: "Jenkins", empty: "Jenkins lists no jobs.", load };
+      return label === "New job" ? { ...lookup, load: () => kept.load(lookup) } : undefined;
+    },
+  };
+  await withSetup(await open({ saved: { group: "shop", appName: "storefront" }, providers: [provider] }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down", 4);
+    await d.wait("The address of a Jenkins job");
+    d.enter();
+    await d.wait("↓ open list");
+    // Asked as the list opens, not as the field does: a token command runs only then.
+    expect(load).not.toHaveBeenCalled();
+    await d.arrow("down");
+    await d.wait("Loading from Jenkins…");
+    expect(asked).toHaveBeenCalledWith("New job", expect.objectContaining({ jobs: [{ url: listed }] }), {
+      group: "shop",
+      appName: "storefront",
+    });
+    answer({
+      suggestions: [
+        { value: listed, group: "Built from shop" },
+        { value: "https://ci.example.com/job/shop-nightly", group: "Built from shop" },
+      ],
+    });
+    const frame = await d.wait("job/shop-nightly");
+    const lines = frame.split("\n");
+    const at = (text: string) => lines.findIndex(line => line.includes(text));
+    expect(frame).not.toContain("Loading from");
+    // The one listed already shows, with ✓.
+    expect(lines.find(line => /│ \S*job\/shop /.test(line))).toMatch(/job\/shop\s+✓ │/);
+    expect(at("│ Built from shop")).toBeLessThan(at("job/shop-nightly"));
+    expect(at("job/shop-nightly")).toBeLessThan(at("│ Used by other repositories"));
+    expect(at("│ Used by other repositories")).toBeLessThan(at("job/billing"));
+    d.esc();
+    await d.wait("esc cancel");
+    d.esc();
+    await d.wait("esc close");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("job/shop-nightly");
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("a field's server that couldn't answer says why atop its list, and is asked again as it opens again", async () => {
+  const kept = createLookupCache();
+  const load = mock(async (): Promise<LookupResult> => ({ suggestions: [], failed: "Jenkins refused the token." }));
+  const lookup = { key: "jenkins", source: "Jenkins", empty: "Jenkins lists no jobs.", load };
+  const provider: SetupProvider = {
+    ...jenkins({ enabled: true }),
+    lookup: label => (label === "New job" ? { ...lookup, load: () => kept.load(lookup) } : undefined),
+  };
+  await withSetup(await open({ providers: [provider] }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down", 4);
+    await d.wait("The address of a Jenkins job");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    expect(await d.wait("│ Jenkins refused the token.")).toContain("esc close list");
+    d.esc();
+    await d.wait("esc cancel");
+    d.esc();
+    await d.wait("esc close");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("│ Jenkins refused the token.");
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+test("a value chosen stays chosen as the server's values come above it; a server with none says so", async () => {
+  let answer: (result: LookupResult) => void = () => {};
+  const load = mock(() => new Promise<LookupResult>(resolve => (answer = resolve)));
+  const provider: SetupProvider = {
+    ...jenkins(
+      { enabled: true },
+      {
+        suggestions: {
+          "New job": [{ value: "https://ci.example.com/job/billing" }, { value: "https://ci.example.com/job/cart" }],
+        },
+      },
+    ),
+    lookup: label =>
+      label === "New job" ? { key: "jenkins", source: "Jenkins", empty: "Jenkins lists no jobs.", load } : undefined,
+  };
+  await withSetup(await open({ providers: [provider] }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down", 4);
+    await d.wait("The address of a Jenkins job");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("Loading from Jenkins…");
+    await d.arrow("down");
+    answer({ suggestions: [{ value: "https://ci.example.com/job/server-first", group: "Built from shop" }] });
+    await d.wait("job/server-first");
+    d.enter();
+    const frame = await d.wait(shown => !shown.includes("job/server-first") && shown.includes("↓ open list"));
+    expect(lineOf(frame, "New job")).toContain("job/cart");
+  });
+  const empty = mock(async (): Promise<LookupResult> => ({ suggestions: [] }));
+  const none: SetupProvider = {
+    ...jenkins({ enabled: true }),
+    lookup: () => ({ key: "none", source: "Jenkins", empty: "Jenkins lists no jobs.", load: empty }),
+  };
+  await withSetup(await open({ providers: [none] }), async d => {
+    await d.tabTo(3, "next to each commit");
+    await d.arrow("down", 4);
+    await d.wait("The address of a Jenkins job");
+    d.enter();
+    await d.wait("↓ open list");
+    await d.arrow("down");
+    await d.wait("│ Jenkins lists no jobs.");
+  });
+});
+
+test("a list holds the first 100 of what matches, its last line saying how many more there are: typing narrows all of them", async () => {
+  const jobs = Array.from({ length: 140 }, (_, at) => ({ value: `https://ci.example.com/job/app-${at}` }));
+  await withSetup(
+    await open({ providers: [jenkins({ enabled: true }, { suggestions: { "New job": jobs } })] }),
+    async d => {
+      await d.tabTo(3, "next to each commit");
+      await d.arrow("down", 4);
+      await d.wait("The address of a Jenkins job");
+      d.enter();
+      await d.wait("↓ open list");
+      await d.arrow("down");
+      await d.wait("job/app-0 ");
+      // ↑ from the first goes round to the last the list holds, and the wheel shows what ends it.
+      await d.arrow("up");
+      let frame = await d.wait("job/app-99 ");
+      expect(frame).not.toContain("job/app-100");
+      const lines = frame.split("\n");
+      const at = lines.findIndex(line => line.includes("job/app-99 "));
+      await d.setup.mockMouse.scroll(lines[at]?.indexOf("app-99") ?? 0, at, "down");
+      frame = await d.wait("│ 100 of 140 · type to narrow");
+      // Typed, what holds it among all 140: app-13 and app-130 to app-139.
+      await d.type("app-13");
+      frame = await d.wait("job/app-130");
+      expect(frame).not.toContain("type to narrow");
+    },
+  );
+});
+
+test("↑ back to the first job that can be chosen brings back the list's top: its header and the jobs added already above it", async () => {
+  const url = (name: string) => `https://ci.example.com/job/${name}`;
+  const names = ["added-a", "added-b", ...Array.from({ length: 10 }, (_, at) => `free-${at}`)];
+  await withSetup(
+    await open({
+      providers: [
+        jenkins(
+          { enabled: true, jobs: [{ url: url("added-a") }, { url: url("added-b") }] },
+          { suggestions: { "New job": names.map(name => ({ value: url(name), group: "Built from shop" })) } },
+        ),
+      ],
+    }),
+    async d => {
+      await d.tabTo(3, "next to each commit");
+      await d.arrow("down", 4);
+      await d.wait("The address of a Jenkins job");
+      d.enter();
+      await d.wait("↓ open list");
+      await d.arrow("down");
+      expect(await d.wait("job/free-0")).toContain("│ Built from shop");
+      await d.arrow("down", 8);
+      expect(await d.wait("job/free-8")).not.toContain("│ Built from shop");
+      await d.arrow("up", 8);
+      const frame = await d.wait("│ Built from shop");
+      expect(frame).toContain("job/added-a");
+      expect(frame).toContain("job/free-0");
+    },
+  );
 });

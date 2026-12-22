@@ -82,6 +82,18 @@ describe("parsePlay", () => {
     ]);
   });
 
+  test("a drag goes over a text from its start to its end, or from one cell to another", () => {
+    expect(steps('drag:"Base commit" drag:Console#2 drag:2,5>40,7')).toEqual([
+      {
+        kind: "drag",
+        from: { kind: "text", text: "Base commit", nth: 1 },
+        to: { kind: "text", text: "Base commit", nth: 1 },
+      },
+      { kind: "drag", from: { kind: "text", text: "Console", nth: 2 }, to: { kind: "text", text: "Console", nth: 2 } },
+      { kind: "drag", from: { kind: "cell", x: 2, y: 5 }, to: { kind: "cell", x: 40, y: 7 } },
+    ]);
+  });
+
   test("a # inside quotes is part of the text; only a #N after the quotes picks the nth place", () => {
     expect(steps('click:"CI #812" click:"CI #812"#2 "click:CI #812" scroll:down*2@"CI #812"')).toEqual([
       { kind: "click", target: { kind: "text", text: "CI #812", nth: 1 } },

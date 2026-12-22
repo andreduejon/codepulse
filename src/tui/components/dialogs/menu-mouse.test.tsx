@@ -13,7 +13,7 @@ import type { SonarSettings } from "../../../core/sonar/definition";
 import { DEFAULT_SONAR_CONFIG } from "../../../core/sonar/types";
 import { testRender } from "../../../testing/render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { waitForFrame } from "../../../testing/wait";
+import { eventually, waitForFrame } from "../../../testing/wait";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
@@ -53,6 +53,7 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     autoScanBranches: [],
     maxCachedScans: 200,
     staleAfterDays: 7,
+    rescanStale: true,
   });
   const [openshift, setOpenShift] = createSignal<OpenShiftMenuConfig>({
     enabled: false,
@@ -200,11 +201,18 @@ test("menu tabs hover across all three rows and switch by left click; keyboard t
     const providers = m.point("Providers");
     for (const offset of [-1, 0, 1]) {
       await m.move("Providers", offset);
-      expect(m.span("Providers")?.fg).toEqual(rgba(m.theme.foreground));
+      // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+      await eventually(async () => {
+        await m.flush();
+        expect(m.span("Providers")?.fg).toEqual(rgba(m.theme.foreground));
+      });
       expect(m.cellAt(providers.x, providers.y - 1)?.fg).toEqual(rgba(m.theme.foreground));
       expect(m.span("Repository")?.fg).toEqual(rgba(m.theme.accent));
       await m.move();
-      expect(m.span("Providers")?.fg).toEqual(rgba(m.theme.foregroundMuted));
+      await eventually(async () => {
+        await m.flush();
+        expect(m.span("Providers")?.fg).toEqual(rgba(m.theme.foregroundMuted));
+      });
       expect(m.cellAt(providers.x, providers.y - 1)?.fg).toEqual(rgba(m.theme.border));
       await m.click("Providers", MouseButtons.RIGHT, offset);
       expect(m.app.state.menuTab()).toBe("repository");
@@ -234,11 +242,17 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
       "/repo/menu-mouse",
     ]) {
       await m.move(label);
-      expect(m.span(label)?.bg).toEqual(highlight);
+      await eventually(async () => {
+        await m.flush();
+        expect(m.span(label)?.bg).toEqual(highlight);
+      });
       expect(m.span(origin)?.fg).toEqual(rgba(m.theme.accent));
       expect(m.input()).toBeUndefined();
       await m.move();
-      expect(m.span(label)?.bg).not.toEqual(highlight);
+      await eventually(async () => {
+        await m.flush();
+        expect(m.span(label)?.bg).not.toEqual(highlight);
+      });
     }
     await m.click("Origin");
     expect(m.copy).not.toHaveBeenCalled();
@@ -277,10 +291,16 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
       expect(m.close).not.toHaveBeenCalled();
     }
     await m.move("feature-mouse");
-    expect(m.span("feature-mouse")?.bg).toEqual(highlight);
+    await eventually(async () => {
+      await m.flush();
+      expect(m.span("feature-mouse")?.bg).toEqual(highlight);
+    });
     expect(m.span("feature-mouse")?.fg).toEqual(rgba(m.theme.foreground));
     await m.move();
-    expect(m.span("feature-mouse")?.bg).not.toEqual(highlight);
+    await eventually(async () => {
+      await m.flush();
+      expect(m.span("feature-mouse")?.bg).not.toEqual(highlight);
+    });
     await m.click("Local");
     expect(m.frame()).not.toContain("feature-mouse");
     await m.key("RETURN");
@@ -288,6 +308,18 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
     await m.click("feature-mouse");
     expect(m.branch).toHaveBeenLastCalledWith("refs/heads/feature-mouse");
     expect(m.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+test("a drag over a menu toggle changes and writes nothing; a click on it still toggles", async () => {
+  await withSetup(await renderMenu(), async m => {
+    const label = m.point("Show all branches", 0);
+    await m.mockMouse.drag(label.x, label.y, label.x + "Show all branches".length, label.y);
+    await m.flush();
+    expect(m.app.state.showAllBranches()).toBe(true);
+    expect(m.write).not.toHaveBeenCalled();
+    await m.click("Show all branches");
+    expect(m.app.state.showAllBranches()).toBe(false);
   });
 });
 

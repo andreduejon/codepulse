@@ -9,6 +9,7 @@ import { realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { addDebugEvent, redactDebugValue } from "../../core/debug-events";
 import { monotonicNow, NEVER } from "../../core/monotonic";
+import { RECENT_APPS, rememberRecent } from "../../core/recent";
 import { storageRoot } from "../system/storage-path";
 import { prepareCacheSchema } from "./schema";
 
@@ -173,9 +174,10 @@ export const providerCacheDatabase = (root?: string): Database => providerCacheR
 /**
  * Each repository's identity, found once: every cache read and write asks for it. Only a path that exists and is its
  * own real path is kept: a repository made later is still found by its real path, and one opened through a link is
- * looked up each time, so a link pointed at another repository finds that one's cache.
+ * looked up each time, so a link pointed at another repository finds that one's cache. Only the last few repositories'
+ * (`RECENT_APPS`): an older one's is found again.
  */
-const identities = new Map<string, { hash: string; path: string }>();
+let identities = new Map<string, { hash: string; path: string }>();
 
 export const closeProviderCaches = (root?: string): void => {
   identities.clear();
@@ -193,6 +195,6 @@ export async function repositoryIdentity(repoPath: string): Promise<{ hash: stri
     real = true;
   } catch {}
   const identity = Object.freeze({ path, hash: createHash("sha256").update(path).digest("hex") });
-  if (real && path === resolved) identities.set(resolved, identity);
+  if (real && path === resolved) identities = rememberRecent(identities, resolved, identity, RECENT_APPS);
   return identity;
 }

@@ -12,13 +12,18 @@ import {
 } from "../../core/openshift/resources";
 import type { OpenShiftCommitData, OpenShiftResource } from "../../core/openshift/types";
 import { linkWarningsToCommits } from "../../core/openshift/warnings";
+import { pause, waitFor } from "../../testing/wait";
 import {
   fetchOpenShiftEvents,
   fetchOpenShiftInventory,
   fetchOpenShiftResources,
   fetchOpenShiftWarnings,
+  followOpenShiftLog,
+  labelledBuildNamespaceCount,
+  listOpenShiftProjects,
   MAX_LIST_ITEMS,
   MAX_LIST_PAGES,
+  watchOpenShiftStream,
 } from "./api";
 
 const SHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -1585,4 +1590,272 @@ describe("buildOpenShiftNamespaceMarkers", () => {
     // No replicas field means 1.
     expect(workloadObject("Deployment", {})?.scaledToZero).toBeUndefined();
   });
+});
+
+describe("listOpenShiftProjects", () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+  const answering = (status: number, body: unknown) => {
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe("https://api.example.com:6443/apis/project.openshift.io/v1/projects");
+      return Response.json(body, { status });
+    }) as typeof fetch;
+  };
+
+  test("the projects the token sees, by name", async () => {
+    answering(200, {
+      metadata: {},
+      items: [{ metadata: { name: "shop-test" } }, { metadata: { name: "shop-dev" } }, {}],
+    });
+    expect(await listOpenShiftProjects("https://api.example.com:6443", "token")).toEqual(["shop-dev", "shop-test"]);
+  });
+  test("a refused token says so; any other failure, that the fetch failed", async () => {
+    answering(401, {});
+    await expect(listOpenShiftProjects("https://api.example.com:6443", "token")).rejects.toThrow(
+      OPENSHIFT_BANNER.tokenExpired,
+    );
+    answering(403, {});
+    await expect(listOpenShiftProjects("https://api.example.com:6443", "token")).rejects.toThrow(
+      OPENSHIFT_BANNER.inventoryFailed,
+    );
+  });
+});
+
+describe("watchOpenShiftStream", () => {
+  /**
+   * A watch whose body sends `lines` and then stays open, as a connection lost without a word does. As a real fetch,
+   * an abort or a cancel of its body closes it.
+   */
+  function openWatch(lines: unknown[], status = 200) {
+    const seen = { url: "", closed: false };
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.url = input.toString();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const line of lines) controller.enqueue(new TextEncoder().encode(`${JSON.stringify(line)}\n`));
+          init?.signal?.addEventListener(
+            "abort",
+            () => {
+              seen.closed = true;
+              controller.error(init.signal?.reason);
+            },
+            { once: true },
+          );
+        },
+        cancel() {
+          seen.closed = true;
+        },
+      });
+      return new Response(body, { status });
+    }) as unknown as typeof fetch;
+    return { seen, restore: () => (globalThis.fetch = originalFetch) };
+  }
+  const bookmark = { type: "BOOKMARK", object: { metadata: { resourceVersion: "8" } } };
+
+  test("the server ends it after a while, and one quiet past the silence limit ends here as quiet and closes", async () => {
+    const { seen, restore } = openWatch([bookmark]);
+    try {
+      const events: unknown[] = [];
+      const result = await watchOpenShiftStream(
+        "https://api.example.com",
+        "token",
+        "/api/v1/namespaces/ns/pods",
+        "7",
+        new AbortController().signal,
+        event => events.push(event),
+        50,
+      );
+      expect(result).toBe("quiet");
+      expect(events).toEqual([bookmark]);
+      expect(seen.url).toContain("timeoutSeconds=300");
+      expect(seen.url).toContain("allowWatchBookmarks=true");
+      expect(seen.closed).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  test("a watch told its version is gone closes its connection at once, not when the caller aborts", async () => {
+    const { seen, restore } = openWatch([{ type: "ERROR", object: { code: 410, reason: "Expired" } }]);
+    try {
+      const result = await watchOpenShiftStream(
+        "https://api.example.com",
+        "token",
+        "/api/v1/namespaces/ns/pods",
+        "7",
+        new AbortController().signal,
+        () => {},
+      );
+      expect(result).toBe("gone");
+      expect(seen.closed).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  test("a watch refused (403, 410, 401, any other) closes its answer's connection at once", async () => {
+    for (const [status, ends] of [
+      [403, "forbidden"],
+      [410, "gone"],
+      [401, "auth"],
+      [500, null],
+    ] as const) {
+      const { seen, restore } = openWatch([{ kind: "Status", code: status }], status);
+      try {
+        const watching = watchOpenShiftStream(
+          "https://api.example.com",
+          "token",
+          "/api/v1/namespaces/ns/pods",
+          "7",
+          new AbortController().signal,
+          () => {},
+        );
+        if (ends) expect(await watching).toBe(ends);
+        else await expect(watching).rejects.toThrow("500");
+        expect(seen.closed).toBe(true);
+      } finally {
+        restore();
+      }
+    }
+  });
+
+  test("a server that never starts its answer fails the watch at the headers limit, well before the silence one", async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+    try {
+      const started = performance.now();
+      await expect(
+        watchOpenShiftStream(
+          `http://127.0.0.1:${server.port}`,
+          "token",
+          "/api/v1/namespaces/ns/pods",
+          "7",
+          new AbortController().signal,
+          () => {},
+          60_000,
+          100,
+        ),
+      ).rejects.toThrow(OPENSHIFT_BANNER.timeout);
+      expect(performance.now() - started).toBeLessThan(5_000);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a real connection quiet after its headers ends as quiet at the silence limit, not the headers one", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch: () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode(`${JSON.stringify(bookmark)}\n`));
+            },
+          }),
+        ),
+    });
+    try {
+      const events: unknown[] = [];
+      const started = performance.now();
+      const result = await watchOpenShiftStream(
+        `http://127.0.0.1:${server.port}`,
+        "token",
+        "/api/v1/namespaces/ns/pods",
+        "7",
+        new AbortController().signal,
+        event => events.push(event),
+        2_000,
+        // A local server's headers, given time on a loaded runner: the point is that silence after them waits longer.
+        1_000,
+      );
+      expect(result).toBe("quiet");
+      expect(events).toEqual([bookmark]);
+      expect(performance.now() - started).toBeGreaterThanOrEqual(1_900);
+    } finally {
+      server.stop(true);
+    }
+  });
+});
+
+describe("followOpenShiftLog", () => {
+  test("a server that never starts its answer fails the follow at the headers limit, not when the dialog closes", async () => {
+    const server = Bun.serve({ port: 0, fetch: () => new Promise<Response>(() => {}) });
+    try {
+      await expect(
+        followOpenShiftLog(`http://127.0.0.1:${server.port}/log`, "token", new AbortController().signal, () => {}, 100),
+      ).rejects.toThrow(OPENSHIFT_BANNER.timeout);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test("a log quiet long after its headers stays followed until the dialog closes", async () => {
+    let send = (_text: string) => {};
+    const originalFetch = globalThis.fetch;
+    // Headers at once, then the body only when the test sends; an abort ends it, as a real connection's does.
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            send = text => controller.enqueue(new TextEncoder().encode(text));
+            init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason), { once: true });
+          },
+        }),
+      )) as unknown as typeof fetch;
+    try {
+      const ctrl = new AbortController();
+      const chunks: string[] = [];
+      let ended = false;
+      const following = followOpenShiftLog(
+        "https://api.example.com/log",
+        "token",
+        ctrl.signal,
+        text => chunks.push(text),
+        20,
+      ).finally(() => {
+        ended = true;
+      });
+      // Its headers, then nothing for many times the headers limit: still followed.
+      await waitFor(() => chunks.length > 0);
+      await pause(200);
+      expect(ended).toBe(false);
+      send("step 1\n");
+      await waitFor(() => chunks.includes("step 1\n"));
+      ctrl.abort();
+      await following;
+      expect(chunks).toEqual(["", "step 1\n"]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("only namespaces read by label within the full-list interval are kept: a long session's others go", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    if (!input.toString().includes("/builds")) return Response.json({ items: [] });
+    return Response.json({
+      items: [{ metadata: { name: "ok", labels: { "dev/commit-sha": SHA } }, status: { phase: "Complete" } }],
+    });
+  }) as unknown as typeof fetch;
+  const read = (ns: string) =>
+    fetchOpenShiftResources(
+      { serverUrl: "https://bounded.example.com", namespaces: [ns], commitShaAnnotation: "dev/commit-sha" },
+      "token",
+      undefined,
+      "builds",
+      { commitShas: [SHA] },
+    );
+  try {
+    await read("first");
+    expect(labelledBuildNamespaceCount()).toBeGreaterThan(0);
+    setSystemTime(new Date(Date.now() + 10 * 60_000));
+    await read("second");
+    expect(labelledBuildNamespaceCount()).toBe(1);
+  } finally {
+    setSystemTime();
+    globalThis.fetch = originalFetch;
+  }
 });

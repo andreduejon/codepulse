@@ -102,7 +102,8 @@ for (const source of ["commit", "staged", "unstaged", "untracked"] as const) {
       const rowTexts = descendants(row).filter((node): node is TextRenderable => node instanceof TextRenderable);
       expect(rowTexts.length).toBe(source === "untracked" ? 3 : 5);
       for (const node of rowTexts) {
-        expect(node.selectable).toBe(false);
+        // Its text can still be dragged over: a click activates the row, a drag copies.
+        expect(node.selectable).toBe(true);
         d.actions.setDetailCursorIndex(0);
         await d.flush();
         await d.click({ x: node.x, y: node.y });

@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { buildGraph } from "../../core/git/graph";
 import type { Commit } from "../../core/git/types";
 import { testRender } from "../../testing/render";
+import { waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { graphLaneLimit } from "../graph/viewport";
@@ -106,9 +107,10 @@ test("a cut subject shows whole in a tooltip under the mouse; one that fits has 
       await setup.renderOnce();
     };
     await hover("Visible subject");
-    expect(setup.captureCharFrame()).toContain(`│ ${SUBJECT} │`);
+    // Its tooltip shows, and goes on one that fits: on a slow runner a frame later.
+    await waitForFrame(setup, `│ ${SUBJECT} │`);
     await hover("Short one");
-    expect(setup.captureCharFrame()).not.toContain(SUBJECT);
+    await waitForFrame(setup, frame => !frame.includes(SUBJECT));
   } finally {
     await setup.dispose();
   }
@@ -188,8 +190,7 @@ test("a commit's date shows its full date and time under the mouse", async () =>
     const row = lines.findIndex(line => line.includes("aaaaaaa"));
     const shown = formatGraphDate(commit("a").authorDate);
     await setup.mockMouse.moveTo((lines[row]?.indexOf(shown) ?? 0) + 1, row);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain(`│ ${formatDateTime(commit("a").authorDate)} │`);
+    await waitForFrame(setup, `│ ${formatDateTime(commit("a").authorDate)} │`);
   } finally {
     await setup.dispose();
   }
@@ -201,8 +202,7 @@ test("a commit's author shows their name and email under the mouse", async () =>
     const lines = setup.captureCharFrame().split("\n");
     const row = lines.findIndex(line => line.includes("aaaaaaa"));
     await setup.mockMouse.moveTo((lines[row]?.indexOf("Author") ?? 0) + 1, row);
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).toContain("│ Author <author@example.com> │");
+    await waitForFrame(setup, "│ Author <author@example.com> │");
   } finally {
     await setup.dispose();
   }

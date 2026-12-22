@@ -126,6 +126,25 @@ test("after two failures a quiet refresh waits out the backoff; a Reload asks at
   expect(h.calls).toHaveLength(3);
 });
 
+test("disposed while a Reload runs: what returns late starts no timer, and nothing asks again", async () => {
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => {
+    release = resolve;
+  });
+  const h = harness({ view: "ci", interval: 60_000, hold });
+  // As refreshProviderWindow does: the window again, then auto refresh for its own view.
+  const reload = h.lifecycle.fetchInitial(undefined, undefined, true, true).then(h.lifecycle.startAutoRefresh);
+  await h.settle();
+  h.lifecycle.dispose();
+  release();
+  await reload;
+  expect(h.timers.size).toBe(0);
+  await h.lifecycle.fetchRefresh(undefined, true, true);
+  h.lifecycle.onViewChange();
+  expect(h.calls).toHaveLength(1);
+  expect(h.timers.size).toBe(0);
+});
+
 test("a Reload during a fetch runs after it, and its promise waits until then", async () => {
   let release!: () => void;
   const hold = new Promise<void>(resolve => {

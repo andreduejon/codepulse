@@ -7,9 +7,9 @@ import { closeProviderCaches, onProviderCacheWrite } from "../../adapters/cache/
 import { GitHubCache } from "../../adapters/github/cache";
 import type { DashboardEvent } from "../../core/dashboard/events";
 import type { DashboardSettings } from "../../core/dashboard-settings";
+import { RECENT_APPS } from "../../core/recent";
 import { removeFolder } from "../../testing/remove-folder";
 import { pause, settle, waitFor } from "../../testing/wait";
-import { RECENT_APPS } from "../constants";
 import { tickClock } from "../utils/clock";
 import { type DashboardApp, useDashboard } from "./use-dashboard";
 

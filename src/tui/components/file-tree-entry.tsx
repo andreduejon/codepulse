@@ -1,6 +1,7 @@
-import { MouseButton, type MouseEvent, type Renderable } from "@opentui/core";
+import type { MouseEvent, Renderable } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import { useT } from "../hooks/use-t";
+import { onClick } from "../utils/click";
 import type { FileTreeRow } from "../utils/file-tree";
 import { cutTo, FitText } from "./fit-text";
 import { useCutTip } from "./hover-tip";
@@ -56,17 +57,19 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
         if (props.mouseEnabled) setHovered(true);
       }}
       onMouseOut={() => setHovered(false)}
-      onMouseDown={event => {
-        const index = props.itemIndex ?? -1;
-        if (!props.mouseEnabled || event.button !== MouseButton.LEFT || index < 0 || !props.onActivate) return;
-        event.preventDefault();
-        event.stopPropagation();
-        props.onActivate(index);
-      }}
+      {...onClick(
+        event => {
+          const index = props.itemIndex ?? -1;
+          if (!props.mouseEnabled || index < 0 || !props.onActivate) return;
+          event.stopPropagation();
+          props.onActivate(index);
+        },
+        { stop: true },
+      )}
     >
       {/* Tree connector prefix */}
       <box flexShrink={0}>
-        <text selectable={!props.mouseEnabled} fg={t().border} wrapMode="none">
+        <text fg={t().border} wrapMode="none">
           {props.row.prefix}
           {props.row.connector}
         </text>
@@ -75,7 +78,7 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
       {/* Collapse/expand indicator for directories */}
       <Show when={props.row.isDir}>
         <box flexShrink={0}>
-          <text selectable={!props.mouseEnabled} fg={props.cursored ? t().accent : t().foregroundMuted} wrapMode="none">
+          <text fg={props.cursored ? t().accent : t().foregroundMuted} wrapMode="none">
             {props.collapsed ? "▸ " : "▾ "}
           </text>
         </box>
@@ -84,7 +87,6 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
       {/* File/directory name (with banner scroll when cursored + overflow) */}
       {/* Cut in the middle, so a file name keeps its extension. */}
       <FitText
-        selectable={!props.mouseEnabled}
         fg={props.cursored ? t().accent : t().foreground}
         onMouseOver={(event: MouseEvent) => cutTip.over(event.target, props.row.name)}
         onMouseOut={() => cutTip.out()}
@@ -95,7 +97,7 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
       {/* Status letter (always shown when file is present) */}
       <Show when={props.row.file}>
         <box flexShrink={0} paddingLeft={1}>
-          <text selectable={!props.mouseEnabled} fg={t().foregroundMuted} wrapMode="none">
+          <text fg={t().foregroundMuted} wrapMode="none">
             {props.row.file?.status}
           </text>
         </box>
@@ -104,12 +106,12 @@ export function FileTreeEntry(props: FileTreeEntryProps) {
       {/* Addition / deletion stats (hidden when hideStats=true, e.g. untracked files) */}
       <Show when={props.row.file && !props.hideStats}>
         <box flexShrink={0} paddingLeft={1}>
-          <text selectable={!props.mouseEnabled} fg={t().diffAdded} wrapMode="none">
+          <text fg={t().diffAdded} wrapMode="none">
             {`+${props.row.file?.additions}`.padStart(props.addColWidth)}
           </text>
         </box>
         <box flexShrink={0} paddingLeft={1}>
-          <text selectable={!props.mouseEnabled} fg={t().diffRemoved} wrapMode="none">
+          <text fg={t().diffRemoved} wrapMode="none">
             {`-${props.row.file?.deletions}`.padStart(props.delColWidth)}
           </text>
         </box>

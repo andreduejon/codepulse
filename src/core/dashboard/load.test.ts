@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { githubEvents } from "../github/events";
 import type { GitHubCacheEntry } from "../github/merge";
 import { type DashboardEvent, markFixed } from "./events";
-import { branchOwners, type DashboardGit, type DashboardSources, readAppEvents } from "./load";
+import { branchOwners, type DashboardGit, type DashboardSources, isCommitHash, readAppEvents } from "./load";
 
 // main: m3 → m2 → m1; develop branched at m1: d2 → d1 → m1, merged into main at m3 (m3's second parent is d2).
 const walk = {
@@ -130,4 +130,12 @@ test("a scan older than the window stays while it is stale and on a branch's tip
   // In the window: a tip's scan is marked so (an open Dashboard keeps it once stale), another commit's is not.
   const recent = await readAppEvents("/repo", { since: 0, now: 1_000 }, { git, sources });
   expect(recent.filter(event => event.onBranchTip).map(event => event.sha)).toEqual(["m3", "d2"]);
+});
+
+test("the side panel asks Git about a SHA-1 or SHA-256 commit, short or whole, and nothing that could be an option", () => {
+  expect(isCommitHash("abc1234")).toBe(true);
+  expect(isCommitHash("a".repeat(40))).toBe(true);
+  expect(isCommitHash("3918957c3117c000868e22ae8bf8d0611fe56a9dd02e1c1c52b1b6e310f25854")).toBe(true);
+  expect(isCommitHash("a".repeat(65))).toBe(false);
+  expect(isCommitHash("--output=x")).toBe(false);
 });

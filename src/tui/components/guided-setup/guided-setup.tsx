@@ -1,9 +1,10 @@
-import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/core";
+import type { BoxRenderable, MouseEvent, Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import packageJson from "../../../../package.json";
 import type { Suggestion } from "../../../core/settings/suggestions";
 import { BASIC_LAYOUT_HEIGHT, isBasicLayout } from "../../constants";
 import { useClipboard } from "../../hooks/use-clipboard";
+import { useFieldList } from "../../hooks/use-lookup";
 import { useQuit } from "../../hooks/use-quit";
 import { moreLabel } from "../../hooks/use-scroll-more";
 import { useT } from "../../hooks/use-t";
@@ -15,6 +16,7 @@ import {
   scrollElementIntoView,
   useScrollSchedule,
 } from "../../utils/scroll";
+import { type ListState, typedAdded } from "../dropdown-list";
 import { KeyHint, KeyHintSeparator } from "../key-hint";
 import { LOGO_WIDTH } from "../logo-art";
 import LogoBanner from "../logo-banner";
@@ -56,11 +58,12 @@ type TextRow = Extract<SelectableRow, { kind: "text" }>;
 /**
  * A guided setup of the repository, a step at a time as the Menu's tabs: Repository (its remote and folder, and its
  * labels), Theme, Providers (which are on), a step for each provider on (signing in, its server, its lists),
- * Preferences, then Save, which lists what it writes. Nothing is written, run or fetched before Save, and Esc goes back
- * to the app without writing anything. It opens by itself on a repository codepulse has no settings for, and again from
- * Menu → Repository → Guided setup or `:setup`. Drawn as the project list and the cache screen are, its rows as the
- * Menu's: Enter edits a value (with a ▾ list of what other repositories use), picks a theme, cycles a value or flips a
- * switch. The banner above the card explains the row with the keyboard.
+ * Preferences, then Save, which lists what it writes. Nothing is written before Save, and nothing is fetched or run
+ * but a list read from a server as it opens (its token command too). Esc goes back to the app without writing anything.
+ * It opens by itself on a repository codepulse has no settings for, and again from Menu → Repository → Guided setup or
+ * `:setup`. Drawn as the project list and the cache screen are, its rows as the Menu's: Enter edits a value (with a ▾
+ * list of what other repositories use), picks a theme, cycles a value or flips a switch. The banner above the card
+ * explains the row with the keyboard.
  */
 export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const t = useT();
@@ -75,8 +78,9 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [step, setStep] = createSignal<string>(FIXED_STEPS.welcome.id);
   const [cursor, setCursor] = createSignal(0);
   const [editing, setEditing] = createSignal(false);
-  /** The edited field's list is open: ↑/↓ choose in it and Esc closes it, the footer says. */
-  const [listOpen, setListOpen] = createSignal(false);
+  /** The edited field's list: open, ↑/↓ choose in it and Esc closes it, the footer says. */
+  const [list, setList] = createSignal<ListState>("none");
+  const listOpen = () => list() === "chosen" || list() === "open";
   /** The value chosen in an open list: the banner says what it is instead of the field. */
   const [chosen, setChosen] = createSignal<Suggestion | null>(null);
   /** What the field being edited holds now: taken when it is left for another row or step, as the Menu's. */
@@ -124,17 +128,23 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const all = selectable();
     return all[Math.min(cursor(), all.length - 1)];
   };
-  /**
-   * What the field being edited offers its list (not what it would refuse: a job already listed), worked out as it
-   * opens and read by the list and the footer alike, not again at each key typed.
-   */
-  const offered = createMemo<readonly Suggestion[]>(() => {
+  /** The text field being edited. */
+  const editedText = () => {
     const row = editing() ? selected() : undefined;
-    if (row?.kind !== "text") return [];
-    const all = row.suggestions();
-    const accepts = row.accepts;
-    return accepts ? all.filter(s => accepts(s.value)) : all;
+    return row?.kind === "text" ? row : undefined;
+  };
+  /**
+   * What the field being edited offers its list, read by the list and the footer alike, not again at each key typed:
+   * its server's first, and the list's line while it is asked.
+   */
+  const looked = useFieldList({
+    lookup: () => editedText()?.lookup?.(),
+    shared: () => editedText()?.suggestions() ?? [],
+    accepts: () => editedText()?.accepts,
+    adds: () => editedText()?.adds === true,
+    listOpen,
   });
+  const offered = looked.offered;
 
   /** The steps the changes are under, each counted once: a line of its own above its changes. */
   const changeSections = () => new Set(changes().map(c => c.section)).size;
@@ -321,6 +331,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       editing: editing(),
       typed: typed(),
       refused: refused(),
+      typedAdded: typedAdded(offered(), typed()),
       chosen: chosen(),
       leaving: leaving(),
       copied: draft.copied(),
@@ -341,9 +352,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
           row,
           selectable: selectable(),
           editing: editing(),
-          listOpen: listOpen(),
-          offered: offered(),
-          typed: typed(),
+          list: list(),
           done: added() || (row?.kind === "text" && canAdd(row)),
           scrolls: moreAbove() || moreBelow(),
         },
@@ -387,6 +396,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     theme: () => preferences().theme,
     refused,
     offered,
+    status: looked.status,
     listBottom: () => (stepList ? stepList.screenY + stepHeight() + 3 : undefined),
     activate,
     select: row => {
@@ -411,7 +421,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
       setTyped(value);
       setRefused(false);
     },
-    setListOpen,
+    setList,
     setChosen,
     rowRefs,
   };
@@ -466,7 +476,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
             scrollX={false}
             verticalScrollbarOptions={{ visible: false }}
           >
-            <box flexDirection="column">
+            <box
+              flexDirection="column"
+              // A value edited keeps its place, as the Menu's: scrolled away, it would be typed in out of sight.
+              onMouseScroll={(event: MouseEvent) => editedText() && event.stopPropagation()}
+            >
               <For each={rows()}>
                 {(row, at) => <SetupRowView row={row} first={at() === 0} next={rows()[at() + 1]} ctx={rowContext} />}
               </For>

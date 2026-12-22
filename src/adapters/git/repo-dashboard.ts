@@ -39,6 +39,7 @@ export async function getMainBranchCommits(
       `--format=%H${FIELD}%ct${FIELD}%s`,
       "-n",
       "1000",
+      "--",
     ],
     signal,
   );

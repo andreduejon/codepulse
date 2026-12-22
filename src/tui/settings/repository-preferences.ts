@@ -24,6 +24,7 @@ export interface RepositoryPreferences {
   startView: string;
   pageSize: number;
   showAllBranches: boolean;
+  tallCommitBlocks: boolean;
   autoRefreshSeconds: number;
   autoFetchSeconds: number;
   autoFastForward: boolean;
@@ -113,6 +114,12 @@ export const REPOSITORY_PREFERENCES: readonly PreferenceDefinition[] = [
     needsReload: true,
   },
   {
+    key: "tallCommitBlocks",
+    kind: "toggle",
+    label: "Tall blocks",
+    explanation: SETTING_EXPLANATIONS.tallCommitBlocks,
+  },
+  {
     key: "autoRefreshSeconds",
     kind: "cycle",
     label: "Auto refresh",
@@ -177,40 +184,28 @@ export function setCycled(
   (store[definition.key].set as (value: unknown) => void)(definition.parse(label, choices));
 }
 
-/** Every preference's value now. */
 /** A repository's preferences as its settings have them, a default where it has none. */
 export function preferencesIn(config: CodepulseConfig): RepositoryPreferences {
-  const all = { ...defaultConfig(), ...config };
-  return {
-    theme: all.theme,
-    startView: all.startView,
-    pageSize: all.pageSize,
-    showAllBranches: all.showAllBranches,
-    autoRefreshSeconds: all.autoRefreshSeconds,
-    autoFetchSeconds: all.autoFetchSeconds,
-    autoFastForward: all.autoFastForward,
-    tooltips: all.tooltips,
-    tooltipDelayMs: all.tooltipDelayMs,
-  };
+  const defaults = defaultConfig();
+  return Object.fromEntries(
+    REPOSITORY_PREFERENCES.map(({ key }) => [key, config[key] ?? defaults[key]]),
+  ) as unknown as RepositoryPreferences;
 }
 
+/** Every preference's value now. */
 export function readPreferences(store: PreferenceStore): RepositoryPreferences {
   return Object.fromEntries(
     REPOSITORY_PREFERENCES.map(definition => [definition.key, store[definition.key].get()]),
   ) as unknown as RepositoryPreferences;
 }
 
-/** Sets each of these: what a Save changed. */
+/** Sets each of these: what a Save changed, or every one as a repository opens or reloads. */
 export function applyPreferences(store: PreferenceStore, changed: Partial<RepositoryPreferences>): void {
   for (const definition of REPOSITORY_PREFERENCES) {
     if (!Object.hasOwn(changed, definition.key)) continue;
     (store[definition.key].set as (value: unknown) => void)(changed[definition.key]);
   }
 }
-
-/** Whether these changes need the graph read again (Page size, Show all branches). */
-export const changesNeedReload = (changed: Partial<RepositoryPreferences>): boolean =>
-  REPOSITORY_PREFERENCES.some(definition => definition.needsReload && Object.hasOwn(changed, definition.key));
 
 /** What the app holds each preference in: its state for the graph's, the repository's settings for the rest. */
 export interface LivePreferenceSources {
@@ -222,6 +217,8 @@ export interface LivePreferenceSources {
   setMaxCount: (count: number) => void;
   showAllBranches: () => boolean;
   setShowAllBranches: (all: boolean) => void;
+  tallCommitBlocks: () => boolean;
+  setTallCommitBlocks: (enabled: boolean) => void;
   /** Milliseconds, as the app's state keeps them. */
   autoRefreshInterval: () => number;
   setAutoRefreshInterval: (ms: number) => void;
@@ -242,6 +239,7 @@ export function livePreferenceStore(app: LivePreferenceSources): PreferenceStore
     startView: { get: app.startView, set: app.setStartView },
     pageSize: { get: app.maxCount, set: app.setMaxCount },
     showAllBranches: { get: app.showAllBranches, set: app.setShowAllBranches },
+    tallCommitBlocks: { get: app.tallCommitBlocks, set: app.setTallCommitBlocks },
     autoRefreshSeconds: {
       get: () => app.autoRefreshInterval() / 1000,
       set: seconds => app.setAutoRefreshInterval(seconds * 1000),

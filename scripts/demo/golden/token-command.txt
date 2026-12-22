@@ -59,7 +59,7 @@
     │ │                      ──────────────────────────────────────────────────────────────
     █─╯             64dd        Repository       Branches       Providers       Prompts                7h ago
     │                        ──────────────────────────────────────────────────────────────
-    █               917f     Stale after                                      [7d]              k      20h ago
+    █               917f     Rescan stale                                     [on]              k      20h ago
     │                        New branch                              Enter branch…
     █─╮             1bb1     · main                                                             ien    2d ago
     │ │                      · dev

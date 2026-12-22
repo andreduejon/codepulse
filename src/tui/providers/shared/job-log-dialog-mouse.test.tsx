@@ -120,10 +120,17 @@ for (const provider of ["github-actions", "jenkins"] as const) {
         await d.move();
         const bg = d.cellOf(label)?.bg;
         await d.move(label);
-        expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foreground));
+        // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+        await eventually(async () => {
+          await d.flush();
+          expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foreground));
+        });
         expect(d.cellOf(label)?.bg).toEqual(bg);
         await d.move();
-        expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+        await eventually(async () => {
+          await d.flush();
+          expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+        });
         const before = d.frame();
         await d.click(label, MouseButtons.RIGHT);
         expect(d.frame()).toBe(before);

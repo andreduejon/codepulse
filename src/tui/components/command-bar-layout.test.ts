@@ -9,6 +9,7 @@ const input = (over: Partial<CommandBarLayoutInput> = {}): CommandBarLayoutInput
   searchQuery: null,
   pathFilter: null,
   count: "200 commits",
+  since: "",
   filter: "",
   checkedOutBranch: "main",
   viewingBranch: null,
@@ -55,5 +56,27 @@ describe("the command bar's layout", () => {
     const whole = commandBarLayout(input({ ...dashboard, width: 200, filter: "fail" }));
     expect(whole.filterShort).toBe(false);
     expect(whole.filterLabel).toBe("filter · fail");
+  });
+
+  test("on the Dashboard, what came in since gives way only to the open project's name: where it would hide or cut it", () => {
+    const dashboard = {
+      dashboard: true,
+      providers: ["Git", "GitHub", "Jenkins", "OpenShift", "Snyk", "Sonar"],
+      sources: ["GitHub", "Jenkins", "OpenShift", "Snyk", "Sonar"],
+      count: "19 / 61 events",
+      since: " · 2 new, 1 failed",
+      projects: ["customer-notification-service", "shop", "shop-web"],
+      current: 1,
+    };
+    expect(commandBarLayout(input({ ...dashboard, width: 160 })).sinceShown).toBe(true);
+    // 200 columns with the side panel open (136 inside the bar): it takes another project's room, and stays.
+    const panel = commandBarLayout(input({ ...dashboard, width: 136 }));
+    expect(panel.sinceShown).toBe(true);
+    expect(panel.window).toEqual({ start: 1, size: 2 });
+    // A 90-column screen (80 inside the bar): with it the count leaves the modes' row and the open project goes.
+    const short = commandBarLayout(input({ ...dashboard, width: 80 }));
+    expect(short.sinceShown).toBe(false);
+    expect(short).toEqual({ ...commandBarLayout(input({ ...dashboard, width: 80, since: "" })), sinceShown: false });
+    expect(commandBarLayout(input({ ...dashboard, width: 160, since: "" })).sinceShown).toBe(false);
   });
 });

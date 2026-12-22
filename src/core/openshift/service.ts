@@ -38,6 +38,8 @@ import { createWatchSessions, type WatchApi } from "./watch-session";
 
 /** The cluster's API: the build list, the live session's list and watches (`WatchApi`), logs, objects and events. */
 export interface OpenShiftApiPort extends WatchApi {
+  /** The projects (namespaces) the token can see, by name, for the setup's list. */
+  listProjects: (serverUrl: string, token: string, signal?: AbortSignal) => Promise<string[]>;
   fetchOpenShiftInventory: (
     config: OpenShiftClusterConfig,
     token: string,

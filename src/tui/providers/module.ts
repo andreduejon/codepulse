@@ -10,7 +10,9 @@ import type { DashboardEvent } from "../../core/dashboard/events";
 import type { GraphBadge } from "../../core/provider-model";
 import type { ProviderDefinition, ProviderSet } from "../../core/provider-set";
 import type { Requirement } from "../../core/requirements";
+import type { KeepAnswer } from "../../core/settings/lookup";
 import { type SettingsSection, tokenVariableOf } from "../../core/settings/provider-section";
+import type { LookupRepo, SuggestionLookup } from "../../core/settings/suggestions";
 import type { EventMark, LegendItem } from "../components/detail-legend";
 import type { HoverTipContent } from "../components/hover-tip";
 import type { AppActions, AppState } from "../context/state";
@@ -74,6 +76,19 @@ export interface ProviderSetup<Settings extends SettingsSection> {
    * A list's new entry (New job) is offered their entries to pick one at a time: Copy from never takes them.
    */
   suggest?: Readonly<Record<string, (other: Partial<Settings>) => string | readonly string[] | undefined>>;
+  /** What a row's list shows for those values, by its label, when shorter: a job's path for its address. */
+  labels?: Readonly<Record<string, (value: string) => string>>;
+}
+
+/** What a provider's lookups get: its settings as the field's form has them now, its adapters, the repository. */
+export interface LookupContext<Adapters, Settings extends SettingsSection> {
+  settings: Settings;
+  adapters: Adapters;
+  repo: LookupRepo;
+  /** The other repositories' settings, read from the file when called: Jenkins' server while this one has no job. */
+  others: () => readonly Settings[];
+  /** Keeps what its server answered until Reload, for every repository: Jenkins' jobs, each ranking them its own way. */
+  keep: KeepAnswer;
 }
 
 /** What a provider gets when it starts. Called during the root's setup: state and actions come as values. */
@@ -193,6 +208,8 @@ export interface StartedProvider<Instance, DetailSource> {
   invalidate: () => void;
   /** Fetches again, as its Reload does; a provider without a list to fetch (Snyk) has none. */
   refresh?: () => Promise<void>;
+  /** codepulse reloaded (`r`, `:reload`): what it does then on its own, whichever view is open (Snyk's stale rescans). */
+  onReload?: () => void;
   /** The open app's events it holds now (a running build is only here, not in a cache). */
   heldEvents?: (app: string) => DashboardEvent[];
   /** What its detail tabs read, and where the tabs' rows open. */
@@ -240,6 +257,11 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   detailEntries: Readonly<Record<string, DetailEntry<DetailSource>>>;
   /** Its step in the guided setup. */
   setup?: ProviderSetup<Settings>;
+  /**
+   * What its rows' lists read from its server as they open, by label (New job), in the guided setup and the Menu alike:
+   * none for a row until it can ask (no username or token yet).
+   */
+  lookups?: Readonly<Record<string, (context: LookupContext<Adapters, Settings>) => SuggestionLookup | undefined>>;
   /** Its section of Help → Providers and of `codepulse --help`: its Menu rows explained, its name first. */
   help?: readonly HelpRow[];
   /** The marks its events show on the Dashboard, explained in the side panel. */

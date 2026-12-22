@@ -11,12 +11,14 @@ import {
   dashboardFilterWords,
   dashboardRows,
   eventsInWindow,
+  eventsSince,
   gitEvents,
   isDashboardProblem,
   keepUnchangedRows,
   markFixed,
   matchesDashboardFilter,
   mergeEvents,
+  seenOnLeaving,
 } from "./events";
 
 const SHA = "e6209dd7a1b2c3d4e5f60718293a4b5c6d7e8f90";
@@ -572,7 +574,117 @@ describe("dashboardRows", () => {
   });
 
   const ids = (rows: ReturnType<typeof dashboardRows>) =>
-    rows.map(row => (row.kind === "event" ? row.event.id : `date ${new Date(row.time).toISOString().slice(0, 10)}`));
+    rows.map(row =>
+      row.kind === "event"
+        ? row.event.id
+        : row.kind === "seen"
+          ? `seen ${new Date(row.time).toISOString().slice(11, 16)}`
+          : `date ${new Date(row.time).toISOString().slice(0, 10)}`,
+    );
+
+  test("a line under what came in since the Dashboard was last left: above the day an older event starts", () => {
+    const yesterday = { ...event("shop", 0), id: "yesterday", time: at("2026-03-01T15:00:00Z") };
+    const events = [event("shop", 52), event("shop", 12), event("shop", -40), yesterday];
+    const rows = (seenAt: number | null, problemsFirst = false) =>
+      ids(
+        dashboardRows(events, {
+          utcOffset: () => 0,
+          seen: seenAt === null ? null : { newest: seenAt, left: seenAt },
+          problemsFirst,
+        }),
+      );
+    expect(rows(at("2026-03-02T10:30:00Z"))).toEqual([
+      "date 2026-03-02",
+      "shop:git:52",
+      "seen 10:30",
+      "shop:git:12",
+      "shop:git:-40",
+      "date 2026-03-01",
+      "yesterday",
+    ]);
+    // Left yesterday evening: today's events are all newer, the line goes above yesterday's date.
+    expect(rows(at("2026-03-01T20:00:00Z")).slice(3)).toEqual([
+      "shop:git:-40",
+      "seen 20:00",
+      "date 2026-03-01",
+      "yesterday",
+    ]);
+    // Every event newer: the line at the end. None newer, never left, or problems first: no line.
+    expect(rows(at("2026-02-28T20:00:00Z")).at(-1)).toBe("seen 20:00");
+    for (const none of [rows(at("2026-03-02T11:00:00Z")), rows(null), rows(at("2026-03-02T10:30:00Z"), true)])
+      expect(none.some(id => id.startsWith("seen"))).toBe(false);
+  });
+
+  test("what came in since: how many events are newer, and how many of them failed", () => {
+    const failed = { ...event("shop", 30), id: "failed", status: "fail" as const };
+    const events = [event("shop", 52), failed, event("shop", -40)];
+    const time = at("2026-03-02T10:00:00Z");
+    const now = at("2026-03-02T11:00:00Z");
+    expect(eventsSince(events, { newest: time, left: time }, now)).toEqual({ count: 2, failed: 1 });
+    expect(eventsSince(events, null, now)).toEqual({ count: 0, failed: 0 });
+  });
+
+  test("new is newer than the newest event shown on leaving, not than the leaving: one read after it still counts", () => {
+    // Shown: an event at 09:40. Left at 09:50. The refresh after it reads a build that failed at 09:49.
+    const shown = { ...event("shop", 0), id: "shown", time: at("2026-03-02T09:40:00Z") };
+    const late = { ...event("shop", 0), id: "late", status: "fail" as const, time: at("2026-03-02T09:49:00Z") };
+    const seen = seenOnLeaving([shown], at("2026-03-02T09:50:00Z"));
+    expect(seen).toEqual({ newest: shown.time, left: at("2026-03-02T09:50:00Z") });
+    expect(eventsSince([late, shown], seen, at("2026-03-02T10:00:00Z"))).toEqual({ count: 1, failed: 1 });
+    // The line says when it was left, under the late one.
+    expect(ids(dashboardRows([late, shown], { utcOffset: () => 0, seen }))).toEqual([
+      "date 2026-03-02",
+      "late",
+      "seen 09:50",
+      "shown",
+    ]);
+    // Nothing shown: the newest saved before stays, and without one nothing is saved.
+    const later = at("2026-03-02T11:00:00Z");
+    expect(seenOnLeaving([], later, seen)).toEqual({ newest: shown.time, left: later });
+    expect(seenOnLeaving([], later)).toBeNull();
+    // Shown only older than the newest saved before (a filter, problems only): it doesn't go back.
+    expect(seenOnLeaving([{ ...shown, time: shown.time - 60_000 }], later, seen)).toEqual({
+      newest: shown.time,
+      left: later,
+    });
+  });
+
+  test("a time from a clock far ahead (a commit made on another machine) isn't saved as the newest seen", () => {
+    const left = at("2026-03-02T10:00:00Z");
+    const ahead = { ...event("shop", 0), id: "ahead", time: at("2026-03-03T10:00:00Z") };
+    const slightly = { ...event("shop", 0), id: "slightly", time: at("2026-03-02T10:02:00Z") };
+    expect(seenOnLeaving([ahead], left)).toEqual({ newest: left, left });
+    // A server's clock a little ahead is kept, and one saved before from a clock far ahead goes.
+    expect(seenOnLeaving([slightly], left)).toEqual({ newest: slightly.time, left });
+    expect(seenOnLeaving([], left, { newest: ahead.time, left: ahead.time })).toEqual({ newest: left, left });
+    // A real event after it is new again.
+    const real = { ...event("shop", 0), id: "real", time: at("2026-03-02T10:30:00Z") };
+    expect(eventsSince([real], seenOnLeaving([ahead], left), real.time)).toEqual({ count: 1, failed: 0 });
+  });
+
+  test("an event from a clock far ahead isn't new on each visit until its time: only one really newer is", () => {
+    const left = at("2026-03-02T10:00:00Z");
+    const ahead = { ...event("shop", 0), id: "ahead", time: at("2026-03-03T10:00:00Z") };
+    const old = { ...event("shop", 0), id: "old", time: at("2026-03-02T09:00:00Z") };
+    const seen = seenOnLeaving([ahead, old], left);
+    const now = at("2026-03-02T11:00:00Z");
+    const real = { ...event("shop", 0), id: "real", time: at("2026-03-02T10:30:00Z") };
+    expect(eventsSince([ahead, old], seen, now)).toEqual({ count: 0, failed: 0 });
+    expect(eventsSince([ahead, real, old], seen, now)).toEqual({ count: 1, failed: 0 });
+    // It sorts where it sorts; the line goes under the real one.
+    const rows = (events: DashboardEvent[]) => ids(dashboardRows(events, { utcOffset: () => 0, seen, now }));
+    expect(rows([ahead, old]).some(id => id.startsWith("seen"))).toBe(false);
+    expect(rows([ahead, real, old])).toEqual([
+      "date 2026-03-03",
+      "ahead",
+      "date 2026-03-02",
+      "real",
+      "seen 10:00",
+      "old",
+    ]);
+    // Once its time is near, it is new as any other.
+    expect(eventsSince([ahead, old], seen, ahead.time)).toEqual({ count: 1, failed: 0 });
+  });
 
   test("newest first, a date row where a day starts, and nothing else between the events of a day", () => {
     const yesterday = { ...event("shop", 0), id: "yesterday", time: at("2026-03-01T15:00:00Z") };

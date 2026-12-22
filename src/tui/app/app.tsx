@@ -1,6 +1,7 @@
 import { Show } from "solid-js";
 import ErrorScreen from "../components/error-screen";
 import ProjectSelector from "../components/project-selector";
+import { SelectionCopy } from "../components/selection-copy";
 import { MIN_TERMINAL_HEIGHT, MIN_TERMINAL_WIDTH } from "../constants";
 import { PortsContext, resolvePorts } from "../context/ports";
 import { createThemeState } from "../context/theme";
@@ -18,6 +19,7 @@ export default function App(props: Readonly<AppProps>) {
     return (
       <PortsContext.Provider value={resolvePorts(props)}>
         <themeState.ThemeContext.Provider value={themeState}>
+          <SelectionCopy />
           <Show
             when={dimensions().width >= MIN_TERMINAL_WIDTH && dimensions().height >= MIN_TERMINAL_HEIGHT}
             fallback={

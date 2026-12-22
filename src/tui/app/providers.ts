@@ -81,6 +81,11 @@ export function useProviderHost(opts: {
       if (view !== "dashboard") return refresh(view);
       await Promise.all(state.providers.getEnabledViews().map(refresh));
     },
+    /** codepulse reloaded: each provider does what it does then, whichever view is open. */
+    reloaded: () => {
+      providers.lookups.clear();
+      for (const entry of hosted) entry.provider.onReload?.();
+    },
     /** Every provider starts over: another repository, or its cache was removed. */
     invalidateAll: () => {
       for (const entry of hosted) entry.provider.invalidate();

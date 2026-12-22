@@ -1,6 +1,7 @@
 /** A label too long for its room scrolls out and back, then rests: an idle screen draws nothing. */
 import { expect, test } from "bun:test";
-import { createComputed, createRoot, createSignal } from "solid-js";
+import { RendererContext } from "@opentui/solid";
+import { type Accessor, createComputed, createRoot, createSignal } from "solid-js";
 import { pause, waitFor } from "../../testing/wait";
 import { BANNER_PASSES, useBannerScroll } from "./use-banner-scroll";
 
@@ -33,6 +34,30 @@ test("a long label scrolls out and back twice, then rests at its start until its
     const again = offsets.length;
     setSelected("second");
     await waitFor(() => offsets.slice(again).includes(3));
+  } finally {
+    dispose();
+  }
+});
+
+test("a label holds still while text is selected, so a drag's mark stays on the text it was dragged over", async () => {
+  const renderer = { hasSelection: true };
+  let offset: Accessor<number> = () => -1;
+  const dispose = createRoot(dispose => {
+    RendererContext.Provider({
+      value: renderer as never,
+      get children() {
+        offset = useBannerScroll(() => 3, { timing: { tickMs: 1, pauseMs: 1 } });
+        return null;
+      },
+    });
+    return dispose;
+  });
+  try {
+    // Before checking that nothing happens: a few ticks' time.
+    await pause(50);
+    expect(offset()).toBe(0);
+    renderer.hasSelection = false;
+    await waitFor(() => offset() > 0);
   } finally {
     dispose();
   }

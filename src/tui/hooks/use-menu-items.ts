@@ -12,23 +12,28 @@ import { useProviderModules } from "../context/provider-modules";
 import { useAppState } from "../context/state";
 import type { Theme } from "../context/theme";
 import type { TokenChecks } from "../providers/shared/menu-rows";
+import { lookupOf, type OtherRepos, sharedSuggestions } from "../settings/provider-suggestions";
 import {
   livePreferenceStore,
   type PreferenceChoices,
-  type PreferenceDefinition,
-  type PreferenceStore,
   REPOSITORY_PREFERENCES,
-  setCycled,
-  showStored,
 } from "../settings/repository-preferences";
 import type { RepoSettings } from "../types/repo-settings";
+import { isSameRepo } from "../utils/group-repos";
 import { branchColors, branchItems, branchTrackWidths } from "./menu-branch-items";
 import { cursorAfterRowsChange } from "./menu-cursor";
 import { buildDashboardItems } from "./menu-dashboard-items";
-import { COPYABLE_VISIBLE_WIDTH, isSelectable, type MenuTab, type SettingItem } from "./menu-items-types";
+import {
+  COPYABLE_VISIBLE_WIDTH,
+  FOOTER_VERBS,
+  isSelectable,
+  type MenuTab,
+  type SettingItem,
+  valueDisplay,
+} from "./menu-items-types";
 import { copySubject, promptItems } from "./menu-prompt-items";
 import { explainedItems } from "./menu-provider-items";
-import { relativeAgeLabel, repositoryItems } from "./menu-repository-items";
+import { preferenceItem, relativeAgeLabel, repositoryItems } from "./menu-repository-items";
 import { useMenuRequirements } from "./use-menu-requirements";
 
 export interface MenuItemsOptions {
@@ -45,6 +50,7 @@ export interface MenuItemsOptions {
   onFetch: () => void;
   /** ctrl+f: fetch, then fast-forward the branches that are only behind. */
   onPull?: () => void;
+  /** The graph read again: a preference that needs it (Page size, Show all branches) changed. No provider reloads. */
   onReload: () => void;
   onOpenDialog?: (dialogId: "theme") => void;
   onViewBranch: (branch: string | null) => void;
@@ -63,49 +69,14 @@ export interface MenuItemsOptions {
   onStartViewChange?: (view: ProviderView) => void;
   autoFastForward?: Accessor<boolean | undefined>;
   onAutoFastForwardChange?: (enabled: boolean) => void;
+  tallCommitBlocks?: Accessor<boolean | undefined>;
+  onTallCommitBlocksChange?: (enabled: boolean) => void;
   tooltips?: Accessor<boolean | undefined>;
   onTooltipsChange?: (enabled: boolean) => void;
   /** How long (ms) the mouse rests before a tooltip opens. */
   tooltipDelay?: Accessor<number | undefined>;
   onTooltipDelayChange?: (ms: number) => void;
   onRepoDisplayConfigChange?: (cfg: { group?: string; appName?: string }) => void;
-}
-
-/**
- * A preference's Menu row, from its definition: the guided setup draws the same. It changes at once, and is written to
- * the settings file (`persist`).
- */
-export function preferenceItem(
-  definition: PreferenceDefinition,
-  store: PreferenceStore,
-  choices: PreferenceChoices,
-  persist: (changes: Partial<CodepulseConfig>) => void,
-): SettingItem {
-  const common = { label: definition.label, explanation: definition.explanation, needsReload: definition.needsReload };
-  if (definition.kind === "theme")
-    return { ...common, kind: "dialog", dialogId: "theme", get: () => showStored(definition, store, choices) };
-  if (definition.kind === "toggle") {
-    const own = store[definition.key];
-    return {
-      ...common,
-      kind: "toggle",
-      get: own.get,
-      set: value => {
-        own.set(value);
-        persist({ [definition.key]: value });
-      },
-    };
-  }
-  return {
-    ...common,
-    kind: "cycle",
-    options: definition.options(choices),
-    get: () => showStored(definition, store, choices),
-    set: label => {
-      setCycled(definition, store, label, choices);
-      persist({ [definition.key]: store[definition.key].get() });
-    },
-  };
 }
 
 export interface MenuItemsResult {
@@ -122,18 +93,6 @@ export interface MenuItemsResult {
   /** The last change couldn't be written to the settings file: it holds for this session only. */
   notSaved: Accessor<boolean>;
 }
-
-const FOOTER_VERBS: Partial<Record<SettingItem["kind"], string>> = {
-  copyable: "copy",
-  toggle: "toggle",
-  cycle: "cycle",
-  select: "choose",
-  dialog: "open",
-  action: "confirm",
-  branch: "view",
-  editable: "edit",
-  requirement: "check again",
-};
 
 /**
  * Owns all data, logic, and cursor state for the MenuDialog.
@@ -174,27 +133,17 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   createEffect(() => setRepoDisplayConfig(savedSettings.display(state.repoPath())));
 
   /**
-   * Persist all current settings to the config file immediately.
-   * Called after every individual setting change so no manual "Save" is needed.
+   * Writes a change to the config file at once, so no manual "Save" is needed: only the fields changed, so what the
+   * app holds of the others (read before the file changed) never goes back over them.
    */
   const [notSaved, setNotSaved] = createSignal(false);
-  const persistFullConfig = (overrides?: Partial<CodepulseConfig>) => {
-    const written = savedSettings.write(
-      {
-        theme: opts.themeName(),
-        pageSize: state.maxCount(),
-        showAllBranches: state.showAllBranches(),
-        autoRefreshSeconds: state.autoRefreshInterval() / 1000,
-        autoFetchSeconds: state.autoFetchInterval() / 1000,
-        ...overrides,
-      },
-      state.repoPath(),
-    );
+  const persist = (changes: Partial<CodepulseConfig>) => {
+    const written = savedSettings.write(changes, state.repoPath());
     setNotSaved(!written);
-    if (overrides && (Object.hasOwn(overrides, "group") || Object.hasOwn(overrides, "appName"))) {
+    if (Object.hasOwn(changes, "group") || Object.hasOwn(changes, "appName")) {
       const next = {
-        group: Object.hasOwn(overrides, "group") ? overrides.group || undefined : repoDisplayConfig().group,
-        appName: Object.hasOwn(overrides, "appName") ? overrides.appName || undefined : repoDisplayConfig().appName,
+        group: Object.hasOwn(changes, "group") ? changes.group || undefined : repoDisplayConfig().group,
+        appName: Object.hasOwn(changes, "appName") ? changes.appName || undefined : repoDisplayConfig().appName,
       };
       setRepoDisplayConfig(next);
       opts.onRepoDisplayConfigChange?.(next);
@@ -211,6 +160,8 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     setMaxCount: actions.setMaxCount,
     showAllBranches: state.showAllBranches,
     setShowAllBranches: actions.setShowAllBranches,
+    tallCommitBlocks: () => opts.tallCommitBlocks?.() ?? false,
+    setTallCommitBlocks: enabled => opts.onTallCommitBlocksChange?.(enabled),
     autoRefreshInterval: state.autoRefreshInterval,
     setAutoRefreshInterval: actions.setAutoRefreshInterval,
     autoFetchInterval: state.autoFetchInterval,
@@ -253,7 +204,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       remoteUrl: state.remoteUrl,
       repoPath: state.repoPath,
       label: key => repoDisplayConfig()[key] ?? "",
-      setLabel: (key, value) => persistFullConfig({ [key]: value ?? "" }),
+      setLabel: (key, value) => persist({ [key]: value ?? "" }),
       lastFetch: lastFetchLabel,
       fetch: opts.onFetch,
       fastForward: opts.onPull,
@@ -261,7 +212,7 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
       inspectCache: opts.onOpenCache,
       guidedSetup: opts.onGuidedSetup,
       preferences: REPOSITORY_PREFERENCES.map(def =>
-        preferenceItem(def, preferenceStore, preferenceChoices(), persistFullConfig),
+        preferenceItem(def, preferenceStore, preferenceChoices(), persist),
       ),
       configPath: opts.configInfo?.globalPath,
     });
@@ -291,11 +242,23 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
   const trackWidths = createMemo(() => branchTrackWidths(branchItemList()));
 
   // ── Provider tab items ────────────────────────────────────────────
+  /** The other repositories and their settings, read from the file as a row's list first opens: what they use is offered. */
+  let othersRead: OtherRepos | undefined;
+  const others = (): OtherRepos => {
+    if (!othersRead) {
+      const list = savedSettings.knownRepos().filter(repo => !isSameRepo(repo.path, state.repoPath()));
+      othersRead = { list, configs: savedSettings.loadMany(list.map(repo => repo.path)) };
+    }
+    return othersRead;
+  };
+  const repoGroup = () => repoDisplayConfig().group?.trim() ?? "";
   const providerItems = createMemo<SettingItem[]>(() => {
     const repoSettings = opts.providerSettings?.();
-    const dashboard = buildDashboardItems(opts.dashboardConfig?.() ?? DEFAULT_DASHBOARD_SETTINGS, next => {
+    const current = opts.dashboardConfig?.() ?? DEFAULT_DASHBOARD_SETTINGS;
+    const dashboard = buildDashboardItems(current, next => {
       opts.onDashboardConfigChange?.(next);
-      persistFullConfig({ dashboard: next });
+      // Only what changed: another window's Days or Mode, written since this one read them, stay.
+      persist({ dashboard: settingsChanges(current, next) });
     });
     if (!repoSettings) return dashboard;
     // Each provider's own section, in the providers' order.
@@ -308,14 +271,30 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
           update: next => {
             const changes = settingsChanges(repoSettings.of(def)(), next);
             repoSettings.set(def, next);
-            persistFullConfig({ providers: { [def.key]: changes as ProviderSection } });
+            persist({ providers: { [def.key]: changes as ProviderSection } });
           },
           lastRefresh: () => providerRefreshLabel(def.id),
           tokens,
           state,
         });
-        // Its rows explained as its guided setup step explains them: the same text under the mouse.
-        return explainedItems(own, module.setup, def.displayName);
+        // Its rows explained as its guided setup step explains them: the same text under the mouse. A text row gets the
+        // list the setup's has: what the other repositories use, and what its server offers.
+        return explainedItems(own, module.setup, def.displayName).map(item =>
+          item.kind === "editable" && !item.multiline && !item.fullWidth
+            ? {
+                ...item,
+                suggestions: () => sharedSuggestions(module, item.label, others(), state.repoPath(), repoGroup()),
+                lookup: () =>
+                  lookupOf(module, providers, item.label, repoSettings.of(def)(), {
+                    path: state.repoPath(),
+                    remoteUrl: state.remoteUrl(),
+                    group: repoGroup(),
+                    appName: repoDisplayConfig().appName,
+                    others,
+                  }),
+              }
+            : item,
+        );
       }),
     ];
   });
@@ -441,20 +420,6 @@ export function useMenuItems(opts: MenuItemsOptions): MenuItemsResult {
     else if (item.kind === "requirement") item.recheck();
   };
 
-  // Format the value display for an item
-  const valueDisplay = (item: SettingItem): string => {
-    if (
-      item.kind === "header" ||
-      item.kind === "branch" ||
-      item.kind === "section" ||
-      item.kind === "badge" ||
-      item.kind === "requirement"
-    )
-      return "";
-    if (item.kind === "action") return item.get?.() ?? "";
-    if (item.kind === "toggle") return item.get() ? "on" : "off";
-    return item.get();
-  };
   // Context-aware verb for the footer
   const footerVerb = (): string => {
     const item = activeItems()[selectedItemIndex()];

@@ -30,6 +30,7 @@ test("missing provider settings get their defaults", () => {
     autoScanBranches: [],
     maxCachedScans: 200,
     staleAfterDays: 7,
+    rescanStale: true,
   });
 });
 

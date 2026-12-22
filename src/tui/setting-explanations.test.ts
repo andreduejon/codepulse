@@ -99,10 +99,15 @@ test("each label a provider's step names is a row its Menu has, signing in by a 
           }
           expect([...labels], `${name} ${label}`).toContain(label);
         }
-      // What other repositories have is offered by a row's label: each is a row the step shows.
+      // What other repositories have, how a list shows it and what a server offers are by a row's label: each is a row
+      // the step shows, so renaming one can't leave its list behind.
       const shown = new Set(setup.sections.flatMap(section => section.rows));
-      for (const label of Object.keys(setup.suggest ?? {}))
-        expect([...shown], `${name} suggests ${label}`).toContain(label);
+      for (const label of [
+        ...Object.keys(setup.suggest ?? {}),
+        ...Object.keys(setup.labels ?? {}),
+        ...Object.keys(module.lookups ?? {}),
+      ])
+        expect([...shown], `${name}'s list for ${label}`).toContain(label);
     }
     dispose();
   });

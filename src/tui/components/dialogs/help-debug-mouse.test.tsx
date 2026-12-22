@@ -6,7 +6,7 @@ import packageJson from "../../../../package.json";
 import { addDebugEvent, clearDebugEvents } from "../../../core/debug-events";
 import { testRender } from "../../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers } from "../../../testing/ui-harness";
-import { waitForFrame } from "../../../testing/wait";
+import { eventually, waitForFrame } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { KEYBINDS } from "../../keybinds";
 import DebugDialog from "./debug-dialog";
@@ -61,11 +61,18 @@ test("Help tabs hover and click. Help and Debug support wheel and clickable clos
     const commands = d.point("Commands");
     const tabBorder = () => d.cellAt(commands.x, commands.y - 1)?.fg;
     await d.move(commands);
-    expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.foreground));
+    // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.foreground));
+    });
     expect(tabBorder()).toEqual(rgba(d.theme.foreground));
     expect(d.span("General")?.fg).toEqual(rgba(d.theme.accent));
     await d.move();
-    expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.foregroundMuted));
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Commands")?.fg).toEqual(rgba(d.theme.foregroundMuted));
+    });
     expect(tabBorder()).toEqual(rgba(d.theme.border));
     await d.click("Commands", MouseButtons.RIGHT);
     expect(d.span("General")?.fg).toEqual(rgba(d.theme.accent));
@@ -97,7 +104,10 @@ test("Help tabs hover and click. Help and Debug support wheel and clickable clos
       await d.flush();
       expect(scrollbox.scrollTop).toBeGreaterThan(top);
       await d.move("esc close");
-      expect(d.span("close")?.fg).toEqual(rgba(d.theme.foreground));
+      await eventually(async () => {
+        await d.flush();
+        expect(d.span("close")?.fg).toEqual(rgba(d.theme.foreground));
+      });
       expect(d.span("close")?.bg).not.toEqual(rgba(d.theme.backgroundElementActive));
       await d.click("esc close", MouseButtons.RIGHT);
       expect(d.dialog()).toBe(kind);
@@ -177,6 +187,20 @@ test("Help's next tab starts at its top, whatever was scrolled on the last one",
     await d.click("General");
     await d.flush();
     expect(scrollbox()?.scrollTop).toBe(0);
+  } finally {
+    await d.dispose();
+  }
+});
+
+test("Help pages with page down and page up, and its footer says so", async () => {
+  const d = await mountDialog("help");
+  try {
+    const scrollbox = d.findNode(ScrollBoxRenderable);
+    expect(d.line(`codepulse v${packageJson.version}`)).toContain("↑/↓ pgup/pgdn scroll");
+    await d.key("\u001b[6~");
+    expect(scrollbox.scrollTop).toBe(scrollbox.viewport.height);
+    await d.key("\u001b[5~");
+    expect(scrollbox.scrollTop).toBe(0);
   } finally {
     await d.dispose();
   }

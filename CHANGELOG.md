@@ -2,7 +2,165 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [0.27.0] - 2026-12-22
+
+### Added
+
+- Jenkins' New job, Sonar's New project and OpenShift's New namespace list what
+  the server has, in the guided setup and the Menu, so a value is picked
+  instead of copied. Jenkins' jobs show by their path (`e-ant/backend`): first
+  those whose last build checked out this repository (`Built from
+  e-ant-backend`), then those named after its name, then its group, as whole
+  words (`Named after e-ant`, a group `e/ant` matching `e-ant` too). The
+  server's other jobs show under `Other jobs` once something is typed, or at
+  once when none matches. Without a job of its own, a repository's list asks
+  the Jenkins of another repository signing in with the same username and
+  token, never another. Sonar's keys written in the repository's files come
+  before the server's projects. New namespace offers only the namespaces the
+  token can see. The server is asked as the list first opens (↓), so a token
+  command runs only then, and its answer is kept until Reload: Jenkins' once
+  per server and login, for every repository. Leaving the field stops the
+  request, and a Jenkins too slow to list its last builds is asked for its
+  jobs' names alone. A job built from another repository (`shop-web`) is never
+  named after this one (`shop`). A muted line atop the list says while it
+  loads, why it couldn't answer, or that the server has none, and stays atop
+  it as the list scrolls.
+- A text field's list shows a value already added with ✓ instead of leaving
+  it out, 7 values besides its headers (bold, in the accent), and at most 100
+  of what matches (typing narrows them all), then how many more typing finds
+  (`3 more · type to find one`). It chooses the value the field holds, else
+  the first it has, following it as the server's values come until ↑/↓ or a
+  click chooses; typing chooses the one it names whole (also past the first
+  100), else the first match, but a whole address the list doesn't have is
+  kept as typed. Enter puts the chosen value in the field to edit, Tab saves
+  it, and one already listed, its address or path typed whole, chooses none
+  and says `Already listed`. The chosen value always shows: the wheel
+  scrolling it away chooses one in view (none, if only added ones show), on a
+  small screen the Menu's list covers its title and tabs rather than
+  shrinking, and the Menu's and the guided setup's rows hold still while a
+  field is edited. Other repositories' values show
+  under `Used by other repositories`. The Menu's provider fields
+  offer what the other repositories use, as the guided setup's do, its footer
+  says `↓ open list`, and under the list where the chosen value comes from
+  (`Last built from github.com/demo/shop.`).
+- The Dashboard draws a line under what came in since you last left it
+  (another view, another repository, or quitting while it showed), in the
+  theme's main colour: `── ↑ new since you last looked · 16:40 ──`, with the
+  day when it wasn't today (`Fri 16:40` within a week, else the date). The
+  count says how many and how many failed (`61 events · 3 new, 1 failed`, the
+  failed in the error colour), where the bar has room without cutting the open
+  repository's name. What counts as new is what came after the newest event
+  shown when you left, so a run that ended just before you left but was read
+  after counts too. The time is kept per repository, in a small file of its
+  own in the cache folder (`dashboard-seen/`), so it outlasts a restart and
+  `:reload`, and two open windows keep each other's. An event dated more than
+  5 minutes ahead (a wrong clock elsewhere) stays where its time puts it but
+  isn't new until its time comes, and neither it nor a time saved from such a
+  clock moves the line.
+- Text dragged over with the mouse is copied as the mouse is let go: a
+  commit's subject, its details, a provider's rows, a log. While dragged, the
+  text keeps its colours on a background tinted toward the colour of
+  `✓ copied`. Let go, the mark turns a little greyer and lighter for a
+  moment (tinted toward the error colour when the clipboard couldn't be
+  reached), then clears. A long text
+  that scrolls holds still while it is dragged over, so what is copied is what
+  was marked. A row's text can be dragged over from anywhere: a click on a
+  row, a badge, a branch, a tab, a key hint, a button or the graph acts as the
+  mouse is let go, and a drag opens and changes nothing. A click that slips one
+  cell is still a click. A click or a double click leaves no highlight behind.
+  The terminal's own selection still works with Shift held (Option in iTerm2).
+  Help lists it.
+- Menu → Repository → Preferences → Tall blocks, off by default: a commit
+  that starts several branches draws its block on each line where one of them
+  joins it, a tall bar, as it did before 0.17.0. The whole bar is the commit's
+  node: it lightens under the mouse, shows the node's overview, and a click on
+  any part of it turns ancestry mode on.
+- Menu → Providers → Snyk → Rescan stale, on by default: a configured
+  branch's tip whose scan is older than Stale after is scanned again when
+  Snyk opens or on `:reload` (or the Dashboard's `r`), once a session, so its
+  badge says what is known today. A scan runs `snyk test --all-projects`, and
+  may run it again for the dependency graph: each can count towards your Snyk
+  test allowance. It waits for Git to read the branches, so a repository shown
+  again or read again by `:reload` or the guided setup's Save rescans the tips
+  they point to now. A queued scan runs only if its branch is still configured, the settings
+  still ask for it, and no other window has saved a fresh scan meanwhile. Auto
+  refresh and the graph's own settings never rescan, and other commits only
+  show as stale. A partial rescan keeps the last complete scan,
+  and that commit's Vulnerabilities tab says so.
+
+### Fixed
+
+- A fetch that needs a password, a passphrase or a new host's key fails with
+  an error. Before, Git or ssh could ask for it over the app (on Windows an
+  ssh passphrase still can).
+- Fast-forward leaves a branch alone when Git can't list the other worktrees:
+  "Could not check other worktrees. Branch left unchanged." Before, it could
+  move a branch checked out in another worktree under its files.
+- Git's background reads no longer take the index lock. Before, a commit or
+  rebase in another terminal could fail on it.
+- `:reload` applies Page size, Show all branches, Auto refresh and Auto fetch
+  as saved, and a Menu or Dashboard change writes only that setting. Before,
+  Reload kept the old values and the next change wrote them over the file.
+- Two codepulse windows saving settings at once keep each other's changes,
+  the guided setup's Save included. Before, one could write over the other's.
+  A settings file that is a link stays a link (one to a missing file isn't
+  saved), a failed save says so in Debug (and for the Dashboard's mode, on
+  screen), not over the screen. A lock dated ahead (a clock ahead) no longer
+  holds every save for 10 s.
+- On Windows the open repository is recognised whatever its path's case or
+  slashes: the command bar marks it, Switch repository says "(current)" and
+  won't forget or reopen it, Copy from and suggestions leave it out, and its
+  settings are found: opened as `c:\code\shop` after being saved as
+  `C:\Code\Shop`, it no longer opens the guided setup again or gets a second
+  entry.
+- A prompt being edited keeps its cursor and counter in view after a resize
+  on a slow machine. Before, the Menu could look before the new layout.
+- A `:reload` or fetch that ends after you switched repository, or switched
+  away and back, leaves the providers alone.
+- A one-line field being edited stays in view when the terminal shrinks, so
+  Tab never saves a value you can't see. The wheel over a field's list keeps a
+  choice that is still shown.
+- Text dragged over in the startup repository selector is copied too, and a
+  drag started while the last copy is still marked shows as a drag at once.
+- A Snyk cache that can't be read starts no automatic scan.
+- `:reload` refreshes the open provider (every enabled one on the Dashboard)
+  even when the graph can't be read. Page size and Show all branches only read
+  the graph again.
+- A Git command stopped at its time limit stops with everything it started.
+  Quitting (`q`, Ctrl+C, the terminal closing) during a fetch stops it and
+  its ssh or https helper at once, also with GitHub, Jenkins or Sonar open; a
+  helper that ignores the stop gets killed before codepulse exits, and a
+  fast-forward under way finishes first. Opening another repository stops the
+  previous one's fetch. Before, codepulse kept running until the fetch ended.
+- `f` while older history loads fetches: the page stops and loads again after.
+  Before, Git fetched nothing while the providers refreshed.
+- Fast-forward says "Could not list local branches. No branches were
+  fast-forwarded." when Git can't list them. Before, it said every branch was
+  up to date.
+- Fast-forward checks the worktrees again before moving each branch, and
+  leaves a branch alone while a rebase of it is paused, a branch lower in a
+  `--update-refs` stack included: "A rebase of it is paused. Branch left
+  unchanged." A rebase's state it can't read leaves every branch but the
+  checked-out one unchanged. Before, a branch checked out while it ran could
+  still move, and `git rebase --continue` then failed.
+- The Dashboard shows the Git events of a repository with a file named `HEAD`.
+- A token or password in a remote's https address is no longer shown or
+  copied in Menu → Repository or the guided setup.
+- Snyk's cleanup of a scan that a closed codepulse left removes only its own
+  folders, and keeps a worktree Git refuses to remove. Before, it could delete
+  that worktree's files.
+- A Snyk scan that ends after another stored a newer one leaves the newer.
+  Before, the older could replace it.
+- Blame and the Dashboard's commit details work in SHA-256 repositories.
+- An OpenShift watch that hears nothing for 150 s (a VPN down, a laptop that
+  slept) starts again from where it was, alone; one whose server doesn't
+  answer within 15 s reads the list again. A followed log that doesn't start
+  within 15 s says the request timed out. Before, the views could show old
+  data as live, and a log could load forever.
+- Logs lose C1 terminal control characters too.
+- Help scrolls a page with pgup/pgdn.
+- The Dashboard keeps the branches it read for the last 10 repositories.
+  Before, memory grew with each repository opened.
 
 ## [0.26.2] - 2026-12-15
 

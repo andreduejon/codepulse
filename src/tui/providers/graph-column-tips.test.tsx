@@ -4,7 +4,7 @@ import type { GraphBadge } from "../../core/provider-model";
 import type { SnykScanResult } from "../../core/snyk/types";
 import type { SonarCommitData } from "../../core/sonar/types";
 import { testRender } from "../../testing/render";
-import { waitForFrame } from "../../testing/wait";
+import { eventually, waitForFrame } from "../../testing/wait";
 import { HoverTipHost } from "../components/hover-tip";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { JENKINS_GRAPH_COLUMNS } from "./jenkins/module";
@@ -52,9 +52,11 @@ async function cells(columns: ProviderGraphColumns, graphBadge: GraphBadge | und
     { width: 80, height: 12, useMouse: true, enableMouseMovement: true },
   );
   await setup.renderOnce();
-  const hover = async (text: string) => {
+  const hover = async (text: string, shows?: string) => {
     const line = setup.captureCharFrame().split("\n")[0] ?? "";
     await setup.mockMouse.moveTo(line.indexOf(text) + 1, 0);
+    // Its tooltip: on a slow runner a frame later.
+    if (shows) return waitForFrame(setup, shows);
     await setup.renderOnce();
     return setup.captureCharFrame();
   };
@@ -67,11 +69,10 @@ test("each of GitHub's run counts says what it counts, alone; the last run its d
     badge({ failCount: 2, runningCount: 1, unknownCount: 3, passCount: 4, latestStatus: "pass" }),
   );
   try {
-    const failed = await hover(" ✗2 ");
-    expect(failed).toContain(" 2 failed ");
+    const failed = await hover(" ✗2 ", " 2 failed ");
     expect(failed).not.toContain("1 running");
-    expect(await hover(" ✓4 ")).toContain(" 4 passed ");
-    expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
+    await hover(" ✓4 ", " 4 passed ");
+    await hover("Sep", "│ 11. Sep 2026 13:26 │");
   } finally {
     await setup.dispose();
   }
@@ -80,7 +81,7 @@ test("each of GitHub's run counts says what it counts, alone; the last run its d
 test("Jenkins names its grey count as its legend does: aborted or skipped (not built)", async () => {
   const { setup, hover } = await cells(JENKINS_GRAPH_COLUMNS, badge({ failCount: 1, unknownCount: 2 }));
   try {
-    expect(await hover(" ○2 ")).toContain(" 2 aborted or skipped ");
+    await hover(" ○2 ", " 2 aborted or skipped ");
   } finally {
     await setup.dispose();
   }
@@ -95,10 +96,9 @@ test("each of OpenShift's resource and event counts says what it counts", async 
     }),
   );
   try {
-    expect(await hover(" ✗1 ")).toContain(" 1 failed ");
-    expect(await hover(" 4 ")).toContain(" 4 only in the cache ");
-    const failures = await hover(" 5 ");
-    expect(failures).toContain(" 5 failures ");
+    await hover(" ✗1 ", " 1 failed ");
+    await hover(" 4 ", " 4 only in the cache ");
+    const failures = await hover(" 5 ", " 5 failures ");
     expect(failures).not.toContain("6 warnings");
   } finally {
     await setup.dispose();
@@ -114,11 +114,10 @@ test("each of Snyk's severity counts names its severity, and the last scan its d
   const columns = snykGraphColumns({ getSummary: () => scan, isScanning: () => false, toolMissing: () => false });
   const { setup, hover } = await cells(columns, undefined);
   try {
-    const critical = await hover("C1");
-    expect(critical).toContain(" 1 critical ");
+    const critical = await hover("C1", " 1 critical ");
     expect(critical).not.toContain("3 high");
-    expect(await hover("H3")).toContain(" 3 high ");
-    expect(await hover("Sep")).toContain("│ 11. Sep 2026 13:26 │");
+    await hover("H3", " 3 high ");
+    await hover("Sep", "│ 11. Sep 2026 13:26 │");
   } finally {
     await setup.dispose();
   }
@@ -126,7 +125,7 @@ test("each of Snyk's severity counts names its severity, and the last scan its d
 
 test("a count column a click opens shows it under the mouse, 20% lighter; one that opens nothing stays", async () => {
   const counts = badge({ failCount: 2, latestStatus: "fail" });
-  const bgUnder = async (columns: ProviderGraphColumns) => {
+  const bgUnder = async (columns: ProviderGraphColumns, lit: boolean) => {
     const { setup, hover } = await cells(columns, counts);
     try {
       const line = () => setup.captureCharFrame().split("\n")[0] ?? "";
@@ -134,14 +133,20 @@ test("a count column a click opens shows it under the mouse, 20% lighter; one th
       const before = bg();
       await hover(" ✗2 ");
       expect(line()).toContain(" ✗2 ");
+      // The hover shows: on a slow runner a frame later.
+      if (lit)
+        await eventually(async () => {
+          await setup.renderOnce();
+          expect(bg()).not.toEqual(before);
+        });
       return { before, after: bg() };
     } finally {
       await setup.dispose();
     }
   };
-  const opening = await bgUnder(ciGraphColumns("cancelled", "github-actions"));
+  const opening = await bgUnder(ciGraphColumns("cancelled", "github-actions"), true);
   expect(opening.after).not.toEqual(opening.before);
-  const plain = await bgUnder(CI_GRAPH_COLUMNS);
+  const plain = await bgUnder(CI_GRAPH_COLUMNS, false);
   expect(plain.after).toEqual(plain.before);
 });
 
@@ -171,17 +176,15 @@ test("each of Sonar's badges names itself, and below it says its rating, count a
   try {
     const line = setup.captureCharFrame().split("\n")[0] ?? "";
     expect(line).toContain(" ✗   S0   R16   M1   H3 ");
-    const gate = await hover(" ✗ ");
+    const gate = await hover(" ✗ ", "failed · 2 of 3 conditions");
     expect(gate).toContain(" Gate ");
-    expect(gate).toContain("failed · 2 of 3 conditions");
     // Which ones is in the Quality gate tab.
     expect(gate).not.toContain("Coverage on new code");
-    const reliability = await hover(" R16 ");
+    const reliability = await hover(" R16 ", "rated C · 16 open issues · 2 more than before");
     expect(reliability).toContain(" Reliability ");
-    expect(reliability).toContain("rated C · 16 open issues · 2 more than before");
     expect(reliability).not.toContain("Security");
-    expect(await hover(" M1 ")).toContain("rated A · 1 open issue");
-    expect(await hover(" H3 ")).toContain("rated E · 3 to review · 1 fewer than before");
+    await hover(" M1 ", "rated A · 1 open issue");
+    await hover(" H3 ", "rated E · 3 to review · 1 fewer than before");
   } finally {
     await setup.dispose();
   }
@@ -195,8 +198,7 @@ test("the +N of counts that didn't fit shows them, as the branch badges' does", 
     11,
   );
   try {
-    const hidden = await hover(" +3 ");
-    expect(hidden).toContain(" 1 running   3 cancelled or skipped   4 passed ");
+    const hidden = await hover(" +3 ", " 1 running   3 cancelled or skipped   4 passed ");
     expect(hidden).not.toContain("2 failed");
   } finally {
     await setup.dispose();
@@ -212,7 +214,10 @@ test("only the count under the mouse shows a click opens it, lighter: the others
     const bgOf = (text: string) => setup.captureSpans().lines[0]?.spans.find(span => span.text.includes(text))?.bg;
     const [failed, passed] = [bgOf(" ✗2 "), bgOf(" ✓4 ")];
     await hover(" ✗2 ");
-    expect(bgOf(" ✗2 ")).not.toEqual(failed);
+    await eventually(async () => {
+      await setup.renderOnce();
+      expect(bgOf(" ✗2 ")).not.toEqual(failed);
+    });
     expect(bgOf(" ✓4 ")).toEqual(passed);
   } finally {
     await setup.dispose();
@@ -232,7 +237,7 @@ test("Sonar's Last analysis tooltip, open under a resting mouse, follows its sca
   const [data, setData] = createSignal<SonarCommitData>({ sha: SHA, analyses: [], queued: [scan] });
   const { setup, hover } = await cells(sonarGraphColumns({ getCommitData: () => data() }), undefined);
   try {
-    expect(await hover("queued")).toContain("Queued since");
+    await hover("queued", "Queued since");
     // A refresh: Sonar has started on it. The mouse hasn't moved.
     setData({ sha: SHA, analyses: [], queued: [{ ...scan, startedAt: new Date(2026, 8, 11, 14, 0).toISOString() }] });
     const frame = await waitForFrame(setup, "Running since");

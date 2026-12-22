@@ -53,6 +53,9 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
     } else if (e.name === "up" || e.name === "k" || e.name === "down" || e.name === "j") {
       e.preventDefault();
       scrollboxRef?.scrollBy((e.name === "up" || e.name === "k" ? -1 : 1) * (e.shift ? SHIFT_JUMP : 1), "absolute");
+    } else if (e.name === "pageup" || e.name === "pagedown") {
+      e.preventDefault();
+      scrollboxRef?.scrollBy(e.name === "pageup" ? -1 : 1, "viewport");
     } else if (e.name === "g") {
       e.preventDefault();
       scrollboxRef?.scrollTo(e.shift ? Infinity : 0);
@@ -133,7 +136,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
           <KeyHintList
             hints={[
               { key: "←/→", desc: " switch tab" },
-              { key: "↑/↓", desc: " scroll" },
+              { key: "↑/↓ pgup/pgdn", desc: " scroll" },
             ]}
           />
         </DialogFooter>

@@ -22,5 +22,5 @@ export const OPENSHIFT_HELP = providerHelpSection("OpenShift", [
     "Annotation",
     "Commit SHA key. Labels first, then annotations, on Builds, Deployments, and ImageStreamTags. Default is dev/commit-sha.",
   ],
-  ["New namespace", "Add a namespace to inventory (not one already listed)."],
+  ["New namespace", "Add a namespace to inventory (not one already listed). ↓ lists those the token can see."],
 ]);

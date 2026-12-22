@@ -1,4 +1,4 @@
-import { type BoxRenderable, MouseButton, type Renderable, type ScrollBoxRenderable } from "@opentui/core";
+import type { BoxRenderable, Renderable, ScrollBoxRenderable } from "@opentui/core";
 import { createEffect, createMemo, createSignal, Index, onCleanup, Show } from "solid-js";
 import packageJson from "../../../package.json";
 import type {
@@ -15,8 +15,9 @@ import { useScrollMore } from "../hooks/use-scroll-more";
 import { useT } from "../hooks/use-t";
 import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import { useModalKeys } from "../keyboard/dispatcher";
+import { onClick } from "../utils/click";
 import { formatGraphDate } from "../utils/date";
-import { repoDisplayName } from "../utils/group-repos";
+import { isSameRepo, repoDisplayName } from "../utils/group-repos";
 import { duplicateNameDetails } from "../utils/project-selector-rows";
 import { scrollIndexedItemIntoView } from "../utils/scroll";
 import { cellWidth, middleTruncateCells } from "../utils/terminal-text";
@@ -76,7 +77,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
   const scrollMore = useScrollMore();
   const rowRefs: Renderable[] = [];
   const name = (repo: CacheRepositorySummary) =>
-    repoDisplayName(knownRepos.find(known => known.path === repo.repoPath) ?? { path: repo.repoPath });
+    repoDisplayName(knownRepos.find(known => isSameRepo(known.path, repo.repoPath)) ?? { path: repo.repoPath });
 
   const repositories = createMemo(() => cacheRepositories(summary()?.groups ?? [], name));
   /** Same-named repositories get the path part that tells them apart, like in the repository selector. */
@@ -91,7 +92,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
     cacheRows({
       path: summary()?.path ?? store.path(),
       repositories: repositories(),
-      groupOf: path => knownRepos.find(known => known.path === path)?.group,
+      groupOf: path => knownRepos.find(known => isSameRepo(known.path, path))?.group,
       name,
       unavailable: !!error(),
     }),
@@ -347,12 +348,12 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                       if (!blocked() && selectable(row())) setHovered(row().id);
                     }}
                     onMouseOut={() => setHovered(null)}
-                    onMouseDown={event => {
-                      if (event.button !== MouseButton.LEFT || blocked() || !selectable(row())) return;
-                      if (row().kind !== "file") event.preventDefault();
-                      event.stopPropagation();
-                      setCursor(index);
-                    }}
+                    {...onClick(
+                      () => {
+                        if (!blocked() && selectable(row())) setCursor(index);
+                      },
+                      { stop: true },
+                    )}
                   >
                     <Show
                       when={asFile(row())}
@@ -373,7 +374,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                               {/* The name keeps its room: its muted detail is cut first. */}
                               <FitText selectable={false} fg={cursor() === index ? t().accent : t().foreground}>
                                 {width => {
-                                  const name = `${repoRow().label}${props.currentRepo === repoRow().repo.repoPath ? " (current)" : ""}`;
+                                  const name = `${repoRow().label}${props.currentRepo && isSameRepo(props.currentRepo, repoRow().repo.repoPath) ? " (current)" : ""}`;
                                   const detail = nameDetails().get(repoRow().repo.repoPath);
                                   const room = width - cellWidth(name);
                                   if (width > 0 && room <= 0) return cutTo(name, width);
@@ -425,12 +426,15 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                                 selectable
                                 wrapMode="none"
                                 fg={t().foregroundMuted}
-                                onMouseDown={event => {
-                                  if (event.button !== MouseButton.LEFT || blocked()) return;
-                                  event.stopPropagation();
-                                  setCursor(index);
-                                  copyToClipboard(file().path, row().id);
-                                }}
+                                {...onClick(
+                                  up => {
+                                    if (blocked()) return;
+                                    up.stopPropagation();
+                                    setCursor(index);
+                                    copyToClipboard(file().path, row().id);
+                                  },
+                                  { stop: true },
+                                )}
                               >
                                 {pathWidth() > 0 ? middleTruncateCells(file().path, pathWidth()) : file().path}
                               </text>

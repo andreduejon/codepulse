@@ -75,6 +75,7 @@ async function renderMenu(
     autoScanBranches: [],
     maxCachedScans: 200,
     staleAfterDays: 7,
+    rescanStale: true,
     ...options.snyk,
   });
   const off = () => ({ enabled: false });
@@ -124,7 +125,7 @@ async function toRequirements(setup: Awaited<ReturnType<typeof renderMenu>>["set
 }
 
 test("Providers ends with the requirements: what this repository needs for Snyk; who needs it in a tooltip", async () => {
-  const { setup, checked, listed, restore } = await renderMenu(60);
+  const { setup, checked, listed, restore } = await renderMenu(62);
   try {
     // Nothing is listed or checked before the Providers tab is shown.
     await settle(setup);
@@ -150,13 +151,12 @@ test("Providers ends with the requirements: what this repository needs for Snyk;
     // Who needs it, for which files: in its tooltip.
     expect(frame).not.toContain("Snyk uses");
     await setup.mockMouse.moveTo((lines[at("mvnw")]?.indexOf("Maven") ?? 0) + 1, at("mvnw"));
-    await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Snyk uses Maven or mvnw to read the dependencies in pom.xml.");
+    // Its tooltip: on a slow runner a frame later.
+    await waitForFrame(setup, "Snyk uses Maven or mvnw to read the dependencies in pom.xml.");
     // A missing one's tooltip: what happens without it, and the fix.
     expect(frame).not.toContain("Install a Java Development Kit");
     await setup.mockMouse.moveTo((lines[at("not on PATH")]?.indexOf("Java") ?? 0) + 1, at("not on PATH"));
-    await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Install a Java Development");
+    await waitForFrame(setup, "Install a Java Development");
     // The keyboard reaches them (the last rows); Enter checks a tool again (just installed).
     await setup.mockMouse.moveTo(0, 0);
     for (let i = 0; i < 40; i++) setup.mockInput.pressKey("ARROW_DOWN");
@@ -221,9 +221,7 @@ test("pnpm and npm each have a row: one found is enough, so the other missing is
         const lines = frame.split("\n");
         const y = lines.findIndex(line => /^\W*pnpm\s+not on PATH/.test(line.trim()));
         await setup.mockMouse.moveTo((lines[y]?.indexOf("pnpm") ?? 0) + 1, y);
-        await settle(setup);
-        const tip = setup.captureCharFrame();
-        expect(tip).toContain("Scans still run, but without override suggestions.");
+        const tip = await waitForFrame(setup, "Scans still run, but without override suggestions.");
         expect(tip).not.toMatch(/Install (pnpm or )?npm/);
       }
     } finally {
@@ -243,8 +241,7 @@ test("a tool whose version command fails is on PATH but doesn't run", async () =
     const lines = frame.split("\n");
     const y = lines.findIndex(line => line.includes("doesn't run"));
     await setup.mockMouse.moveTo((lines[y]?.indexOf("Java") ?? 0) + 1, y);
-    await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Java is on PATH but doesn't run.");
+    await waitForFrame(setup, "Java is on PATH but doesn't run.");
   } finally {
     await setup.dispose();
     restore();
@@ -364,8 +361,7 @@ test("checking again reads the paths anew: a build file just added names itself 
     expect(checked.filter(tool => tool === "java")).toHaveLength(2);
     const y2 = after.split("\n").findIndex(line => /Java\s+not on PATH/.test(line));
     await setup.mockMouse.moveTo(x, y2);
-    await settle(setup);
-    expect(setup.captureCharFrame()).toContain("Scans skip Maven and Gradle projects");
+    await waitForFrame(setup, "Scans skip Maven and Gradle projects");
   } finally {
     await setup.dispose();
     restore();
