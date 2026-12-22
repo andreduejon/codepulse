@@ -545,21 +545,21 @@ describe("Rescan stale", () => {
     const clock = { now: scannedAt + 8 * DAY };
     const h = opened(clock);
     const moved = "d".repeat(40);
-    let read!: (scan: SnykScanResult) => void;
+    let read!: () => void;
+    const gate = new Promise<void>(resolve => {
+      read = resolve;
+    });
     h.readCache.mockImplementation((async (_repo: string, sha: string) =>
       sha === SHA
         ? { ...result(), scannedAt: new Date(clock.now).toISOString() }
-        : new Promise<SnykScanResult>(resolve => {
-            read = resolve;
-          })) as never);
+        : gate.then(() => ({ ...result(), sha: moved }))) as never);
     h.service.autoScanTips("/repo", branches);
     await settleSoon();
     const movedTo = [{ name: "main", isRemote: false, lastCommitHash: moved }];
     h.service.autoScanTips("/repo", movedTo);
     h.service.rescanStaleTips("/repo", movedTo);
-    read({ ...result(), sha: moved });
-    await settleSoon();
-    expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[moved, true]]);
+    read();
+    await eventually(() => expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[moved, true]]));
   });
 
   test("a stale rescan that comes back partial keeps the complete scan for that commit only", async () => {
@@ -716,6 +716,57 @@ describe("Rescan stale", () => {
     }
   });
 
+  test("a queued stale rescan adopts the fresh scan another window stored meanwhile, and scans nothing", async () => {
+    const other = "d".repeat(40);
+    const clock = { now: scannedAt + 8 * DAY };
+    const h = opened(clock);
+    // A scan the user asked for runs first: the stale rescan waits behind it.
+    const first = h.service.scanCommit(other);
+    await settleSoon();
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    expect(h.service.isScanning(SHA)).toBe(true);
+    const fresh = { ...result(), scannedAt: new Date(clock.now).toISOString() };
+    h.readCache.mockImplementation((async () => fresh) as never);
+    h.finish({ ...result(), sha: other });
+    await first;
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => call.sha)).toEqual([other]);
+    expect(h.service.getCommitData(SHA)?.scannedAt).toBe(fresh.scannedAt);
+    expect(h.service.isScanning(SHA)).toBe(false);
+    expect(h.app.status.kind).toBe("idle");
+    // Read without counting as a use, and strictly.
+    expect(h.readCache.mock.calls.at(-1)).toEqual([
+      "/repo",
+      SHA,
+      { maxCachedScans: 50, touch: false, strict: true },
+    ] as never);
+  });
+
+  test("a queued stale rescan whose cache can't be read when it starts scans nothing; a reload asks again", async () => {
+    const other = "d".repeat(40);
+    const h = opened({ now: scannedAt + 8 * DAY });
+    const first = h.service.scanCommit(other);
+    await settleSoon();
+    h.service.autoScanTips("/repo", branches);
+    await settleSoon();
+    h.readCache.mockImplementationOnce((async () => {
+      throw new Error("database disk image is malformed");
+    }) as never);
+    h.finish({ ...result(), sha: other });
+    await first;
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => call.sha)).toEqual([other]);
+    expect(h.service.isScanning(SHA)).toBe(false);
+    expect(h.app.status.kind).toBe("idle");
+    h.service.rescanStaleTips("/repo", branches);
+    await settleSoon();
+    expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([
+      [other, false],
+      [SHA, true],
+    ]);
+  });
+
   test("a repository shown again scans nothing for the branches it kept until Git reads them", async () => {
     const moved = "d".repeat(40);
     const h = opened({ now: scannedAt + 8 * DAY });
@@ -725,10 +776,11 @@ describe("Rescan stale", () => {
     h.service.rescanStaleTips("/repo", restored);
     await settleSoon();
     expect(h.readCache).not.toHaveBeenCalled();
-    // Git's read: `main` moved since. Its tip is the one read, and its stale scan the one rescanned.
+    // Git's read: `main` moved since. Its tip is the one read (and read again as its rescan starts), and its stale scan
+    // the one rescanned.
     h.service.autoScanTips("/repo", [{ name: "main", isRemote: false, lastCommitHash: moved }]);
     await settleSoon();
-    expect(h.readCache.mock.calls.map(call => (call as unknown[])[1])).toEqual([moved]);
+    expect(h.readCache.mock.calls.map(call => (call as unknown[])[1])).toEqual([moved, moved]);
     expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[moved, true]]);
   });
 

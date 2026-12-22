@@ -1,9 +1,10 @@
-/** Snyk on a repository shown again: the branches kept from its last visit are shown, never scanned. */
+/** Snyk on a repository shown again, or reloaded: the branches it showed before Git read them again are never scanned. */
 import { expect, spyOn, test } from "bun:test";
 import { CliRenderer } from "@opentui/core";
 import type { Branch } from "../../core/git/types";
 import { snykProvider } from "../../core/snyk/definition";
 import type { SnykAdapters } from "../../core/snyk/service";
+import type { SnykScanResult } from "../../core/snyk/types";
 import { deferred, makeCommit, makeSnykScan } from "../../testing/fixtures";
 import { testRender } from "../../testing/render";
 import { fixedTokens } from "../../testing/tokens";
@@ -13,21 +14,25 @@ import App from "./app";
 
 const shop = "/repo/shop";
 const web = "/repo/web";
+const [first, webTip, moved] = ["a", "b", "c"].map(char => char.repeat(40)) as [string, string, string];
+/** A year old: stale. */
+const staleScan = (sha: string) => makeSnykScan({ sha, scannedAt: "2025-01-01T00:00:00.000Z" });
 
-test("switching back to a repository whose branch moved meanwhile scans its new tip, not the one shown before", async () => {
+/**
+ * The shop and web apps, Snyk scanning the shop's `main` while `snyk.enabled`. Git's branch read of the shop is held
+ * once its `main` has moved, until `branchesRead` resolves.
+ */
+async function launch(snyk: { enabled: boolean; readCache: (sha: string) => SnykScanResult | null }) {
   const ports = defaultPorts();
-  const [first, webTip, moved] = ["a", "b", "c"].map(char => char.repeat(40));
-  const repo = { tip: first as string, subject: "viewing shop" };
-  /** Git's branch read of the shop, held once it has moved. */
+  const repo = { tip: first, subject: "viewing shop" };
   const branchesRead = deferred();
-  let reading = false;
+  const held = { reading: false };
   const scans: string[] = [];
-  const snyk: SnykAdapters = {
+  const adapters: SnykAdapters = {
     ...ports.providers.adapters(snykProvider),
     token: fixedTokens(),
     storedScans: async () => [],
-    // Every tip's cached scan is a year old: stale.
-    readCache: async (_path, sha) => makeSnykScan({ sha, scannedAt: "2025-01-01T00:00:00.000Z" }),
+    readCache: async (_path, sha) => snyk.readCache(sha),
     scan: async options => {
       scans.push(options.sha);
       return makeSnykScan({ sha: options.sha, scannedAt: new Date().toISOString() });
@@ -37,14 +42,15 @@ test("switching back to a repository whose branch moved meanwhile scans its new 
     ...ports.providers,
     adapters: (definition =>
       (definition as unknown) === snykProvider
-        ? snyk
+        ? adapters
         : ports.providers.adapters(definition)) as typeof ports.providers.adapters,
   };
   const settings = {
     ...ports.settings,
     load: (path: string) => ({
       config: {
-        providers: path === shop ? { snyk: { enabled: true, autoScanBranches: ["main"], rescanStale: true } } : {},
+        providers:
+          path === shop ? { snyk: { enabled: snyk.enabled, autoScanBranches: ["main"], rescanStale: true } } : {},
       },
       warnings: [],
     }),
@@ -63,7 +69,7 @@ test("switching back to a repository whose branch moved meanwhile scans its new 
     getCommitDetail: async () => null,
     getBranches: async (path: string): Promise<Branch[]> => {
       if (path === shop && repo.tip === moved) {
-        reading = true;
+        held.reading = true;
         await branchesRead.promise;
       }
       return [{ isRemote: false, name: "main", isCurrent: true, lastCommitHash: tipOf(path) }];
@@ -89,6 +95,24 @@ test("switching back to a repository whose branch moved meanwhile scans its new 
     ),
     { width: 120, height: 30, kittyKeyboard: true, useMouse: true },
   );
+  return {
+    setup,
+    scans,
+    branchesRead,
+    reading: () => held.reading,
+    /** `main` moves outside codepulse. */
+    move: () => Object.assign(repo, { tip: moved, subject: "new shop head" }),
+    dispose: async () => {
+      branchesRead.resolve();
+      await setup.dispose();
+      title.mockRestore();
+    },
+  };
+}
+
+test("switching back to a repository whose branch moved meanwhile scans its new tip, not the one shown before", async () => {
+  const app = await launch({ enabled: true, readCache: staleScan });
+  const { setup, scans } = app;
   try {
     await waitForFrame(setup, "viewing shop");
     await waitFor(() => scans.length > 0);
@@ -97,19 +121,48 @@ test("switching back to a repository whose branch moved meanwhile scans its new 
     setup.mockInput.pressKey("ARROW_RIGHT", { shift: true });
     await waitForFrame(setup, "viewing web");
     // `main` moves while the web app shows.
-    Object.assign(repo, { tip: moved, subject: "new shop head" });
+    app.move();
     setup.mockInput.pressKey("ARROW_LEFT", { shift: true });
-    await waitFor(() => reading);
+    await waitFor(app.reading);
     await settle(setup);
     expect(scans).toEqual([first]);
-    branchesRead.resolve();
+    app.branchesRead.resolve();
     await waitForFrame(setup, "new shop head");
     await waitFor(() => scans.length > 1);
     await settle(setup);
     expect(scans).toEqual([first, moved]);
   } finally {
-    branchesRead.resolve();
-    await setup.dispose();
-    title.mockRestore();
+    await app.dispose();
   }
 });
+
+for (const [cached, readCache] of [
+  ["no cached scan", () => null],
+  ["a stale cached scan", staleScan],
+] as const) {
+  test(`Snyk turned on in the file and :reload scans the tip Git reads, not the one shown before (${cached})`, async () => {
+    const snyk = { enabled: false, readCache };
+    const app = await launch(snyk);
+    const { setup, scans } = app;
+    try {
+      await waitForFrame(setup, "viewing shop");
+      await settle(setup);
+      // Outside codepulse: `main` moves, and Snyk is turned on in the settings file.
+      app.move();
+      snyk.enabled = true;
+      setup.mockInput.pressKey(":");
+      await setup.mockInput.typeText("reload");
+      setup.mockInput.pressKey("RETURN");
+      await waitFor(app.reading);
+      await settle(setup);
+      expect(scans).toEqual([]);
+      app.branchesRead.resolve();
+      await waitForFrame(setup, "new shop head");
+      await waitFor(() => scans.length > 0);
+      await settle(setup);
+      expect(scans).toEqual([moved]);
+    } finally {
+      await app.dispose();
+    }
+  });
+}

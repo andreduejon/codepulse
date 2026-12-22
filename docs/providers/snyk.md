@@ -37,8 +37,8 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
   waits in the queue doesn't run once its branch is taken out of the setting,
   moves or is deleted, nor a stale rescan once **Rescan stale** is turned off
   or **Stale after** no longer finds the scan stale. Switching back to a
-  repository, its branches show at once, but nothing scans until Git has read
-  them again: a tip may have moved meanwhile. A cache that can't be read (said
+  repository, or `:reload`, its branches show at once, but nothing scans until
+  Git has read them again: a tip may have moved meanwhile. A cache that can't be read (said
   in Debug) starts no automatic scan: it isn't taken for a missing one.
   Manual **Scan commit** / **Rescan commit** still run from details.
 - Scans include development dependencies (`--dev`) and run sequentially in
@@ -148,6 +148,9 @@ when codepulse opens, and when it reloads (`:reload`, or `r` on the Dashboard).
 Each stale scan is rescanned at most once a session, so a reload while the new
 scan is fresh, or after a rescan that failed, scans nothing. Only a rescan that
 got no token (its command not signed in) is tried again: sign in, then `:reload`.
+A stale rescan reads its cached scan again as it starts: a fresh one another
+window saved meanwhile shows instead, and a cache that can't be read then
+scans nothing until the next reload.
 A scan runs `snyk test --all-projects` for its findings, and may run it again
 for the dependency graph. Each `snyk test` run can count towards your Snyk test allowance.
 Auto refresh never rescans,

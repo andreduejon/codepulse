@@ -68,6 +68,12 @@ export function AppContent(props: Readonly<AppContentProps>) {
   const clock = setInterval(tickClock, CLOCK_TICK_MS);
 
   const [activeRepoPath, setActiveRepoPath] = createSignal(props.repoPath);
+  /** Counts the repositories opened: a reload or fetch begun before a switch ends quietly, also back in its repository. */
+  let repoVisit = 0;
+  createComputed(() => {
+    activeRepoPath();
+    repoVisit++;
+  });
   const [cacheScreenVisible, setCacheScreenVisible] = createSignal(false);
   let disposed = false;
   /** The providers' cache, as the cache screen manages it. */
@@ -147,10 +153,7 @@ export function AppContent(props: Readonly<AppContentProps>) {
     repoPath: activeRepoPath,
     closeDialog: () => dialogs.setDialog(null),
     // Its Save wrote the settings: they are read again, and the graph for Page size or Show all branches.
-    reloadAll: () => {
-      settings.reload();
-      void reloadGraph();
-    },
+    reloadAll: () => void readAgain(),
   });
 
   const { setAnchor, clearAnchor, reanchorIfOutsideChain } = useAncestry(state, actions);
@@ -253,28 +256,34 @@ export function AppContent(props: Readonly<AppContentProps>) {
     graph.loadData(undefined, undefined, false, true).catch(error => {
       actions.setError(bannerOrFallback(error, BANNER.git.logFailed, "Git"));
     });
+  /** The settings and the graph read again. */
+  const readAgain = () => {
+    // Their tips may have moved outside codepulse: Snyk scans none until Git's read replaces them.
+    actions.setBranches(state.branches().map(branch => ({ ...branch, restored: true as const })));
+    settings.reload();
+    return reloadGraph();
+  };
   /**
    * `:reload`: the settings and the graph read again, and each provider does what it does on a reload (Snyk rescans
    * stale tips, which spends its quota) and fetches again, also when the graph couldn't be read.
    */
   const handleReloadAll = async () => {
-    const path = activeRepoPath();
+    const visit = repoVisit;
     try {
-      settings.reload();
-      await reloadGraph();
+      await readAgain();
     } finally {
       // Another repository opened, or the app closed, while Git read: its providers are not this reload's.
-      if (!disposed && activeRepoPath() === path) {
+      if (!disposed && repoVisit === visit) {
         providers.reloaded();
         await providers.refreshActive();
       }
     }
   };
   const fetchAndRefresh = async (mode?: "pull") => {
-    const path = activeRepoPath();
+    const visit = repoVisit;
     if (mode === "pull") messages.setGitNotice(null);
     await graph.handleFetch(mode);
-    if (activeRepoPath() === path) await providers.refreshActive();
+    if (!disposed && repoVisit === visit) await providers.refreshActive();
   };
   const handleFetchAll = () => fetchAndRefresh();
   /** ctrl+f and `:pull`: like `f`, and the local branches that are only behind follow their remote branches. */

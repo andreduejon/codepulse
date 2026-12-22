@@ -40,7 +40,7 @@ export interface SnykSettings {
   rescanStale: boolean;
 }
 
-/** A branch as Snyk reads it: `restored` ones are a repository's last visit shown again, before Git read it. */
+/** A branch as Snyk reads it: `restored` ones were shown before Git read them again (their tips may have moved). */
 export type SnykBranch = Pick<Branch, "name" | "isRemote" | "lastCommitHash" | "restored">;
 
 /** The local branch tips the settings opt in to scanning (each once). */
@@ -322,6 +322,33 @@ export function createSnykService(ports: SnykServicePorts) {
     return undefined;
   }
 
+  /**
+   * Whether a queued stale rescan still runs, its cached scan read again as it starts: one fresh since (another
+   * window's) is taken instead, and a cache that can't be read runs nothing (each scan can cost a Snyk test; a reload
+   * asks again). The settings and the tip are checked again once read.
+   */
+  async function staleRescanStillWanted(entry: ScanQueueEntry, signal: AbortSignal): Promise<boolean> {
+    const s = session;
+    let cached: SnykScanResult | null = null;
+    let read = true;
+    try {
+      cached = await ports.readCache(entry.repoPath, entry.sha, {
+        maxCachedScans: ports.config().maxCachedScans,
+        touch: false,
+        strict: true,
+      });
+    } catch {
+      read = false;
+    }
+    if (signal.aborted || !current(entry.epoch, entry.repoPath)) return false;
+    if (cached) mergeResult(cached, entry.epoch);
+    const scannedAt = cached?.scannedAt ?? s.staleRescansAsked.get(entry.sha);
+    if (read && s.configuredTips.has(entry.sha) && scannedAt !== undefined && staleRescanWanted(scannedAt)) return true;
+    s.autoScanAttempted.delete(entry.sha);
+    s.staleRescansAsked.delete(entry.sha);
+    return false;
+  }
+
   async function drainQueue(): Promise<void> {
     if (disposed || app.suspended() || activeEntry || queue.length === 0) return;
     const entry = nextEntry();
@@ -358,7 +385,7 @@ export function createSnykService(ports: SnykServicePorts) {
         });
         // Its dependencies changed while it scanned: what it found may be of files that are gone.
         if ((await ports.workingTreeFingerprint(entry.repoPath, controller.signal)) !== basis) scanResult = null;
-      } else {
+      } else if (!entry.auto || !entry.force || (await staleRescanStillWanted(entry, controller.signal))) {
         scanResult = await ports.scan({
           repoPath: entry.repoPath,
           sha: entry.sha,
@@ -505,7 +532,8 @@ export function createSnykService(ports: SnykServicePorts) {
 
   /** The configured branches' tips: each new tip's cached scan, else a scan, once. */
   function autoScanTips(repoPath: string, branches: readonly SnykBranch[]): void {
-    // A repository shown again keeps its last visit's branches until Git reads them: their tips may have moved since.
+    // Branches shown before Git read them again (a repository shown again, a reload) may have moved since. A Git read
+    // that fails keeps the mark: no automatic scan until the next read succeeds, as intended.
     if (branches.some(branch => branch.restored)) return;
     const settings = ports.config();
     const s = session;

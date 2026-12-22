@@ -30,7 +30,7 @@ export interface Branch {
   ahead?: number;
   /** Commits behind upstream. Only set when upstream is configured. */
   behind?: number;
-  /** Shown again from the repository's last visit (repo-session.ts) until Git reads its branches again. */
+  /** Shown before Git read them again (a repository shown again, a :reload): their tips may have moved since. */
   restored?: true;
 }
 
