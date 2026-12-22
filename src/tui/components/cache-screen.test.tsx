@@ -21,6 +21,7 @@ import { CACHE_INACTIVITY_MS, type CacheEvictionResult, type CacheRepositorySumm
 import { removeFolder } from "../../testing/remove-folder";
 import { testRender } from "../../testing/render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
+import { eventually } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import * as clipboard from "../hooks/use-clipboard";
 import { formatGraphDate } from "../utils/date";
@@ -201,9 +202,13 @@ test("compact app rows aggregate all providers; selected reset reaches every pro
       const alpha = await setup.rowPoint(ALPHA);
       await setup.move();
       await setup.move(alpha);
-      expect(setup.captureSpans().lines[alpha.y].spans.find(span => span.text.includes("cache-alpha"))?.bg).toEqual(
-        rgba(setup.theme.backgroundElement),
-      );
+      // The hover shows: on a slow runner a frame later.
+      await eventually(async () => {
+        await setup.flush();
+        expect(setup.captureSpans().lines[alpha.y].spans.find(span => span.text.includes("cache-alpha"))?.bg).toEqual(
+          rgba(setup.theme.backgroundElement),
+        );
+      });
       await setup.clickRow(ALPHA);
       setup.expectSelected("cache-alpha");
       expect(data.contents()).toEqual(contents);

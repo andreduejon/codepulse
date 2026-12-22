@@ -674,23 +674,23 @@ test("a tree that is gone leaves no Enter action behind for what shows next (the
 });
 
 test("a run's, job's or step's mark says its status under the mouse, in the tab legend's words", async () => {
-  const hoverMark = async (tree: Awaited<ReturnType<typeof renderTree>>, mark: string) => {
+  const hoverMark = async (tree: Awaited<ReturnType<typeof renderTree>>, mark: string, shows: string) => {
     const lines = tree.rows();
     const row = lines.findIndex(line => line.trimEnd().endsWith(mark));
     await tree.mockMouse.moveTo(lines[row]?.lastIndexOf(mark) ?? 0, row);
-    await tree.renderOnce();
-    return tree.frame();
+    // Its tooltip: on a slow runner a frame later.
+    await waitForFrame(tree, shows);
   };
   await withSetup(await renderTree({ mouse: true }), async t => {
-    expect(await hoverMark(t, "●")).toContain("│ running │");
+    await hoverMark(t, "●", "│ running │");
     t.setRuns([run("completed", "failure", "2026-01-01T00:02:00Z")]);
     await t.settle();
-    expect(await hoverMark(t, "✗")).toContain("│ failed │");
+    await hoverMark(t, "✗", "│ failed │");
   });
   await withSetup(await renderTree({ mouse: true, cancelled: "aborted" }), async jenkins => {
     jenkins.setRuns([run("completed", "cancelled", "2026-01-01T00:02:00Z")]);
     await jenkins.settle();
-    expect(await hoverMark(jenkins, "○")).toContain("│ aborted │");
+    await hoverMark(jenkins, "○", "│ aborted │");
   });
 });
 

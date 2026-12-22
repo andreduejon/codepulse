@@ -135,9 +135,12 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
       const beforeHover = subjectSpan(2);
       expect(beforeHover).toBeDefined();
       await d.mockMouse.moveTo(30, 2);
-      await d.renderOnce();
+      // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+      await eventually(async () => {
+        await d.renderOnce();
+        expect(subjectSpan(2)?.bg).toEqual(rgba(themes[DEFAULT_THEME].backgroundElement));
+      });
       const hovered = subjectSpan(2);
-      expect(hovered?.bg).toEqual(rgba(themes[DEFAULT_THEME].backgroundElement));
       expect(hovered?.fg).toEqual(beforeHover?.fg);
       expect(hovered?.attributes).toBe(beforeHover?.attributes);
       expect(d.app.state.selectedCommit()).toBe(selected);
@@ -150,8 +153,10 @@ test("graph wheel preserves selection; left click selects; modal blocks mouse", 
       d.app.actions.setCursorIndex(0);
       d.app.actions.setScrollTargetIndex(0);
       await d.mockMouse.moveTo(30, 8);
-      await d.renderOnce();
-      expect(subjectSpan(2)?.bg).toEqual(beforeHover?.bg);
+      await eventually(async () => {
+        await d.renderOnce();
+        expect(subjectSpan(2)?.bg).toEqual(beforeHover?.bg);
+      });
       await pause(25);
       await d.mockMouse.scroll(30, 3, "down");
       await eventually(async () => {
@@ -536,10 +541,16 @@ test("the graph's header lights up under the mouse while the details have the fo
         d.captureSpans().lines[d.lineIndex(label)]?.spans.find(s => s.text.includes(label))?.fg;
       expect(fg("Commit")).toEqual(rgba(d.theme.foregroundMuted));
       await d.move("Commit");
-      expect(fg("Commit")).toEqual(rgba(d.theme.foreground));
+      await eventually(async () => {
+        await d.flush();
+        expect(fg("Commit")).toEqual(rgba(d.theme.foreground));
+      });
       expect(fg("Description")).toEqual(rgba(d.theme.foreground));
       await d.move({ x: 0, y: 5 });
-      expect(fg("Commit")).toEqual(rgba(d.theme.foregroundMuted));
+      await eventually(async () => {
+        await d.flush();
+        expect(fg("Commit")).toEqual(rgba(d.theme.foregroundMuted));
+      });
     },
   );
 });
@@ -569,12 +580,13 @@ test("refs and the provider's names each show at most three badges, then a +N in
       expect(bgOf(" +2 ", 0)).toEqual(bgOf(" main "));
       expect(bgOf(" +2 ", 1)).toEqual(bgOf(" dev "));
       expect(bgOf(" +2 ", 0)).not.toEqual(bgOf(" +2 ", 1));
-      const hover = async (nth: number) => {
+      const hover = async (nth: number, shows: string | ((frame: string) => boolean)) => {
         const x = [...(d.rows()[y] ?? "").matchAll(/\+2/g)][nth]?.index ?? -1;
         await d.mockMouse.moveTo(x, y);
-        await d.renderOnce();
+        // Its tooltip shows: on a slow runner a frame later.
+        await waitForFrame(d, shows);
       };
-      await hover(0);
+      await hover(0, "│ click to open the Info tab │");
       expect(d.rows()[y + 2]).toMatch(/│ {2}v1\.2\.0 {3}origin\/main +│/);
       expect(d.rows()[y + 3]).toMatch(/│ {20,}│/);
       expect(d.rows()[y + 4]).toContain("│ click to open the Info tab │");
@@ -582,9 +594,8 @@ test("refs and the provider's names each show at most three badges, then a +N in
         rgba(themes[DEFAULT_THEME].backgroundElement),
       );
       await d.mockMouse.moveTo(0, 0);
-      await d.renderOnce();
-      expect(d.frame()).not.toContain("origin/main");
-      await hover(1);
+      await waitForFrame(d, frame => !frame.includes("origin/main"));
+      await hover(1, frame => /│ {2}qa {3}uat +│/.test(frame));
       expect(d.rows()[y + 2]).toMatch(/│ {2}qa {3}uat +│/);
     },
   );
@@ -600,7 +611,7 @@ test("a ref badge cut to the row's room shows its whole name under the mouse, in
       expect(d.rows()[y]).toContain("feature/a-branch");
       const color = d.captureSpans().lines[y]?.spans.find(span => span.text.includes("feature/a-branch"))?.bg;
       await d.mockMouse.moveTo((d.rows()[y]?.indexOf("feature/a-branch") ?? 0) + 2, y);
-      await d.renderOnce();
+      await waitForFrame(d, `│  ${name}  │`);
       expect(d.rows()[y + 2]).toContain(`│  ${name}  │`);
       expect(d.captureSpans().lines[y + 2]?.spans.find(span => span.text === ` ${name} `)?.bg).toEqual(color);
     },

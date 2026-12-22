@@ -9,6 +9,7 @@ import { DEFAULT_THEME, type KnownRepoInfo } from "../../core/settings/config";
 import { makeCommit } from "../../testing/fixtures";
 import { testRender } from "../../testing/render";
 import { descendants, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
+import { eventually, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
 import type { DashboardState } from "../dashboard/use-dashboard";
@@ -116,7 +117,11 @@ test("provider badges switch directly; panel width switches between two and thre
       const muted = providerSpan();
       const x = d.rows()[providersLine].indexOf("GitHub") + 2;
       await d.move({ x, y: providersLine });
-      expect(providerSpan()?.fg).not.toEqual(muted?.fg);
+      // The hover shows: on a slow runner a frame later.
+      await eventually(async () => {
+        await d.flush();
+        expect(providerSpan()?.fg).not.toEqual(muted?.fg);
+      });
       expect(providerSpan()?.fg).toEqual(rgba(themes[DEFAULT_THEME].foreground));
       expect(providerSpan()?.bg).toEqual(muted?.bg);
       expect(d.app.state.activeProviderView()).toBe("git");
@@ -202,8 +207,11 @@ test("mode badges reflect applied filters, hover in theme colors and only delega
       for (const label of ["search", "path", "ancestry"]) muted(label);
       const x = d.rows()[row()].indexOf("search") + 2;
       await d.move({ x, y: row() });
-      expect(span("search")?.bg).toEqual(rgba(d.theme().backgroundElementActive));
-      expect(span("search")?.fg).toEqual(rgba(d.theme().foreground));
+      await eventually(async () => {
+        await d.flush();
+        expect(span("search")?.bg).toEqual(rgba(d.theme().backgroundElementActive));
+        expect(span("search")?.fg).toEqual(rgba(d.theme().foreground));
+      });
       active("normal");
       expect(d.app.state.highlightMode()).toBeNull();
       await d.click({ x, y: row() }, MouseButtons.RIGHT);
@@ -334,7 +342,10 @@ test("hidden project counts slide one project per left click, preserve focus, an
           expect(span(label)?.fg).toEqual(rgba(d.theme().foreground));
           expect(span(label)?.bg).toEqual(rest);
           await d.move({ x: d.rows()[row()].indexOf(label) + 1, y: row() });
-          expect(span(label)?.bg).toEqual(lit);
+          await eventually(async () => {
+            await d.flush();
+            expect(span(label)?.bg).toEqual(lit);
+          });
           await click(label, MouseButtons.RIGHT);
           windowAt(2);
           setMouseEnabled(false);
@@ -499,7 +510,10 @@ test("all non-idle modes add a focused inline input above the spaced rows; group
       expect(projectColor("delta")).toEqual(rgba(d.theme().backgroundElementActive));
       await d.move("delta");
       expect(projectColor("delta")).toEqual(rgba(d.theme().backgroundElementActive));
-      expect(d.spanAt(d.lineIndex("delta"), "delta")?.fg).toEqual(rgba(d.theme().foreground));
+      await eventually(async () => {
+        await d.flush();
+        expect(d.spanAt(d.lineIndex("delta"), "delta")?.fg).toEqual(rgba(d.theme().foreground));
+      });
       expect(currentRepo()).toBe("/repo/echo");
       await d.move();
       expect(projectColor("delta")).toEqual(rgba(d.theme().backgroundElementActive));
@@ -617,8 +631,12 @@ test("on the dashboard: its modes take the Git modes' place, its provider badges
       await d.click({ x: d.rows()[d.top + 2].lastIndexOf("Snyk") + 1, y: d.top + 2 });
       expect(d.dashboard.hidden().has("snyk")).toBe(true);
       await d.move();
+      // The mouse gone, its hover clears: on a slow runner a frame later.
+      await eventually(async () => {
+        await d.flush();
+        expect(badge(d.top + 2, "Snyk")?.fg).toEqual(rgba(t.foregroundMuted));
+      });
       expect(badge(d.top + 2, "Snyk")?.bg).toEqual(rgba(t.backgroundElementActive));
-      expect(badge(d.top + 2, "Snyk")?.fg).toEqual(rgba(t.foregroundMuted));
       expect(d.frame()).toContain("20 / 23 events");
       await d.click({ x: d.rows()[d.top + 2].indexOf("filter") + 1, y: d.top + 2 });
       expect(d.selected).toEqual(["/repo/web", "mode:search"]);
@@ -661,7 +679,8 @@ test("narrow, with every provider, the filter's term gives way before the curren
       expect(row).toMatch(/\bfilter\s*$/);
       expect(row).not.toContain("github fa");
       await d.move({ x: row.lastIndexOf("filter") + 1, y: d.rows().indexOf(row) });
-      expect(d.frame()).toContain("filter · github fail");
+      // Its tooltip: on a slow runner a frame later.
+      await waitForFrame(d, "filter · github fail");
     },
   );
 });
@@ -714,7 +733,7 @@ test("at 80 columns on the Dashboard, a current project too long for its row is 
       expect(row).toMatch(/◂\s+shop-pay\S*…\s+▸/);
       // Its whole name under the mouse.
       await d.move({ x: row.indexOf("shop-pay") + 1, y: d.rows().indexOf(row) });
-      expect(d.frame()).toContain("shop-payments-gateway-service");
+      await waitForFrame(d, "shop-payments-gateway-service");
     },
   );
 });
@@ -770,8 +789,9 @@ test("a hidden-project count names the projects it hides under the mouse, in a b
       const hidden = names.filter(name => !d.rows()[y]?.includes(name));
       expect(hidden.length).toBeGreaterThan(0);
       await d.move({ x, y });
+      // Its tooltip shows, and goes once the mouse is gone: on a slow runner a frame later.
+      await waitForFrame(d, "click to show the next project");
       expect(d.rows()[y + 2]).toMatch(new RegExp(`│  ${hidden.join("   ")} *│`));
-      expect(d.frame()).toContain("click to show the next project");
       await d.click({ x, y });
       const row = d.rows()[y] ?? "";
       const last = Math.max(...names.map((name, at) => (row.includes(` ${name} `) ? at : -1)));
@@ -780,7 +800,7 @@ test("a hidden-project count names the projects it hides under the mouse, in a b
       if (rest.length > 0) expect(d.rows()[y + 2]).toMatch(new RegExp(`│  ${rest.join("   ")} *│`));
       else expect(d.frame()).not.toContain("click to show the next project");
       await d.move({ x: 1, y: 1 });
-      expect(d.frame()).not.toContain(`│  ${hidden[0]}`);
+      await waitForFrame(d, frame => !frame.includes(`│  ${hidden[0]}`));
     },
   );
 });
@@ -801,7 +821,10 @@ test("long hidden project names go side by side in the row's order, as many as t
       const hidden = names.filter(name => !d.rows()[y]?.includes(name));
       expect(hidden.length).toBeGreaterThan(1);
       await d.move({ x, y });
-      expect(d.rows()[y + 2]).toMatch(new RegExp(`│  ${hidden.slice(0, 2).join("   ")} *│`));
+      await eventually(async () => {
+        await d.flush();
+        expect(d.rows()[y + 2]).toMatch(new RegExp(`│  ${hidden.slice(0, 2).join("   ")} *│`));
+      });
     },
   );
 });
@@ -824,7 +847,10 @@ test("at the screen's bottom, as in the app, the hidden projects open above thei
       const hidden = names.filter(name => !d.rows()[y]?.includes(name));
       expect(hidden.length).toBeGreaterThan(0);
       await d.move({ x: d.rows()[y]?.indexOf("▸") ?? -1, y });
-      expect(d.rows().some(line => new RegExp(`│  ${hidden.join("   ")} *│`).test(line))).toBe(true);
+      await eventually(async () => {
+        await d.flush();
+        expect(d.rows().some(line => new RegExp(`│  ${hidden.join("   ")} *│`).test(line))).toBe(true);
+      });
       expect(d.rows()[y]).toContain("e-ant-backend-service");
     },
   );
@@ -855,6 +881,7 @@ test("many hidden projects wrap into lines of badges, in their order, a line bet
     async d => {
       const y = d.lineIndex("e-ant-backend-service");
       await d.move({ x: d.rows()[y]?.indexOf("▸") ?? -1, y });
+      await waitForFrame(d, "click to show the next project");
       const top = d.lineIndex("┌");
       const left = d.rows()[top]?.indexOf("┌") ?? -1;
       const bottom = d.lineIndex("┘");
@@ -891,11 +918,12 @@ test("a branch badge cut to its room shows its whole name under the mouse, as th
       expect(d.rows()[y]).not.toContain(branch);
       const badgeColor = d.spanAt(y, "feature/")?.bg;
       await d.move({ x: (d.rows()[y]?.indexOf("feature/payments") ?? -1) + 2, y });
+      await waitForFrame(d, branch);
       const at = d.lineIndex(branch);
       expect(at).toBe(y - 2);
       expect(d.spanAt(at, branch)?.bg).toEqual(badgeColor);
       await d.move({ x: 1, y: 1 });
-      expect(d.frame()).not.toContain(branch);
+      await waitForFrame(d, frame => !frame.includes(branch));
     },
   );
 });
@@ -933,13 +961,14 @@ test("a cut search or path term shows whole under the mouse; one that fits has n
       props: { knownRepos: [{ path: "/repo/shop" }], currentRepo: "/repo/shop" },
     }),
     async d => {
-      const hover = async (text: string) => {
+      const hover = async (text: string, shows?: string) => {
         const y = d.lineIndex(text);
         await d.move({ x: (d.rows()[y]?.indexOf(text) ?? 0) + 2, y });
-        return d.frame();
+        // Its tooltip: on a slow runner a frame later.
+        return shows ? waitForFrame(d, shows) : d.frame();
       };
-      expect(await hover("search · retry fai…")).toContain(` search · ${query} `);
-      expect(await hover("path · src/payme…")).toContain(` path · ${path} `);
+      await hover("search · retry fai…", ` search · ${query} `);
+      await hover("path · src/payme…", ` path · ${path} `);
       d.app.actions.setSearchQuery("retry");
       await d.flush();
       expect((await hover("search · retry")).split("search · retry").length - 1).toBe(1);
@@ -954,20 +983,22 @@ test("every clickable badge in the bar says what a click does: a view, a project
       { path: "/repo/web", group: "demo", appName: "shop-web" },
     ]),
     async d => {
-      const tip = async (y: number, label: string, at: "first" | "last" = "first") => {
+      const tip = async (y: number, label: string, at: "first" | "last" = "first", shows?: string) => {
         await d.move();
+        // The last tooltip gone, the next shows: on a slow runner each a frame later.
+        await waitForFrame(d, frame => !frame.includes("click to"));
         const x = at === "first" ? d.rows()[y].indexOf(label) : d.rows()[y].lastIndexOf(label);
         await d.move({ x: x + 1, y });
-        return d.frame();
+        return shows ? waitForFrame(d, shows) : d.frame();
       };
-      expect(await tip(d.top, "GitHub")).toContain("click to open the GitHub view");
+      await tip(d.top, "GitHub", "first", "click to open the GitHub view");
       expect(await tip(d.top, "Dashboard")).not.toContain("click to");
-      expect(await tip(d.top + 2, "shop-web")).toContain("click to switch to shop-web");
+      await tip(d.top + 2, "shop-web", "first", "click to switch to shop-web");
       expect(await tip(d.top + 2, "shop ")).not.toContain("click to");
-      expect(await tip(d.top, "problems first")).toContain("click to list each day's problems first");
-      expect(await tip(d.top, "problems only")).toContain("click to list only the problems");
-      expect(await tip(d.top + 2, "filter")).toContain("click to filter the events");
-      expect(await tip(d.top + 2, "Snyk", "last")).toContain("click to hide Snyk's events");
+      await tip(d.top, "problems first", "first", "click to list each day's problems first");
+      await tip(d.top, "problems only", "first", "click to list only the problems");
+      await tip(d.top + 2, "filter", "first", "click to filter the events");
+      await tip(d.top + 2, "Snyk", "last", "click to hide Snyk's events");
     },
   );
 });

@@ -223,7 +223,11 @@ test("sidebar first click focuses before file activation; hover, leave and wheel
     expect(d.state.viewingBranch()).toBe("main");
     await d.move();
     expect(d.state.detailFocused()).toBe(true);
-    expect(d.cellAt(row.x, row.y)?.bg).toEqual(rgba(d.theme.backgroundElementActive));
+    // The mouse gone, its hover clears: on a slow runner a frame later.
+    await eventually(async () => {
+      await d.flush();
+      expect(d.cellAt(row.x, row.y)?.bg).toEqual(rgba(d.theme.backgroundElementActive));
+    });
     await d.mockMouse.scroll(d.scrollbox.x + 4, d.scrollbox.y + 3, "down");
     await d.flush();
     expect(d.scrollbox.scrollTop).toBeGreaterThan(0);

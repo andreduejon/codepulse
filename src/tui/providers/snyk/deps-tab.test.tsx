@@ -9,6 +9,7 @@ import type { SnykDependencyGraph, SnykDependencyProjectResult, SnykScanResult }
 import { makeNavRef, makeSnykDepProject, makeSnykFinding, makeSnykScan } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
+import { eventually } from "../../../testing/wait";
 import { createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { handleDetailKey } from "../../hooks/handle-detail-keys";
@@ -259,7 +260,11 @@ test("left-click focuses rows; hover, right-click and modal ownership do not act
     await d.flush();
     const p = d.point("parent@1.0.0");
     await d.move(p);
-    expect(d.cellAt(p.x, p.y)?.bg).toEqual(rgba(d.theme.backgroundElement));
+    // The hover shows: on a slow runner a frame later.
+    await eventually(async () => {
+      await d.flush();
+      expect(d.cellAt(p.x, p.y)?.bg).toEqual(rgba(d.theme.backgroundElement));
+    });
     expect(d.text("parent@1.0.0").selectable).toBe(true);
     await d.click("parent@1.0.0", MouseButtons.RIGHT);
     expect(d.navRef.itemCount).toBe(9);

@@ -14,6 +14,7 @@ import type { DetailNavRef } from "../tui/types/detail-nav-ref";
 import { makeNavRef } from "./fixtures";
 import { testRender } from "./render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers } from "./ui-harness";
+import { eventually } from "./wait";
 
 export interface MountDetailOptions {
   commits: Commit[];
@@ -169,7 +170,11 @@ export async function assertHoverAndRightClick(
   // A row a click activates can still be dragged over: its text is copied as the mouse is let go.
   expect((opts.exact ? d.exactText(tLabel) : d.text(tLabel)).selectable).toBe(true);
   await d.move({ x, y });
-  expect(d.cellAt(x, y)?.bg).toEqual(rgba(d.theme.backgroundElement));
+  // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+  await eventually(async () => {
+    await d.flush();
+    expect(d.cellAt(x, y)?.bg).toEqual(rgba(d.theme.backgroundElement));
+  });
   expect(d.state.detailCursorIndex()).toBe(cursor);
   expect(d.state.detailCursorAction()).toBe(action);
   expect(d.scrollbox.scrollTop).toBe(top);
@@ -179,7 +184,10 @@ export async function assertHoverAndRightClick(
   expect(d.navRef.itemCount).toBe(count);
   expect(d.scrollbox.scrollTop).toBe(top);
   await d.move();
-  expect(d.cellAt(x, y)?.bg).toEqual(bg);
+  await eventually(async () => {
+    await d.flush();
+    expect(d.cellAt(x, y)?.bg).toEqual(bg);
+  });
 }
 
 export async function assertSidebarReadOnly(d: MountedDetail, labels: readonly string[], exact = false) {

@@ -13,7 +13,7 @@ import type { SonarSettings } from "../../../core/sonar/definition";
 import { DEFAULT_SONAR_CONFIG } from "../../../core/sonar/types";
 import { testRender } from "../../../testing/render";
 import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { waitForFrame } from "../../../testing/wait";
+import { eventually, waitForFrame } from "../../../testing/wait";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import * as clipboard from "../../hooks/use-clipboard";
@@ -201,11 +201,18 @@ test("menu tabs hover across all three rows and switch by left click; keyboard t
     const providers = m.point("Providers");
     for (const offset of [-1, 0, 1]) {
       await m.move("Providers", offset);
-      expect(m.span("Providers")?.fg).toEqual(rgba(m.theme.foreground));
+      // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+      await eventually(async () => {
+        await m.flush();
+        expect(m.span("Providers")?.fg).toEqual(rgba(m.theme.foreground));
+      });
       expect(m.cellAt(providers.x, providers.y - 1)?.fg).toEqual(rgba(m.theme.foreground));
       expect(m.span("Repository")?.fg).toEqual(rgba(m.theme.accent));
       await m.move();
-      expect(m.span("Providers")?.fg).toEqual(rgba(m.theme.foregroundMuted));
+      await eventually(async () => {
+        await m.flush();
+        expect(m.span("Providers")?.fg).toEqual(rgba(m.theme.foregroundMuted));
+      });
       expect(m.cellAt(providers.x, providers.y - 1)?.fg).toEqual(rgba(m.theme.border));
       await m.click("Providers", MouseButtons.RIGHT, offset);
       expect(m.app.state.menuTab()).toBe("repository");
@@ -235,11 +242,17 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
       "/repo/menu-mouse",
     ]) {
       await m.move(label);
-      expect(m.span(label)?.bg).toEqual(highlight);
+      await eventually(async () => {
+        await m.flush();
+        expect(m.span(label)?.bg).toEqual(highlight);
+      });
       expect(m.span(origin)?.fg).toEqual(rgba(m.theme.accent));
       expect(m.input()).toBeUndefined();
       await m.move();
-      expect(m.span(label)?.bg).not.toEqual(highlight);
+      await eventually(async () => {
+        await m.flush();
+        expect(m.span(label)?.bg).not.toEqual(highlight);
+      });
     }
     await m.click("Origin");
     expect(m.copy).not.toHaveBeenCalled();
@@ -278,10 +291,16 @@ test("menu row hover never selects; clicks share copy, action, dialog, toggle, c
       expect(m.close).not.toHaveBeenCalled();
     }
     await m.move("feature-mouse");
-    expect(m.span("feature-mouse")?.bg).toEqual(highlight);
+    await eventually(async () => {
+      await m.flush();
+      expect(m.span("feature-mouse")?.bg).toEqual(highlight);
+    });
     expect(m.span("feature-mouse")?.fg).toEqual(rgba(m.theme.foreground));
     await m.move();
-    expect(m.span("feature-mouse")?.bg).not.toEqual(highlight);
+    await eventually(async () => {
+      await m.flush();
+      expect(m.span("feature-mouse")?.bg).not.toEqual(highlight);
+    });
     await m.click("Local");
     expect(m.frame()).not.toContain("feature-mouse");
     await m.key("RETURN");

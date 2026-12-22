@@ -9,7 +9,7 @@ import type { OpenShiftWarning } from "../../../core/openshift/warnings";
 import { makeOpenShiftResource } from "../../../testing/fixtures";
 import { testRender } from "../../../testing/render";
 import { MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "../../../testing/ui-harness";
-import { settle } from "../../../testing/wait";
+import { eventually, settle } from "../../../testing/wait";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import OpenShiftResourceDialog, { OPENSHIFT_NO_SAVED_LOG } from "./resource-dialog";
 
@@ -108,10 +108,17 @@ for (const kind of ["Pod", "Build"] as const) {
         const before = d.frame();
         await d.move(label);
         expect(d.frame()).toBe(before);
-        expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foreground));
+        // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+        await eventually(async () => {
+          await d.flush();
+          expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foreground));
+        });
         expect(d.cellOf(label)?.bg).toEqual(bg);
         await d.move();
-        expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+        await eventually(async () => {
+          await d.flush();
+          expect(d.cellOf(label)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+        });
         await d.click(label, MouseButtons.RIGHT);
         expect(d.frame()).toBe(before);
       }

@@ -62,17 +62,30 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     const highlight = rgba(d.theme.backgroundElement);
     for (const label of ["Group A", "Group B", "Alpha"]) expect(d.span(label)?.fg).toEqual(rgba(d.theme.accent));
     await d.move("Beta");
-    expect(d.span("Beta")?.bg).toEqual(highlight);
+    // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Beta")?.bg).toEqual(highlight);
+    });
     expect(d.span("Alpha")?.fg).toEqual(rgba(d.theme.accent));
     expect(input.focused).toBe(false);
     expect(d.selected).toEqual([]);
     await d.move();
-    expect(d.span("Beta")?.bg).not.toEqual(highlight);
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("Beta")?.bg).not.toEqual(highlight);
+    });
     await d.move("Enter custom path…");
-    expect((input.parent as BoxRenderable).backgroundColor).toEqual(highlight);
+    await eventually(async () => {
+      await d.flush();
+      expect((input.parent as BoxRenderable).backgroundColor).toEqual(highlight);
+    });
     expect(input.focused).toBe(false);
     await d.move();
-    expect((input.parent as BoxRenderable).backgroundColor).not.toEqual(highlight);
+    await eventually(async () => {
+      await d.flush();
+      expect((input.parent as BoxRenderable).backgroundColor).not.toEqual(highlight);
+    });
 
     for (const label of ["Group A", "Group B", "Current (current)"]) {
       await d.move(label);
@@ -110,10 +123,16 @@ test("repo selector hover, mouse selection, path draft, Escape and keyboard shar
     expect(input.cursorOffset).toBe(2);
     expect(input.value).toBe("/repo/draft-jkq-more");
     await d.move("esc list");
-    expect(d.span("list")?.fg).toEqual(rgba(d.theme.foreground));
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("list")?.fg).toEqual(rgba(d.theme.foreground));
+    });
     expect(d.span("list")?.bg).not.toEqual(highlight);
     await d.move();
-    expect(d.span("list")?.fg).toEqual(rgba(d.theme.foregroundMuted));
+    await eventually(async () => {
+      await d.flush();
+      expect(d.span("list")?.fg).toEqual(rgba(d.theme.foregroundMuted));
+    });
     await d.click("esc list", MouseButtons.RIGHT);
     expect(input.focused).toBe(true);
     expect(input.value).toBe("/repo/draft-jkq-more");

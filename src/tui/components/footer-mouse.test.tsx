@@ -174,7 +174,11 @@ test("compact footer details hover is text-only, ignores right click, and left c
     const before = d.cellAt(p.x, p.y);
     expect(before?.fg).toEqual(rgba(d.theme.foregroundMuted));
     await d.move(p);
-    expect(d.cellAt(p.x, p.y)?.fg).toEqual(rgba(d.theme.foreground));
+    // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+    await eventually(async () => {
+      await d.flush();
+      expect(d.cellAt(p.x, p.y)?.fg).toEqual(rgba(d.theme.foreground));
+    });
     expect(d.cellAt(p.x, p.y)?.bg).toEqual(before?.bg);
     d.expectClosed();
     expect(d.onOpenDetails).not.toHaveBeenCalled();
@@ -182,7 +186,10 @@ test("compact footer details hover is text-only, ignores right click, and left c
     d.expectClosed();
     expect(d.onOpenDetails).not.toHaveBeenCalled();
     await d.move();
-    expect(d.cellAt(p.x, p.y)?.fg).toEqual(before?.fg);
+    await eventually(async () => {
+      await d.flush();
+      expect(d.cellAt(p.x, p.y)?.fg).toEqual(before?.fg);
+    });
     await d.click(p);
     expect(d.onOpenDetails).toHaveBeenCalledTimes(1);
     expect(d.onOpenDetails).toHaveReturnedWith(true);
@@ -252,7 +259,10 @@ test("normal footer show-details hint opens the shared details action", async ()
       const p = d.point(label);
       const before = d.cellAt(p.x, p.y);
       await d.move(p);
-      expect(d.cellAt(p.x, p.y)?.fg).toEqual(rgba(d.theme.foreground));
+      await eventually(async () => {
+        await d.flush();
+        expect(d.cellAt(p.x, p.y)?.fg).toEqual(rgba(d.theme.foreground));
+      });
       expect(d.cellAt(p.x, p.y)?.bg).toEqual(before?.bg);
       await d.click(p);
       expect(d.state.detailFocused()).toBe(true);
@@ -273,7 +283,10 @@ for (const mode of ["command", "path", "search"] as const) {
       const p = d.point("enter confirm");
       const before = d.cellAt(p.x, p.y);
       await d.move(p);
-      expect(d.cellAt(p.x, p.y)?.fg).toEqual(rgba(d.theme.foreground));
+      await eventually(async () => {
+        await d.flush();
+        expect(d.cellAt(p.x, p.y)?.fg).toEqual(rgba(d.theme.foreground));
+      });
       expect(d.cellAt(p.x, p.y)?.bg).toEqual(before?.bg);
       await d.click(p, MouseButtons.RIGHT);
       expect(d.commandBarMode()).toBe(mode);

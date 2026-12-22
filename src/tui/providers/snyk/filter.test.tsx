@@ -4,6 +4,7 @@ import { MouseButtons } from "@opentui/core/testing";
 import { createSignal } from "solid-js";
 import type { SnykFinding } from "../../../core/snyk/types";
 import { testRender } from "../../../testing/render";
+import { eventually } from "../../../testing/wait";
 import { createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
 import { useKeyboardNavigation } from "../../hooks/use-keyboard-navigation";
@@ -82,8 +83,11 @@ test("filter input keeps its identity and geometry, with repository-path hover/f
     const geometry = [original.x, original.y, original.width, original.height];
     expect(original.focused).toBe(false);
     await setup.mockMouse.moveTo(12, 0);
-    await setup.flush();
-    expect(cell(1)?.bg).toEqual(RGBA.fromHex(theme.theme().backgroundElement));
+    // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+    await eventually(async () => {
+      await setup.flush();
+      expect(cell(1)?.bg).toEqual(RGBA.fromHex(theme.theme().backgroundElement));
+    });
     expect(cell(12)?.bg).toEqual(RGBA.fromHex(theme.theme().backgroundElement));
     expect(start).not.toHaveBeenCalled();
     await setup.mockMouse.click(12, 0, MouseButtons.RIGHT);
@@ -91,8 +95,10 @@ test("filter input keeps its identity and geometry, with repository-path hover/f
     expect(editing()).toBe(false);
     expect(original.focused).toBe(false);
     await setup.mockMouse.moveTo(1, 3);
-    await setup.flush();
-    expect(cell(1)?.bg).toEqual(RGBA.fromHex(theme.theme().background));
+    await eventually(async () => {
+      await setup.flush();
+      expect(cell(1)?.bg).toEqual(RGBA.fromHex(theme.theme().background));
+    });
     setSelected(true);
     await setup.flush();
     expect(cell(1)?.fg).toEqual(RGBA.fromHex(theme.theme().foregroundMuted));

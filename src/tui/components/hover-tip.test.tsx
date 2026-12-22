@@ -2,7 +2,7 @@ import { expect, mock, test } from "bun:test";
 import type { MouseEvent } from "@opentui/core";
 import { createSignal, Show } from "solid-js";
 import { testRender } from "../../testing/render";
-import { waitForFrame } from "../../testing/wait";
+import { eventually, waitForFrame } from "../../testing/wait";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { TooltipSettingsContext } from "../context/tooltips";
 import { HoverTipHost, useHoverTip } from "./hover-tip";
@@ -75,8 +75,11 @@ test("a dialog opening closes the tooltip and undoes what it set up; so does the
     await hover();
     expect(setup.captureCharFrame()).toContain("what it means");
     await setup.mockMouse.moveTo(1, 1);
-    await setup.renderOnce();
-    expect(closed).toHaveBeenCalledTimes(2);
+    // The mouse gone, its tooltip closes: on a slow runner a frame later.
+    await eventually(async () => {
+      await setup.renderOnce();
+      expect(closed).toHaveBeenCalledTimes(2);
+    });
   } finally {
     await setup.dispose();
   }

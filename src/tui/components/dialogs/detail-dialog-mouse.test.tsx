@@ -6,6 +6,7 @@ import type { DiffTarget } from "../../../core/git/types";
 import { assertHoverAndRightClick, mountDetail } from "../../../testing/detail-harness";
 import { makeCommitDetail } from "../../../testing/fixtures";
 import { rgba, withSetup } from "../../../testing/ui-harness";
+import { eventually } from "../../../testing/wait";
 import * as clipboard from "../../hooks/use-clipboard";
 import { buildDiffTarget } from "../../utils/diff-target";
 import { getDefaultDetailTab } from "../../utils/tab-utils";
@@ -100,14 +101,21 @@ test("label-sized compact tabs hover without switching and accept only left clic
       expect(d.state.detailActiveTab()).toBe("files");
       expect(d.state.detailCursorIndex()).toBe(3);
       expect(d.scrollbox.scrollTop).toBe(top);
-      expect(d.cellAt(info.x, info.y)?.fg).toEqual(rgba(d.theme.foreground));
+      // The hover shows, and clears once the mouse is gone: on a slow runner a frame later.
+      await eventually(async () => {
+        await d.flush();
+        expect(d.cellAt(info.x, info.y)?.fg).toEqual(rgba(d.theme.foreground));
+      });
       expect(d.cellAt(info.x, info.y - 1)?.fg).toEqual(rgba(d.theme.foreground));
       await d.click({ x, y }, MouseButtons.RIGHT);
       expect(d.state.detailActiveTab()).toBe("files");
       expect(d.state.detailCursorIndex()).toBe(3);
       expect(d.scrollbox.scrollTop).toBe(top);
       await d.move();
-      expect(d.cellAt(info.x, info.y)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+      await eventually(async () => {
+        await d.flush();
+        expect(d.cellAt(info.x, info.y)?.fg).toEqual(rgba(d.theme.foregroundMuted));
+      });
       expect(d.cellAt(info.x, info.y - 1)?.fg).toEqual(rgba(d.theme.border));
       await d.click({ x, y });
       expect(d.state.detailActiveTab()).toBe("info");
@@ -151,7 +159,10 @@ test("compact footer Enter invokes the real current file activation, is nonselec
     const { x, y } = d.point("view diff");
     const bg = d.cellAt(x, y)?.bg;
     await d.move({ x, y });
-    expect(d.cellAt(x, y)?.fg).toEqual(rgba(d.theme.foreground));
+    await eventually(async () => {
+      await d.flush();
+      expect(d.cellAt(x, y)?.fg).toEqual(rgba(d.theme.foreground));
+    });
     expect(d.cellAt(x, y)?.bg).toEqual(bg);
     await d.click("enter view diff", MouseButtons.RIGHT);
     expect(d.onOpenDiff).not.toHaveBeenCalled();

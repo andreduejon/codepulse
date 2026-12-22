@@ -6,7 +6,7 @@ import type { Commit, RefInfo } from "../../core/git/types";
 import { GITHUB_ID } from "../../core/github/id";
 import * as monotonic from "../../core/monotonic";
 import { testRender } from "../../testing/render";
-import { settle, waitForFrame } from "../../testing/wait";
+import { eventually, settle, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext } from "../context/theme";
 import { GraphColumnsContext } from "../providers/graph-columns-context";
@@ -90,9 +90,11 @@ async function render(
   );
   await setup.renderOnce();
   const lines = () => setup.captureCharFrame().split("\n");
-  const moveTo = async (text: string) => {
+  const moveTo = async (text: string, shows?: string | ((frame: string) => boolean)) => {
     const row = lines().findIndex(line => line.includes(text));
     await setup.mockMouse.moveTo((lines()[row]?.indexOf(text) ?? 0) + 1, row);
+    // Its tooltip shows (or the last one goes): on a slow runner a frame later.
+    if (shows) await waitForFrame(setup, shows);
     await settle(setup);
     return setup.captureCharFrame().split("\n");
   };
@@ -129,7 +131,7 @@ test("a pull request's badge in the graph shows its target ◀ its branch, its t
   const { setup, app, moveTo } = await render();
   try {
     expect(setup.captureCharFrame()).not.toContain("◀");
-    const over = await moveTo("PR #118");
+    const over = await moveTo("PR #118", `open · ${TITLE}`);
     const line = pullLine(over, 118);
     expect(line).toBeGreaterThanOrEqual(0);
     // Its state before its title, as the Pull requests tab's legend names it.
@@ -137,7 +139,7 @@ test("a pull request's badge in the graph shows its target ◀ its branch, its t
     expect(over[line + 2]).toMatch(/│ {20,}│/);
     expect(over[line + 3]).toMatch(/│ click to open it in the .+ tab +│/);
     expect(app.state.mergePreviewSpan()).not.toBeNull();
-    const away = await moveTo("Base");
+    const away = await moveTo("Base", frame => !frame.includes(TITLE));
     expect(away.join("\n")).not.toContain(TITLE);
     expect(app.state.mergePreviewSpan()).toBeNull();
     expect(away.join("\n")).not.toContain("◀");
@@ -149,7 +151,7 @@ test("a pull request's badge in the graph shows its target ◀ its branch, its t
 test("the +N of pull requests lists each it holds the same way, with no preview: it stands for several", async () => {
   const { setup, app, moveTo } = await render([1, 2, 3, 4, 5].map(number => pullRef(number, `Title of ${number}`)));
   try {
-    const over = await moveTo("+2");
+    const over = await moveTo("+2", "Title of 5");
     expect(over[pullLine(over, 4) + 1]).toContain("Title of 4");
     expect(over[pullLine(over, 5) + 1]).toContain("Title of 5");
     // Several: their tab, none of them picked.
@@ -168,9 +170,7 @@ test("a click on a pull request's badge opens its details on that pull request; 
     await clickOn("PR #118");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "pulls", entry: "118" });
     // What it opened is on screen now: the tooltip that said so goes, and its merge preview with it.
-    await setup.renderOnce();
-    expect(setup.captureCharFrame()).not.toContain("click to open");
-    expect(setup.captureCharFrame()).not.toContain(TITLE);
+    await waitForFrame(setup, frame => !frame.includes("click to open") && !frame.includes(TITLE));
     await doubleClick("Head of the branch");
     expect(opened).toHaveBeenLastCalledWith(0, undefined);
   } finally {
@@ -210,7 +210,7 @@ test("a +N holding one that opens something among others that don't: their tab w
     opened,
   );
   try {
-    const over = (await moveTo("+2")).join("\n");
+    const over = (await moveTo("+2", frame => /click to open the .+ tab/.test(frame))).join("\n");
     expect(over).toMatch(/click to open the .+ tab/);
     expect(over).not.toContain("click to open it");
     await clickOn("+2");
@@ -223,7 +223,7 @@ test("a +N holding one that opens something among others that don't: their tab w
 test("a +1 holding one pull request previews its merge, as its own chip would", async () => {
   const { setup, app, moveTo } = await render([1, 2, 3, 4].map(number => pullRef(number, `Title of ${number}`)));
   try {
-    const over = await moveTo("+1");
+    const over = await moveTo("+1", "Title of 4");
     expect(over[pullLine(over, 4) + 1]).toContain("Title of 4");
     expect(app.state.mergePreviewSpan()).not.toBeNull();
   } finally {
@@ -276,7 +276,7 @@ test("the stashes' badge is its own, not one of the refs' +N", async () => {
   const { setup, moveTo } = await render([], undefined, [...refs, STASH], { view: "git" });
   try {
     expect(setup.captureCharFrame()).toContain("stash (2)");
-    const over = await moveTo("+1");
+    const over = await moveTo("+1", "origin/dev");
     expect(over.join("\n")).toContain("origin/dev");
     expect(over.join("\n").match(/stash \(2\)/g)?.length).toBe(1);
   } finally {
@@ -295,7 +295,7 @@ test("on a tight row the stashes' badge folds into its own +N, whose click opens
     const frame = setup.captureCharFrame();
     expect(frame).toContain("main");
     expect(frame).not.toContain("stash (2)");
-    const over = await moveTo("+1");
+    const over = await moveTo("+1", "stash (2)");
     expect(over.join("\n")).toContain("stash (2)");
     await clickOn("+1");
     expect(opened).toHaveBeenLastCalledWith(0, { tab: "stashes" });
@@ -349,13 +349,23 @@ test("a badge that a click opens something with shows it under the mouse: 20% li
   try {
     const fill = span("main")?.bg;
     await moveTo("main");
-    expect(span("main")?.bg).not.toEqual(fill);
+    // The hover shows, and moves on with the mouse: on a slow runner a frame later.
+    await eventually(async () => {
+      await setup.renderOnce();
+      expect(span("main")?.bg).not.toEqual(fill);
+    });
     expect(bold("main")).toBe(false);
     await moveTo("stash (2)");
-    expect(span("main")?.bg).toEqual(fill);
+    await eventually(async () => {
+      await setup.renderOnce();
+      expect(span("main")?.bg).toEqual(fill);
+    });
     expect(span("stash (2)")?.fg).toEqual(RGBA.fromHex(theme.foreground));
     await moveTo("Base");
-    expect(span("stash (2)")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    await eventually(async () => {
+      await setup.renderOnce();
+      expect(span("stash (2)")?.fg).toEqual(RGBA.fromHex(theme.foregroundMuted));
+    });
   } finally {
     await setup.dispose();
   }
@@ -445,7 +455,7 @@ test("a hovered pull request's chip that goes (closed, folded into +N) takes its
   const [pulls, setPulls] = createSignal<readonly ProviderRef[]>([pullRef(118, TITLE)]);
   const { setup, app, moveTo } = await render(pulls, undefined, [ref("main", "branch")]);
   try {
-    const over = await moveTo("PR #118");
+    const over = await moveTo("PR #118", TITLE);
     expect(over.join("\n")).toContain(TITLE);
     expect(app.state.mergePreviewSpan()).not.toBeNull();
     // The row stays, with its branch's badge: only the chip goes.
@@ -460,8 +470,8 @@ test("a hovered pull request's chip that goes (closed, folded into +N) takes its
 test("a badge that fits and opens something says so under the mouse, the hint alone; the working tree's says nothing", async () => {
   const { setup, moveTo } = await render([], undefined, [ref("main", "branch"), STASH], { view: "git" });
   try {
-    expect((await moveTo("main")).join("\n")).toMatch(/│ click to open the Info tab │/);
-    expect((await moveTo("stash (2)")).join("\n")).toMatch(/│ click to open the Stashes tab │/);
+    await moveTo("main", "│ click to open the Info tab │");
+    await moveTo("stash (2)", "│ click to open the Stashes tab │");
   } finally {
     await setup.dispose();
   }
