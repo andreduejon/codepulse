@@ -80,7 +80,7 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
   const [editing, setEditing] = createSignal(false);
   /** The edited field's list: open, ↑/↓ choose in it and Esc closes it, the footer says. */
   const [list, setList] = createSignal<ListState>("none");
-  const listOpen = () => list() === "chosen" || list() === "open";
+  const listOpen = () => list() === "chosen" || list() === "open" || list() === "empty";
   /** The value chosen in an open list: the banner says what it is instead of the field. */
   const [chosen, setChosen] = createSignal<Suggestion | null>(null);
   /** What the field being edited holds now: taken when it is left for another row or step, as the Menu's. */

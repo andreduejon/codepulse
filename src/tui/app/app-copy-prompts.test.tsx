@@ -591,6 +591,20 @@ test("a click on Copy's row while its list is open closes the list and keeps the
   });
 });
 
+test("a drag over Copy's row while its list is open leaves the list open", async () => {
+  using _file = promptsFile();
+  await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {
+    await openPrompts(a);
+    await press(a, "down", 2);
+    a.setup.mockInput.pressEnter();
+    await waitForFrame(a.setup, "Jenkins · build");
+    const copy = a.point("Copy", 0);
+    await a.setup.mockMouse.drag(copy.x, copy.y, copy.x + "Copy".length + 1, copy.y);
+    await settle(a.setup);
+    expect(a.frame()).toContain("Jenkins · build");
+  });
+});
+
 test("ctrl+z undoes and ctrl+y redoes in the prompt, as terminals without Kitty keys send them too", async () => {
   using file = promptsFile({ copyPrompts: { prompts: { "github.run": "One." } } });
   await withSetup(await mountApp({ commits, width: 120, height: 40 }), async a => {

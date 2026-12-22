@@ -196,13 +196,54 @@ test("Help pages with page down and page up, and its footer says so", async () =
   const d = await mountDialog("help");
   try {
     const scrollbox = d.findNode(ScrollBoxRenderable);
-    expect(d.line(`codepulse v${packageJson.version}`)).toContain("↑/↓ pgup/pgdn scroll");
+    expect(d.line(`codepulse v${packageJson.version}`)).toContain("↑/↓ page up/down scroll");
     await d.key("\u001b[6~");
     expect(scrollbox.scrollTop).toBe(scrollbox.viewport.height);
     await d.key("\u001b[5~");
     expect(scrollbox.scrollTop).toBe(0);
   } finally {
     await d.dispose();
+  }
+});
+
+test("Help's footer names page up and page down at 80 columns, whole", async () => {
+  const theme = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <HelpDialog onClose={() => {}} />
+      </ThemeContext.Provider>
+    ),
+    { width: 80, height: 24 },
+  );
+  try {
+    const frame = await waitForFrame(setup, `↓  more · codepulse v${packageJson.version}`);
+    expect(frame).toContain("←/→ switch tab · ↑/↓ page up/down scroll");
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("Help never breaks a line inside a parenthesis", async () => {
+  const theme = createThemeState();
+  const setup = await testRender(
+    () => (
+      <ThemeContext.Provider value={theme}>
+        <HelpDialog onClose={() => {}} />
+      </ThemeContext.Provider>
+    ),
+    { ...MOUSE_RENDER_OPTS, height: 400 },
+  );
+  const screen = screenHelpers(setup);
+  try {
+    await waitForFrame(setup, "Commands");
+    for (const tab of ["General", "Commands", "Providers"]) {
+      await screen.click(tab);
+      const frame = await waitForFrame(setup, `codepulse v${packageJson.version}`);
+      expect(frame.split("\n").filter(row => row.trimEnd().endsWith("("))).toEqual([]);
+    }
+  } finally {
+    await setup.dispose();
   }
 });
 

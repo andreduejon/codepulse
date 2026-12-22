@@ -93,9 +93,12 @@ describe("the setup's footer and banner", () => {
     expect(setupFooter(open, actions).rest[0]?.desc).toBe(" choose");
     expect(setupFooter({ ...open, row: { ...field, listFirst: true } }, actions).rest[0]?.desc).toBe(" confirm");
     expect(setupFooter({ ...open, list: "open" }, actions).rest[0]?.desc).toBe(" confirm");
-    const keys = (list: "closed" | "none") => setupFooter({ ...open, list }, actions).rest.map(h => h.key + h.desc);
+    const keys = (list: "closed" | "none" | "empty") =>
+      setupFooter({ ...open, list }, actions).rest.map(h => h.key + h.desc);
     expect(keys("closed")).toEqual(["enter confirm", "↓ open list", "esc cancel"]);
     expect(keys("none")).toEqual(["enter confirm", "esc cancel"]);
+    // Its server's line alone (a failure): nothing for ↑/↓ to move to.
+    expect(keys("empty")).toEqual(["enter confirm", "esc close list"]);
   });
 
   test("the banner keeps its lines whatever it says, and names what is wrong with a refused value", () => {

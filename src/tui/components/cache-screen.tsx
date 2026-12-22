@@ -372,7 +372,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                           {repoRow => (
                             <>
                               {/* The name keeps its room: its muted detail is cut first. */}
-                              <FitText selectable={false} fg={cursor() === index ? t().accent : t().foreground}>
+                              <FitText fg={cursor() === index ? t().accent : t().foreground}>
                                 {width => {
                                   const name = `${repoRow().label}${props.currentRepo && isSameRepo(props.currentRepo, repoRow().repo.repoPath) ? " (current)" : ""}`;
                                   const detail = nameDetails().get(repoRow().repo.repoPath);
@@ -388,7 +388,7 @@ export default function CacheScreen(props: Readonly<CacheScreenProps>) {
                                   );
                                 }}
                               </FitText>
-                              <text selectable={false} flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
+                              <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
                                 {` ${(repoRow().repo.bytes / 1024).toFixed(1)} KB · ${cleanupDate(repoRow().repo.cleanupAt)}`}
                               </text>
                             </>

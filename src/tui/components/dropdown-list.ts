@@ -63,9 +63,10 @@ export function dropdownList(all: readonly Suggestion[], typed: string, chosen: 
 
 /**
  * The field's list, for its footer: none to open (no ▾), closed (↓ opens it), open with a value chosen (Enter puts it
- * in the field), or open with none (Enter takes what was typed).
+ * in the field), open with none (Enter takes what was typed), or open with no value at all, its server's line alone
+ * (nothing for ↑/↓ to move to).
  */
-export type ListState = "none" | "closed" | "chosen" | "open";
+export type ListState = "none" | "closed" | "chosen" | "open" | "empty";
 
 /**
  * The value chosen in the open list: its value, null for the one `chosenIndex` finds (just typed), or false for none

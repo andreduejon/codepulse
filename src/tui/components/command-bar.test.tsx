@@ -9,7 +9,7 @@ import { DEFAULT_THEME, type KnownRepoInfo } from "../../core/settings/config";
 import { makeCommit } from "../../testing/fixtures";
 import { testRender } from "../../testing/render";
 import { descendants, rgba, screenHelpers, withSetup } from "../../testing/ui-harness";
-import { eventually, waitForFrame } from "../../testing/wait";
+import { eventually, pause, waitForFrame } from "../../testing/wait";
 import { AppStateContext, createAppState } from "../context/state";
 import { createThemeState, ThemeContext, themes } from "../context/theme";
 import type { DashboardState } from "../dashboard/use-dashboard";
@@ -566,6 +566,7 @@ test("the highlighted count leaves out the working-tree node, like the total", a
 async function renderDashboardBar(
   knownRepos: KnownRepoInfo[],
   providers: readonly string[] = ["github-actions", "snyk"],
+  bar: { atBottom?: boolean; props?: Partial<BarProps> } = {},
 ) {
   const selected: string[] = [];
   const [hidden, setHidden] = createSignal<ReadonlySet<string>>(new Set());
@@ -587,6 +588,7 @@ async function renderDashboardBar(
   const d = await mountBar({
     width: 160,
     height: 12,
+    atBottom: bar.atBottom,
     init: app => {
       app.actions.setCurrentBranch("main");
       for (const id of providers) app.state.providers.register({ id, displayName: id, isAvailable: () => true });
@@ -599,6 +601,7 @@ async function renderDashboardBar(
       onSelectProject: path => selected.push(path),
       onSelectMode: m => selected.push(`mode:${m}`),
       dashboard,
+      ...bar.props,
     },
   });
   return { ...d, selected, top: d.lineIndex("Dashboard"), dashboard, setSince };
@@ -686,6 +689,37 @@ test("narrow, with every provider, the filter's term gives way before the curren
       await d.move({ x: row.lastIndexOf("filter") + 1, y: d.rows().indexOf(row) });
       // Its tooltip: on a slow runner a frame later.
       await waitForFrame(d, "filter · github fail");
+    },
+  );
+});
+
+test("at 80 columns, opening the bar with ▴ shows no tooltip for the badge it moves under the mouse, until the mouse moves", async () => {
+  const [opened, setOpened] = createSignal(false);
+  await withSetup(
+    await renderDashboardBar(
+      [
+        { path: "/repo/shop", group: "demo", appName: "shop" },
+        { path: "/repo/web", group: "demo", appName: "shop-web" },
+      ],
+      ["github-actions", "jenkins", "openshift", "snyk", "sonar"],
+      { atBottom: true, props: { basic: () => true, opened, onToggleOpened: () => setOpened(open => !open) } },
+    ),
+    async d => {
+      d.resize(80, 24);
+      await waitForFrame(d, "▴");
+      const arrow = d.point("▴", 0);
+      await d.move(arrow);
+      await waitForFrame(d, "b or a click shows the modes");
+      await d.click(arrow);
+      await waitForFrame(d, frame => frame.includes("most recent") && !frame.includes("b or a click"));
+      // Longer than the tooltip's delay: it would show by now.
+      await pause(700);
+      await d.flush();
+      expect(d.frame()).not.toContain("click to");
+      // The mouse moving onto another badge explains that one.
+      const github = d.rows().findLastIndex(line => line.includes("GitHub"));
+      await d.move({ x: (d.rows()[github] ?? "").lastIndexOf("GitHub") + 1, y: github });
+      await waitForFrame(d, "click to hide GitHub's events");
     },
   );
 });

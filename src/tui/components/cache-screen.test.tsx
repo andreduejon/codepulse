@@ -311,6 +311,24 @@ test("repo info is muted and right-aligned; KB includes all provider payloads an
   }
 });
 
+test("A repository's row can be dragged over to copy its name and its size", async () => {
+  const data = await fixture();
+  await data.seed(ALPHA, "jenkins", Date.now());
+  try {
+    await withSetup(await screen(data.root), async setup => {
+      const { y } = await setup.rowPoint(ALPHA);
+      const row = setup.row(ALPHA);
+      await setup.mockMouse.drag(row.x + 4, y, row.x + row.width - 5, y);
+      await setup.flush();
+      const selected = setup.renderer.getSelection()?.getSelectedText() ?? "";
+      expect(selected).toContain("cache-alpha");
+      expect(selected).toContain("KB");
+    });
+  } finally {
+    await data.dispose();
+  }
+});
+
 test("General shows only Cache data, selectable and copyable even when its path is clipped and spaced", async () => {
   const data = await fixture("codepulse cache screen with spaces ");
   const root = join(data.root, "long cache directory ".repeat(5));

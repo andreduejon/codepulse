@@ -277,7 +277,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     const click = onClick(
       up => {
         up.stopPropagation();
-        activateRow(item, idx());
+        // A list open on its row closes, as the click that opened it would close a menu.
+        if (item.kind === "select" && editingIdx() === idx()) cancelEdit();
+        else activateRow(item, idx());
       },
       { stop: true },
     );
@@ -285,14 +287,9 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       onMouseOver: () => setHoveredItem(item),
       onMouseOut: () => setHoveredItem(null),
       onMouseDown: (event: MouseEvent) => {
-        // Let the native input position its caret without restarting the draft. A list open on its row closes, as
-        // the click that opened it would close a menu.
-        if (event.button === MouseButton.LEFT && editingIdx() === idx()) {
+        // Let the native input position its caret without restarting the draft.
+        if (event.button === MouseButton.LEFT && editingIdx() === idx() && item.kind !== "select") {
           event.stopPropagation();
-          if (item.kind === "select") {
-            event.preventDefault();
-            cancelEdit();
-          }
           return;
         }
         click.onMouseDown(event);
@@ -516,10 +513,10 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     // with none chosen (nothing matches), Enter saves what was typed: an entry listed already, nothing.
     const list = fieldList();
     const save: KeyHintItem[] = draftListed() ? [] : [{ key: "enter", desc: " save", onClick: saveEdit }];
-    if (editing != null && (list === "chosen" || list === "open"))
+    if (editing != null && (list === "chosen" || list === "open" || list === "empty"))
       return [
         ...(list === "chosen" ? [{ key: "enter", desc: " choose" }] : save),
-        { key: "↑/↓", desc: " navigate" },
+        ...(list === "empty" ? [] : [{ key: "↑/↓", desc: " navigate" }]),
         { key: "esc", desc: " close list" },
       ];
     if (editing != null)
