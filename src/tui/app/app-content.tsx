@@ -249,11 +249,11 @@ export function AppContent(props: Readonly<AppContentProps>) {
   });
 
   /**
-   * The graph read again, and only the graph: what a changed Page size or Show all branches needs. A failure shows as
-   * Git's banner, as a failed load does.
+   * The graph read again, and only the graph: what a changed Page size or Show all branches needs. The selected commit
+   * stays selected when the new graph has it. A failure shows as Git's banner, as a failed load does.
    */
   const reloadGraph = () =>
-    graph.loadData(undefined, undefined, false, true).catch(error => {
+    graph.loadData(undefined, state.selectedCommit()?.hash, false, true).catch(error => {
       actions.setError(bannerOrFallback(error, BANNER.git.logFailed, "Git"));
     });
   /** The settings and the graph read again. */

@@ -121,8 +121,8 @@ async function dependencyFixture(files: Record<string, string>) {
   const runner: SnykCommandRunner = async (command, options) => {
     calls.push({ command, cwd: options.cwd });
     if (command[1] === "rev-parse") return { stdout: SHA, exitCode: 0 };
-    if (command[1] === "worktree" && command[2] === "add") {
-      worktreePath = command[4];
+    if (command[3] === "worktree" && command[4] === "add") {
+      worktreePath = command[6];
       await mkdir(worktreePath);
       for (const [path, content] of Object.entries(files)) {
         await mkdir(dirname(join(worktreePath, path)), { recursive: true });
@@ -235,6 +235,32 @@ process.exit(1);
       marker: await readFile(join(repoPath, "marker.txt"), "utf8"),
       worktrees: await runLocal(["git", "worktree", "list", "--porcelain"], repoPath),
     }).toEqual(checkoutBefore);
+  });
+
+  test("the scan's worktree runs none of the repository's hooks: a post-checkout that fails fails no scan", async () => {
+    const testRoot = await root();
+    const repoPath = join(testRoot, "repo");
+    const ranPath = join(testRoot, "hook-ran.txt");
+    await mkdir(repoPath);
+    await runLocal(["git", "init"], repoPath);
+    await runLocal(["git", "config", "user.name", "Scanner Test"], repoPath);
+    await runLocal(["git", "config", "user.email", "scanner@example.test"], repoPath);
+    await writeFile(join(repoPath, "marker.txt"), "target commit\n");
+    await runLocal(["git", "add", "marker.txt"], repoPath);
+    await runLocal(["git", "commit", "-m", "target"], repoPath);
+    const sha = await runLocal(["git", "rev-parse", "HEAD"], repoPath);
+    const hook = join(repoPath, ".git", "hooks", "post-checkout");
+    await writeFile(hook, `#!/bin/sh\necho ran > '${ranPath.replaceAll("\\", "/")}'\nexit 1\n`);
+    await chmod(hook, 0o755);
+    const runner: SnykCommandRunner = async (command, options) =>
+      command[0] === "snyk"
+        ? { stdout: JSON.stringify({ vulnerabilities: [] }), exitCode: 0 }
+        : runSnykCommand(command, options);
+
+    const result = await scanSnykCommit({ repoPath, sha }, { cacheRoot: join(testRoot, "cache"), runCommand: runner });
+
+    expect(result.sha).toBe(sha);
+    expect(await stat(ranPath).catch(() => null)).toBeNull();
   });
 
   test("scans a detached worktree and caches exit 1 results", async () => {
@@ -1380,8 +1406,8 @@ process.exit(1);
       if (command[0] === "snyk") {
         return runSnykCommand([join(testRoot, "missing-executable")], options);
       }
-      if (command[2] === "add") {
-        worktreePath = command[4] ?? "";
+      if (command[4] === "add") {
+        worktreePath = command[6] ?? "";
         await mkdir(worktreePath);
       } else if (command[2] === "remove") {
         removed = true;
@@ -1430,8 +1456,8 @@ setInterval(() => {}, 1000);
     let finished = false;
     const runner: SnykCommandRunner = async (command, options) => {
       if (command[1] === "rev-parse") return { stdout: SHA, exitCode: 0 };
-      if (command[1] === "worktree" && command[2] === "add") {
-        worktreePath = command[4] ?? "";
+      if (command[3] === "worktree" && command[4] === "add") {
+        worktreePath = command[6] ?? "";
         await mkdir(worktreePath);
         return { stdout: "", exitCode: 0 };
       }

@@ -9,7 +9,7 @@ export const JENKINS_HELP = providerHelpSection("Jenkins", [
     `${providerExplanation("Jenkins", JENKINS_SETUP.shows)} Data loads once username, token and a job are set.`,
   ],
   ["Last refresh", "When Jenkins data last loaded successfully."],
-  ["Username", "Jenkins username for Basic auth."],
+  ["Username", "Jenkins username for Basic authentication."],
   ...tokenHelpRows("a Jenkins API token", "JENKINS_TOKEN"),
   cacheCountHelpRow("build snapshots"),
   [

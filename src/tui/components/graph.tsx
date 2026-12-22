@@ -90,9 +90,10 @@ export default function GraphView(
   const scrollRowIntoView = (idx: number) =>
     scheduleScrollIntoView(scrollSchedule, () => rowWindow.scrollIntoView(idx));
 
-  // Scroll the target row into view (triggered by keyboard nav / selection).
+  // Scroll the target row into view (triggered by keyboard nav / selection), and again once a shown load ends: its rows
+  // are new, and the target may be the same row as before.
   createEffect(() => {
-    if (props.suppressAutoScroll?.()) return;
+    if (props.suppressAutoScroll?.() || state.loading()) return;
     const idx = state.scrollTargetIndex();
     if (idx >= 0) scrollRowIntoView(idx);
   });

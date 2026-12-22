@@ -52,7 +52,9 @@ Each round gets the same brief, with its area. It says:
   - the project's UI text rules count as bugs (no abbreviations but durations, no semicolons, British spelling, one
     `…`, key hints within their panel, no jumping layout, every legend mark).
 
-The reports stay outside the repository (a scratch folder), with any test a reviewer wrote as evidence.
+The reviewers' reports stay outside the repository (a scratch folder), with any test a reviewer wrote as evidence. The
+merged list goes into the repository (`docs/bug-hunt-X.Y/`) as soon as it is written: a scratch folder can be emptied
+before the last patch release.
 
 ## Merge and split
 

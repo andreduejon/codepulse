@@ -57,3 +57,19 @@ test("a job that was running when its log opened gets its time once r reads it a
   expect(target.job.detail).toBeUndefined();
   expect(await target.fetchLog(target.job, signal)).toMatchObject({ detail: "2m 17s" });
 });
+
+test("a skipped or queued job's log is empty without asking GitHub, which has none and refuses", async () => {
+  const skipped = { ...job(3, "deploy"), conclusion: "skipped", steps: [] };
+  const queued = { ...job(4, "release"), status: "queued", conclusion: null, completedAt: null, steps: [] };
+  const ci = {
+    fetchJobLogForJob: mock(async (): Promise<string> => {
+      throw new Error("GitHub log failed.");
+    }),
+    fetchJobsForRun: mock(async () => ({ jobs: [skipped, queued], error: null })),
+  };
+  for (const shown of [skipped, queued]) {
+    const target = githubJobLogTarget(ci, shown, run, [skipped, queued]);
+    expect(await target.fetchLog(target.job, signal)).toMatchObject({ log: "" });
+  }
+  expect(ci.fetchJobLogForJob).not.toHaveBeenCalled();
+});

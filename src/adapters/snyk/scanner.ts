@@ -582,7 +582,9 @@ async function scanCommitFiles(
   const temporaryRoot = await mkdtemp(join(tmpdir(), `${SCAN_ROOT_PREFIX}${process.pid}-`));
   const worktreePath = join(temporaryRoot, "worktree");
   try {
-    const added = await runCommand(["git", "worktree", "add", "--detach", worktreePath, sha], {
+    // No hooks: the repository's own (a post-checkout) would run, with every token, and one failing fails the scan.
+    const noHooks = `core.hooksPath=${join(temporaryRoot, "no-hooks")}`;
+    const added = await runCommand(["git", "-c", noHooks, "worktree", "add", "--detach", worktreePath, sha], {
       cwd: options.repoPath,
       signal: options.signal,
     });

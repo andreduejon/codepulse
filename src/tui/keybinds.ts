@@ -85,12 +85,12 @@ export const KEYBINDS: Record<HelpTab, HelpRow[]> = {
     ]),
     ...section("Dashboard", [
       ["/", "Filter the events"],
-      ["enter", "Show the event in its provider's view (wide) / open its details"],
+      ["enter", "Wide layout: show the event in its provider's view. Compact: open its details"],
       ["→  or  l", "Focus the event's details (wide layout)"],
       ["o", "Open the run or build in the browser"],
       ["p", "Next mode: most recent, problems first, problems only"],
       ["r", "Read the events again, refresh every enabled provider, and recheck stale Snyk branch tips"],
-      ["s", "Show the event in its provider's view (compact details)"],
+      ["s", "From compact details: show the event in its provider's view"],
       ["↑/↓  or  j/k", "Navigate events"],
     ]),
     ...section("Details", [

@@ -9,8 +9,10 @@ import { descendants, MOUSE_RENDER_OPTS, rgba, screenHelpers, withSetup } from "
 import { eventually, settle, waitForFrame } from "../../../testing/wait";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
+import { cellWidth } from "../../utils/terminal-text";
 import { getStandardDialogFrame } from "./dialog-chrome";
 import DiffBlameDialog from "./diff-blame-dialog";
+import { BLAME_COL_WIDTH } from "./diff-line-row";
 
 async function renderDiff(long = false, height = 30, source: DiffSource = "commit") {
   const lines: DiffLine[] = long
@@ -440,5 +442,32 @@ test("a hunk header too long for the dialog ends in …, also beside the blame",
     await d.key("b");
     await settle(d);
     expect(d.line("Lines 2")).toContain("…");
+  });
+});
+
+test("blame cuts a wide author's name to its column, and its error goes with the blame", async () => {
+  await withSetup(await renderDiff(), async d => {
+    d.blameSpy.mockImplementationOnce(async () => d.annotations("山田太郎山田太郎山田太郎"));
+    await d.key("b");
+    await waitForFrame(d, "abc1234");
+    const annotation = d.rowTexts().find(text => text.startsWith("abc1234")) ?? "";
+    expect(annotation).toContain("…");
+    expect(cellWidth(annotation)).toBe(BLAME_COL_WIDTH);
+    await d.key("b");
+    d.setTarget({ ...d.target(), filePath: "second.ts", fileIndex: 1 });
+    d.blameSpy.mockImplementationOnce(async () => {
+      throw new Error("fatal: no such path");
+    });
+    await d.key("b");
+    await waitForFrame(d, "blame error");
+    await d.key("b");
+    expect(d.frame()).not.toContain("blame error");
+  });
+});
+
+test("a file name with a line break keeps the diff's title on one line", async () => {
+  await withSetup(await renderDiff(), async d => {
+    d.setTarget({ ...d.target(), filePath: "notes\nfinal.md" });
+    await waitForFrame(d, "notes␊final.md");
   });
 });

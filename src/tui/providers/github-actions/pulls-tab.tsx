@@ -77,7 +77,13 @@ export function PullRequestsTab(props: Readonly<PullRequestsTabProps>) {
 
   const pulls = () => props.pullRequestsAt(props.sha);
   const ended = () => props.closedPullRequestsAt?.(props.sha) ?? [];
-  const [loaded, setLoaded] = createSignal<ReadonlyMap<string, Loaded>>(new Map());
+  // Remembered: the compact Dashboard's details mount again after a file's diff, and the cursor stays on that file.
+  const [loaded, setLoaded] = createRememberedSignal(
+    props.memory,
+    "pulls.loaded",
+    sha,
+    (): ReadonlyMap<string, Loaded> => new Map(),
+  );
   const reader = createPullFilesReader({
     get: version => untrack(loaded).get(version),
     set: (version, next) => setLoaded(map => new Map(map).set(version, next)),

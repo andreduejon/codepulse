@@ -250,3 +250,13 @@ test.skipIf(process.platform === "win32")(
     }
   },
 );
+
+test("an empty untracked file has no hunk, as Git shows an empty new file: 'No changes', not an empty hunk", async () => {
+  const { root } = await repo();
+  try {
+    await writeFile(join(root, "empty.txt"), "");
+    expect((await getFileDiff(root, "", "empty.txt", "untracked")).hunks).toEqual([]);
+  } finally {
+    await removeFolder(root);
+  }
+});

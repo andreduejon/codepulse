@@ -136,7 +136,7 @@ export default function HelpDialog(props: Readonly<{ onClose: () => void }>) {
           <KeyHintList
             hints={[
               { key: "←/→", desc: " switch tab" },
-              { key: "↑/↓ pgup/pgdn", desc: " scroll" },
+              { key: "↑/↓ page up/down", desc: " scroll" },
             ]}
           />
         </DialogFooter>

@@ -17,6 +17,7 @@ import {
   startAbortableRequest,
 } from "../../utils/abortable-request";
 import { BUSY } from "../../utils/busy-text";
+import { cellWidth, showControls, truncateCells } from "../../utils/terminal-text";
 import { type KeyHintItem, KeyHintList, useSpinner } from "../key-hint";
 import MessageBox from "../message-box";
 import { DialogFooter, DialogOverlay, DialogTitle, DialogTitleBar, getStandardDialogFrame } from "./dialog-chrome";
@@ -383,9 +384,9 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     if (!showBlame() || line.kind === "hunk-header") return "";
     const bl = blameOf(line);
     if (!bl || isUncommittedBlame(bl)) return " ".repeat(BLAME_COL_WIDTH);
-    const rawAuthor = bl.author.normalize("NFC");
-    const author = rawAuthor.length > 12 ? `${rawAuthor.slice(0, 11)}\u2026` : rawAuthor;
-    return `${bl.shortHash} ${author} `.padEnd(BLAME_COL_WIDTH);
+    const author = truncateCells(bl.author.normalize("NFC"), 12);
+    const annotation = `${bl.shortHash} ${author} `;
+    return annotation + " ".repeat(Math.max(0, BLAME_COL_WIDTH - cellWidth(annotation)));
   };
 
   /** Keep Diff-specific counter, source, path, and current view mode. */
@@ -403,7 +404,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
     const label = VIEW_MODE_TITLE_LABEL[viewMode()];
     const modeLabel = fullFileMode() ? (label ? `file · ${label}` : "file") : label || "unified";
     const p = buildDiffTitleParts(
-      props.target.filePath,
+      showControls(props.target.filePath),
       sourceLabel,
       counter,
       modeLabel,
@@ -581,7 +582,7 @@ export default function DiffBlameDialog(props: Readonly<DiffBlameDialogProps>) {
                   {` ${BUSY.readingBlame}`}
                 </text>
               </Show>
-              <Show when={!!blameError()}>
+              <Show when={showBlame() && !!blameError()}>
                 <text flexShrink={0} wrapMode="none" fg={t().error}>
                   blame error
                 </text>
