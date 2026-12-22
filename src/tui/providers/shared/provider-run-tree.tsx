@@ -265,10 +265,17 @@ export function ProviderRunTree<TRaw, TJobRaw>(props: Readonly<ProviderRunTreePr
     }
   };
 
+  let closed = false;
+  onCleanup(() => {
+    closed = true;
+  });
   const reloadCommit = async () => {
     // Expanded runs that failed to load or were still running get fresh jobs and steps too.
     const stale = loader.unsettled(props.runs);
+    const key = props.dataKey;
     await props.onReloadCommit?.();
+    // Closed or on another commit meanwhile: a read started now shows nowhere, and nothing would stop it.
+    if (closed || props.dataKey !== key) return;
     await Promise.all(props.runs.filter(run => stale.has(run.id) && expandedRuns().has(run.id)).map(loader.load));
   };
 

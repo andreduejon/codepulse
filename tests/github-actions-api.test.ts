@@ -141,6 +141,8 @@ describe("parseGitHubRemote", () => {
       ["in capitals", "https://GitHub.com/owner/repo.git", "github.com"],
       ["over SSH in capitals", "git@GitHub.com:owner/repo.git", "github.com"],
       ["over ssh:// with another user", "ssh://someone@ghe.Example.com/owner/repo.git", "ghe.example.com"],
+      ["with HTTPS's own port", "https://github.com:443/owner/repo.git", "github.com"],
+      ["with an Enterprise port", "https://ghe.example.com:8443/owner/repo.git", "ghe.example.com:8443"],
     ])("reads the host %s", (_label, url, hostname) => {
       expect(parseGitHubRemote(url)).toEqual({ hostname, owner: "owner", repo: "repo" });
     });
@@ -664,7 +666,7 @@ describe("fetchCIDataForSHAs", () => {
     expect((await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"])).error).toBe(GITHUB_BANNER.rateLimit);
   });
 
-  it("keeps check suites found before the page limit and logs the truncation", async () => {
+  it("keeps check suites found before the page limit, says which commits were cut short and logs the truncation", async () => {
     let page = 0;
     mockFetch(
       mock(async () => {
@@ -679,6 +681,7 @@ describe("fetchCIDataForSHAs", () => {
     );
     const result = await fetchCIDataForSHAs(TEST_REPO, TEST_TOKEN, ["abc"]);
     expect(result.error).toBeNull();
+    expect(result.incomplete).toEqual(["abc"]);
     expect(result.data).toHaveLength(MAX_CHECK_SUITE_PAGES);
     expect(page).toBe(MAX_CHECK_SUITE_PAGES);
     expect(getDebugEvents().some(event => event.message.includes("Check suites truncated"))).toBe(true);

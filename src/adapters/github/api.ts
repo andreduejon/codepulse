@@ -270,12 +270,15 @@ export async function fetchCIDataForSHAs(
       pending = collectRunsFromRepoData(next.repoData, pending.length, runs);
     }
 
-    // Not an error: the batch's data stays usable, and failing it would refetch every page each refresh.
-    if (pending.length > 0)
+    // Not an error: the batch's data stays usable, and failing it would refetch every page each refresh. The commits cut
+    // short are `incomplete`: a run missing from them may be on a page not read.
+    if (pending.length > 0) {
       debugError(
         "GitHub",
         `Check suites truncated after ${MAX_CHECK_SUITE_PAGES} pages for ${pending.length} commit(s)`,
       );
+      return { data: runs, error: null, incomplete: pending.map(p => p.sha) };
+    }
     return { data: runs, error: null };
   } catch (err) {
     if (signal?.aborted) throw err;

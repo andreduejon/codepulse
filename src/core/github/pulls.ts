@@ -69,7 +69,8 @@ export function createPullRequests(ports: PullRequestPorts) {
     const repoPath = ports.repoPath();
     const repo = ports.repo();
     const token = await ports.token();
-    if (!repo || !token || !lifecycle().isCurrent(epoch, repoPath)) return;
+    // Stopped while the token was read: an abort before the listener below never reaches it.
+    if (signal?.aborted || !repo || !token || !lifecycle().isCurrent(epoch, repoPath)) return;
     pullsRequest?.abort();
     const request = new AbortController();
     pullsRequest = request;
