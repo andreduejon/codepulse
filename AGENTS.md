@@ -74,7 +74,8 @@ logic that doesn't draw goes in `src/core`. A tab's rows (which rows, their keys
 module beside the tab in `src/tui`, tested without a screen (`tui/providers/shared/run-tree-model.ts`). A new way to
 reach the outside is a port in core and an adapter in
 `src/adapters`, built in `src/ports.ts`. A new provider is its own files in each layer (a definition in core, its
-adapters, its terminal module), listed once in `src/providers.ts`; no other file needs to name it.
+adapters, its terminal module), listed once in `src/providers.ts`; no other file needs to name it but `codepulse scan`'s
+(`src/cli/scan.ts`, which loads no terminal module), and a test says when the two lists differ.
 
 ## Keys
 

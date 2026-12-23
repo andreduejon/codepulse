@@ -8,6 +8,40 @@ With no path, Codepulse opens the current directory. Use `-h` / `--help` for
 CLI help and `-v` / `--version` to show the version. Press `?` in the app for
 the full shortcut and provider setup reference.
 
+### Scans without opening codepulse
+
+```sh
+codepulse scan [path] [--branch <name>]… [--fetch]
+```
+
+Scans the Snyk branch tips that have no scan yet into the cache codepulse reads, so they show at once when it opens:
+for cron, `launchd` or Task Scheduler. It scans the branches under **Branches** in **Menu → Providers → Snyk**, or
+those named with `--branch` (a local branch, else a remote one such as `origin/main`). A local branch whose upstream
+is at another commit has that tip scanned too, on a line of its own, so with `--fetch` (which fetches every remote
+first) it scans what the server has. A tip whose scan is stale is scanned again when **Rescan stale** is on, as
+codepulse does when it opens. It prints one line per branch:
+
+```text
+main     4f2a1c9  clean
+develop  9b1e0d2  3 high, 1 medium
+release  1c0ffee  scan failed: Snyk CLI not found on PATH. Install Snyk CLI to scan
+```
+
+It exits with 0 when every tip is clean, 1 when one has findings, and 2 when a scan failed, a branch wasn't found, a
+scan was partial, the fetch failed, Snyk is turned off for the repository, or no branch is set and none named. It reads
+the settings and writes none, and runs while codepulse is open on the same repository: both share the cache.
+
+A scheduler runs it without a terminal and without your shell's variables. Snyk's token comes from its settings:
+from a variable, set it where the job runs (in the crontab line, the `launchd` job's `EnvironmentVariables`, or the
+task's environment); from a command (**Token from**), the command must print the token without asking. One that asks
+(a password manager's prompt) gets no input and fails at once, and the scans that need a token say why. `PATH` must
+find `snyk`, `git` and the build tools a scan runs (Maven, npm, Bun):
+
+```sh
+# Every night at 2: the branches set for Snyk, fetched first.
+0 2 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /usr/local/bin/codepulse scan ~/work/shop --fetch >> ~/shop-scan.log 2>&1
+```
+
 ### Keys at a glance
 
 | Key | Action |

@@ -62,7 +62,9 @@ If local policy blocks scripts, use the release ZIP rather than weakening policy
 codepulse [path]
 ```
 
-If no path is given, the current directory is used.
+If no path is given, the current directory is used. `codepulse scan [path]` scans the Snyk branch tips without a
+scan into the cache, without opening codepulse: for cron, `launchd` or Task Scheduler (see the
+[usage guide](docs/usage.md#scans-without-opening-codepulse)).
 
 Navigate commits with `↑`/`↓` or `j`/`k`, inspect details with `→` (or `enter`
 in narrow terminals, where details open as a dialog), and press `?` for help. Drag over text to copy it: a commit's subject, its details, a provider's rows, a log. Use `codepulse --help` for CLI help or `--version` for the version.

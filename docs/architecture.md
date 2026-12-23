@@ -58,9 +58,9 @@ src/
     git/  ci/  github/  jenkins/  openshift/  snyk/  sonar/  dashboard/  settings/
   adapters/    git/  github/  jenkins/  openshift/  snyk/  sonar/  cache/  settings/  system/  dashboard/  http.ts
   tui/         app/  components/  context/  dashboard/  debug/  graph/  hooks/  keyboard/  providers/  settings/  types/  utils/
-  cli/         arguments and help
-  index.tsx    the entry for source runs: the Solid preload, then main.tsx
-  binary.tsx   the released binary's entry: main.tsx (the build transforms the JSX and compiles to bytecode)
+  cli/         arguments and help, and `codepulse scan` (scan.ts), which loads no terminal front end
+  index.tsx    the entry for source runs: `codepulse scan`, else the Solid preload, then main.tsx
+  binary.tsx   the released binary's entry: `codepulse scan`, else main.tsx (the build transforms the JSX and compiles to bytecode)
   main.tsx     startupProps: the ports, the settings, which screen to open
   ports.ts     the terminal app's adapters, in one place
   providers.ts the providers the app runs with: the one list of them
