@@ -87,3 +87,7 @@ No visible change but the new command: `demo:golden` stays the same.
   command.
 - **Performance, the plan's rest:** pull request bytes as one GraphQL query, OpenShift namespaces side by side, a
   Jenkins listing kept per job, history read past the first page in the background.
+- **Bun 1.5, after its first patch releases:** 1.5.0 passed every check, but each codepulse took about 25 MB more
+  memory (a fixed cost, the JavaScript heap the same) and it changed Windows' event loop, so 0.28.0 stayed on 1.4.5.
+  Try it together with its ahead-of-time compiler (`bun compile`), which Bun says uses up to 40% less memory: measure
+  both with `bun run bench --compare`, and the release binary's size and start.
