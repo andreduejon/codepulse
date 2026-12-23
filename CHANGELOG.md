@@ -67,6 +67,10 @@ All notable changes to this project will be documented in this file.
 
 - A letter held with Ctrl, Alt or Option no longer acts as the letter alone
   anywhere: Alt+M no longer opens the Menu. Ctrl+F still pulls.
+- The Menu stays where the wheel scrolled it while rows come in or change in
+  the background. Before, Providers jumped back to the selected row, often
+  its first, as the Requirements came in, and a click could land on another
+  setting.
 - A partial Snyk scan's `?` on the Dashboard says what it means under the
   mouse, on the event's text and on its time, as in the graph. Before,
   nothing on the Dashboard explained it.

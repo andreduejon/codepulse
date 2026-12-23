@@ -424,9 +424,14 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       const now = untrack(selectedRef);
       return !scrollboxRef || !now || scrollElementIntoView(scrollboxRef, now, 0);
     });
+  // Only as the cursor or the tab moves: rows built again in the background (the requirements coming in, a setting
+  // changed) leave the list where the wheel put it.
+  let scrolledTo = "";
   createEffect(() => {
     const ref = selectedRef();
-    if (!scrollboxRef || !ref) return;
+    const where = `${activeTab()} ${selectedItemIndex()}`;
+    if (!scrollboxRef || !ref || where === scrolledTo) return;
+    scrolledTo = where;
     scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
     showSelected();
   });
@@ -589,6 +594,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           verticalScrollbarOptions={{ visible: false }}
           // The wheel over the Menu moves its rows: an open list would stay behind, away from its row. It closes.
           onMouseScroll={() => {
+            // The cursor's row still waiting to be shown (the tab just opened) would take the wheel's turn back.
+            if (selectedSchedule.scrollTimer) clearTimeout(selectedSchedule.scrollTimer);
             const editing = editingIdx();
             if (editing != null && activeItems()[editing]?.kind === "select") cancelEdit();
           }}
