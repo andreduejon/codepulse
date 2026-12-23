@@ -20,6 +20,7 @@ import { buildSnykGraphBadges } from "./badges";
 import { SNYK_BANNER } from "./banner";
 import type { SnykTool } from "./requirements";
 import { shouldReplaceSnykResult } from "./results";
+import { latestTags, type ScanBranch, type TagCommit } from "./scan-targets";
 import { isStaleSnykScan, type SnykStaleDays } from "./stale-scans";
 import {
   type SnykCacheLimit,
@@ -39,6 +40,8 @@ export interface SnykSettings {
   /** What `command` runs for the token (`gh auth token`). */
   tokenCommand?: string;
   autoScanBranches: string[];
+  /** The newest tag on each of those branches is scanned as their tips are. */
+  scanLatestTag: boolean;
   maxCachedScans: SnykCacheLimit;
   /** A scan older than this many days shows its age in the warning colour: new vulnerabilities may be out since. */
   staleAfterDays: SnykStaleDays;
@@ -47,7 +50,7 @@ export interface SnykSettings {
 }
 
 /** A branch as Snyk reads it: `restored` ones were shown before Git read them again (their tips may have moved). */
-export type SnykBranch = Pick<Branch, "name" | "isRemote" | "lastCommitHash" | "restored">;
+export type SnykBranch = ScanBranch & Pick<Branch, "restored">;
 
 /** The local branch tips the settings opt in to scanning (each once). */
 export function collectSnykAutoScanTips(
@@ -80,6 +83,7 @@ export interface SnykAdapters {
   scanWorkingTree: SnykServicePorts["scanWorkingTree"];
   workingTreeFingerprint: SnykServicePorts["workingTreeFingerprint"];
   readCache: SnykServicePorts["readCache"];
+  latestTag: SnykServicePorts["latestTag"];
   token: TokenPort;
   /** What the Dashboard shows of every scan its cache holds for an app. */
   storedScans: (app: string) => Promise<SnykScanSummary[]>;
@@ -117,6 +121,8 @@ export interface SnykServicePorts {
     sha: string,
     options?: { maxCachedScans?: SnykCacheLimit; touch?: boolean; strict?: boolean },
   ) => Promise<SnykScanResult | null>;
+  /** The newest tag on a commit's history, itself included, or null without one. It throws when Git can't say. */
+  latestTag: (repoPath: string, sha: string) => Promise<TagCommit | null>;
   /** Results changed (getCommitData reads again). */
   onResultsChange: () => void;
   /** Which commits scan changed (isScanning, the footer's activity). */
@@ -159,6 +165,11 @@ function newSession() {
     autoScanAttempted: new Set<string>(),
     /** The configured branches' tips as last read: an automatic scan of a commit that isn't one any more doesn't run. */
     configuredTips: new Set<string>(),
+    /** The commits of the newest tags on the configured branches, with Latest tag on: tips like the branches' own. */
+    tagTips: [] as string[],
+    /** Which look at the branches is the last, and whether its tags were read once: those are codepulse opening. */
+    tagReads: 0,
+    tagsRead: false,
     /** The branches were read: tips seen from then on are a branch that moved, not codepulse opening. */
     branchesRead: false,
     /**
@@ -564,8 +575,10 @@ export function createSnykService(ports: SnykServicePorts) {
     })();
   }
 
-  /** The configured branches' tips: each new tip's cached scan, else a scan, once. */
+  /** The configured branches' tips, and with Latest tag on their newest tags: each new one's cached scan, else a scan. */
   function autoScanTips(repoPath: string, branches: readonly SnykBranch[]): void {
+    // A tag Git still looks for is of the branches as they were.
+    const tagRead = ++session.tagReads;
     // Branches shown before Git read them again (a repository shown again, a reload) may have moved since. A Git read
     // that fails keeps the mark: no automatic scan until the next read succeeds, as intended. Their tips count as
     // configured no longer: a queued automatic scan of one is dropped, and Git's read asks again for what is still wanted.
@@ -578,11 +591,44 @@ export function createSnykService(ports: SnykServicePorts) {
     // Only the tips codepulse opens on have a stale scan scanned again: a branch that moves to one waits for a reload.
     const opening = !s.branchesRead;
     const tips = collectSnykAutoScanTips(branches, settings.autoScanBranches);
-    s.configuredTips = new Set(tips);
+    if (!settings.scanLatestTag || settings.autoScanBranches.length === 0) s.tagTips = [];
+    s.configuredTips = new Set([...tips, ...s.tagTips]);
     if (!repoPath || !isAvailable()) return;
     // Without a token the branches don't count as read: the first read with one is Snyk opening.
     if (branches.length > 0) s.branchesRead = true;
     if (settings.autoScanBranches.length === 0) return;
+    readTips(repoPath, tips, opening);
+    if (settings.scanLatestTag) void autoScanTags(repoPath, branches, tips, tagRead);
+  }
+
+  /** The newest tag on each configured branch: scanned as the branches' tips are. */
+  async function autoScanTags(
+    repoPath: string,
+    branches: readonly SnykBranch[],
+    tips: readonly string[],
+    read: number,
+  ): Promise<void> {
+    const s = session;
+    const expectedEpoch = epoch;
+    const tags = await latestTags(branches, ports.config().autoScanBranches, sha =>
+      ports.latestTag(repoPath, sha),
+    ).catch(
+      // Git can't say (told in Debug): the tags it said last stay, and the next look at the branches asks again.
+      () => null,
+    );
+    // The branches were shown or read again since (one moved, a new tag), another repository, or turned off.
+    if (!tags || read !== s.tagReads || !current(expectedEpoch, repoPath) || !ports.config().scanLatestTag) return;
+    const opening = !s.tagsRead;
+    s.tagsRead = true;
+    s.tagTips = tags.map(tag => tag.sha);
+    s.configuredTips = new Set([...tips, ...s.tagTips]);
+    readTips(repoPath, s.tagTips, opening);
+  }
+
+  /** Each tip not asked for yet: its cached scan, else a scan. `opening`: a stale one is scanned again. */
+  function readTips(repoPath: string, tips: readonly string[], opening: boolean): void {
+    const settings = ports.config();
+    const s = session;
     const expectedEpoch = epoch;
     for (const sha of tips) {
       if (s.autoScanAttempted.has(sha)) continue;
@@ -648,10 +694,11 @@ export function createSnykService(ports: SnykServicePorts) {
     // Git hasn't read them yet: its first read is the repository opening, which rescans what is stale.
     if (branches.some(branch => branch.restored)) {
       session.configuredTips = new Set();
+      session.tagReads++;
       return;
     }
-    const tips = collectSnykAutoScanTips(branches, settings.autoScanBranches);
-    session.configuredTips = new Set(tips);
+    const tips = new Set([...collectSnykAutoScanTips(branches, settings.autoScanBranches), ...session.tagTips]);
+    session.configuredTips = tips;
     for (const sha of tips) {
       const scan = session.results.get(sha);
       if (scan) rescanIfStale(sha, scan);

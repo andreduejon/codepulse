@@ -184,6 +184,7 @@ test("scans each set branch's tip once into the app's cache: a line each, 1 with
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: ["main", "develop"],
+      scanLatestTag: false,
       maxCachedScans: 200,
       staleAfterDays: 7,
       rescanStale: true,
@@ -194,6 +195,7 @@ test("scans each set branch's tip once into the app's cache: a line each, 1 with
     workingTreeFingerprint: adapters.workingTreeFingerprint,
     readSummaries: adapters.storedScans,
     readCache: adapters.readCache,
+    latestTag: adapters.latestTag,
     onResultsChange: () => {},
     onScanningChange: () => {},
     onWorkChange: () => {},
@@ -247,6 +249,29 @@ test("--all scans every repository with Snyk on, each under its path; several pa
   const none = await f.exec("--all");
   expect(none.stderr).toContain("No repository to scan.");
   expect(none.code).toBe(2);
+});
+
+test("a branch that is behind is scanned as the server has it after --fetch, and Latest tag adds its newest tag", async () => {
+  const snyk = { enabled: true, autoScanBranches: ["main"], tokenEnvVar: "SCAN_TOKEN", scanLatestTag: true };
+  const f = await fixture(snyk);
+  const clone = join(await realpath(f.root), "clone");
+  await git(["clone", "-q", f.repoPath, clone], f.root);
+  await writeFile(f.configPath, JSON.stringify({ repos: { [clone]: { providers: { snyk } } } }));
+  // Released as v1.0.0 with the vulnerable dependency, and fixed on main since.
+  await git(["tag", "-a", "v1.0.0", "-m", "Release v1.0.0"], f.repoPath);
+  const released = `${f.shas.main.slice(0, 7)}  1 high, 1 medium`;
+  const before = await f.exec(clone, "--fetch");
+  expect(before.lines).toEqual([`main, v1.0.0  ${released}`]);
+  expect(before.code).toBe(1);
+
+  await writeFile(join(f.repoPath, "marker.txt"), "safe\n");
+  await git(["commit", "-am", "fixed"], f.repoPath);
+  const fixed = await git(["rev-parse", "main"], f.repoPath);
+  const after = await f.exec(clone, "--fetch");
+  expect(after.lines).toEqual([`origin/main  ${fixed.slice(0, 7)}  clean`, `v1.0.0       ${released}`]);
+  expect(after.code).toBe(1);
+  // The release was scanned as main's tip: only the new commit costs a test.
+  expect(await f.snykRuns()).toEqual(["vulnerable scan-token undefined", "safe scan-token undefined"]);
 });
 
 test("a token command that would ask for input fails at once instead of waiting, and no scan runs", async () => {

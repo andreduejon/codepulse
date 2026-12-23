@@ -153,8 +153,8 @@
     │ │                                                              ──────────────────────────────────────────────────────────────
     █─╯                         64ddc8a  feat(payments): retry f        Repository       Branches       Providers       Prompts
     │                                                                ──────────────────────────────────────────────────────────────
-    █                           917f7b3  perf(cart): cache price     Stale after                                      [7d]
-    │                                                                Rescan stale                                     [on]
+    █                           917f7b3  perf(cart): cache price     Rescan stale                                     [on]
+    │                                                                Latest tag                                      [off]
     █─╮                         1bb16fb  Merge pull request #23      New branch                              Enter branch…
     │ │                                                              · main
     │ █                         0166f71  feat(i18n): add French      · dev

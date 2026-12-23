@@ -83,6 +83,7 @@ export function useSnyk(opts: {
     workingTreeFingerprint: opts.adapters.workingTreeFingerprint,
     readSummaries: opts.adapters.storedScans,
     readCache: opts.adapters.readCache,
+    latestTag: opts.adapters.latestTag,
     onResultsChange: () => setResultsVersion(version => version + 1),
     onScanningChange: () => setScanningVersion(version => version + 1),
     onWorkChange: () => setWorkVersion(version => version + 1),
@@ -188,7 +189,8 @@ export function useSnyk(opts: {
   createEffect(() => {
     workVersion();
     if (opts.suspended?.()) return;
-    config();
+    // With Latest tag on, a new tag is looked for too: one can come without a branch moving.
+    if (config().scanLatestTag) state.tagDetails();
     const repoPath = state.repoPath();
     const branches = state.branches();
     untrack(() => service.autoScanTips(repoPath, branches));

@@ -18,15 +18,17 @@ codepulse scan --all --snyk [--fetch]
 `--snyk` is required: a scan names its provider, so a scheduled line keeps its meaning when other providers can be
 scanned. Scans the Snyk branch tips that have no scan yet into the cache codepulse reads, so they show at once when it
 opens: for cron, `launchd` or Task Scheduler. It scans the branches under **Branches** in **Menu → Providers → Snyk**
-(a local branch, else a remote one such as `origin/main`). A local branch whose upstream is at another commit has that
-tip scanned too, on a line of its own, so with `--fetch` (which fetches every remote first) it scans what the server
-has. A tip whose scan is stale is scanned again when **Rescan stale** is on, as codepulse does when it opens. It prints
-one line per branch:
+(a local branch, else a remote one such as `origin/main`), and with **Latest tag** on there, the newest tag on each of
+them, often what runs in production. `--fetch` fetches every remote first. A local branch that is only behind its remote
+branch is scanned as the remote has it, under that name (`origin/main`), and one with commits on both sides as both. A
+tip whose scan is stale is scanned again when **Rescan stale** is on, as codepulse does when it opens. It prints one line
+per commit, a tag beside the branch it is the tip of:
 
 ```text
-main     4f2a1c9  clean
-develop  9b1e0d2  3 high, 1 medium
-release  1c0ffee  scan failed: Snyk CLI not found on PATH. Install Snyk CLI to scan
+origin/main  4f2a1c9  clean
+develop      9b1e0d2  3 high, 1 medium
+release      1c0ffee  scan failed: Snyk CLI not found on PATH. Install Snyk CLI to scan
+v1.4.2       c41d7aa  1 high
 ```
 
 Several repositories take one command: name each (`codepulse scan ~/work/shop ~/work/api --snyk`), or give `--all` for
@@ -44,7 +46,7 @@ main  c41d7aa  clean
 ```
 
 It exits with 0 when every tip is clean, 1 when one has findings, and 2 when a scan failed, a branch wasn't found, a
-scan was partial, the fetch failed, Snyk is turned off for the repository, or no branch is set (with several
+scan was partial, the fetch failed, a tag could not be read, Snyk is turned off for the repository, or no branch is set (with several
 repositories, the worst of them). It reads the settings and writes none, and runs while codepulse is open on the same
 repository: both share the cache.
 

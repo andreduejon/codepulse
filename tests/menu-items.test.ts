@@ -435,6 +435,7 @@ describe("buildSnykProviderItems", () => {
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
+      scanLatestTag: false,
       maxCachedScans: 200,
       staleAfterDays: 7,
       rescanStale: true,
@@ -467,6 +468,7 @@ describe("buildSnykProviderItems", () => {
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
+      scanLatestTag: false,
       maxCachedScans: 200,
       staleAfterDays: 7,
       rescanStale: true,
@@ -486,6 +488,34 @@ describe("buildSnykProviderItems", () => {
     expect(staleAfter.options).toEqual(["1d", "3d", "5d", "7d", "10d", "14d"]);
     staleAfter.set("1d");
     expect(persisted.staleAfterDays).toBe(1);
+  });
+
+  it("turns the newest tag's scan on and off, on the row above the branches", () => {
+    const cfg: SnykMenuConfig = {
+      enabled: true,
+      tokenEnvVar: "SNYK_TOKEN",
+      autoScanBranches: ["main"],
+      scanLatestTag: false,
+      maxCachedScans: 200,
+      staleAfterDays: 7,
+      rescanStale: true,
+    };
+    let persisted = cfg;
+    const items = buildSnykProviderItems(
+      cfg,
+      () => [],
+      undefined,
+      next => {
+        persisted = next;
+      },
+    );
+    const labels = items.flatMap(item => ("label" in item ? [item.label] : []));
+    expect(labels.indexOf("Latest tag")).toBe(labels.indexOf("Rescan stale") + 1);
+    const latestTag = items.find(item => item.kind === "toggle" && item.label === "Latest tag");
+    if (latestTag?.kind !== "toggle") throw new Error("expected the Latest tag row");
+    expect(latestTag.get()).toBe(false);
+    latestTag.set(true);
+    expect(persisted).toEqual({ ...cfg, scanLatestTag: true });
   });
 });
 
@@ -539,6 +569,7 @@ describe("provider menu consistency", () => {
     enabled: true,
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
+    scanLatestTag: false,
     maxCachedScans: 200,
     staleAfterDays: 7,
     rescanStale: true,

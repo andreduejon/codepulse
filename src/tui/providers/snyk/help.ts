@@ -17,6 +17,10 @@ export const SNYK_HELP = providerHelpSection("Snyk", [
     "When codepulse opens, and on :reload, each branch below whose newest commit's scan is older than Stale after is scanned again, at most once a session. The old scan shows until the new one is in. A scan runs `snyk test --all-projects` for its findings, and may run it again for the dependency graph. Each `snyk test` run can count towards your Snyk test allowance. Default on.",
   ],
   [
+    "Latest tag",
+    "The newest tag on each branch below is scanned as the branch's newest commit is, stale scans included. Often it is what runs in production. It is looked for on the remote branch where the local one is behind. A tag on a commit that has a scan costs no test. Default off.",
+  ],
+  [
     "New branch",
     "Add a concrete local branch. Its tip auto-scans once, from when the repository loads, when it has no cached scan.",
   ],

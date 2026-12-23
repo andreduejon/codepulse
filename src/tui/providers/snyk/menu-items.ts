@@ -62,6 +62,12 @@ export function buildSnykProviderItems(
       set: value => update({ staleAfterDays: snykStaleDaysOf(value) }),
     },
     { kind: "toggle", label: "Rescan stale", get: () => cfg.rescanStale, set: rescanStale => update({ rescanStale }) },
+    {
+      kind: "toggle",
+      label: "Latest tag",
+      get: () => cfg.scanLatestTag,
+      set: scanLatestTag => update({ scanLatestTag }),
+    },
     ...listFieldItems({
       noun: "branch",
       placeholder: "Enter branch…",
@@ -81,7 +87,7 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
   sections: [
     { header: TOKEN_SETUP.header, rows: TOKEN_SETUP.rows },
     listSection("Branches", "branch", { optional: true }),
-    { header: "Scans", rows: ["Cache count", "Stale after", "Rescan stale"] },
+    { header: "Scans", rows: ["Cache count", "Stale after", "Rescan stale", "Latest tag"] },
   ],
   explanations: {
     ...TOKEN_SETUP.explanations,
@@ -91,6 +97,7 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
     "Stale after": "Scans older than this get a warning. They miss vulnerabilities found since then.",
     "Rescan stale":
       "Stale branch scans rerun on open or reload. Each snyk test run can count towards your Snyk allowance.",
+    "Latest tag": "Also scans the newest tag on each branch set to scan. Often it is what runs in production.",
   },
   suggest: TOKEN_SETUP.suggest,
 };
