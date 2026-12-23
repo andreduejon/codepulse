@@ -65,6 +65,8 @@ export interface ReadOptions {
   since: number;
   now?: number;
   signal?: AbortSignal;
+  /** The providers turned on (their ids): only theirs are read, a turned-off one's stay in its cache. All without. */
+  sources?: ReadonlySet<string>;
 }
 
 /** Reads an app's Dashboard events; the terminal app's reads Git and the provider caches. */

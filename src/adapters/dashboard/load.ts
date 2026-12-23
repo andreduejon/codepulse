@@ -75,7 +75,8 @@ export async function cachedDashboardGit(app: string, git: GitPort): Promise<Das
 /**
  * One app's events since the window starts: the commits on its main branch, and the finished runs, builds and scans
  * its provider caches hold. Nothing is fetched: the caches are as fresh as the last time the app was open. With the
- * settings, each provider leaves out what the app no longer follows (a Sonar project forgotten).
+ * settings, each provider leaves out what the app no longer follows (a Sonar project forgotten). A provider turned off
+ * (not in `options.sources`) is not read.
  */
 export async function loadAppEvents(
   app: string,
@@ -94,7 +95,10 @@ export async function loadAppEvents(
       }
     : undefined;
   const dashboardGit = await cachedDashboardGit(app, git);
-  return readAppEvents(app, options, { git: dashboardGit, sources: providers.storedEvents(sectionOf) });
+  return readAppEvents(app, options, {
+    git: dashboardGit,
+    sources: providers.storedEvents(sectionOf, options.sources),
+  });
 }
 
 /** An event's commit as the app's repository knows it; null when it does not (a commit only CI saw). */
