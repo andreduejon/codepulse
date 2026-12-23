@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import { JENKINS_BANNER } from "../../core/jenkins/banner";
 import { buildJenkinsCommitDataMap, buildJenkinsGraphBadges } from "../../core/jenkins/commit-data";
-import type { JenkinsRun } from "../../core/jenkins/types";
+import type { JenkinsJobListing, JenkinsRun } from "../../core/jenkins/types";
 import { isSafeJenkinsRequestUrl, isValidJenkinsJobUrl } from "../../core/jenkins/validation";
 import { waitFor } from "../../testing/wait";
 import {
@@ -533,6 +533,93 @@ describe("fetchJenkinsGraphDataForSHAs", () => {
         ["a".repeat(40)],
       );
       expect(result.lastBuilds.has("https://jenkins.example.com/job/foo")).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("a job's kept listing gives a commit new to the graph its build without listing the job again, until it changes", async () => {
+    const originalFetch = globalThis.fetch;
+    const calls: string[] = [];
+    const job = "https://jenkins.example.com/job/foo";
+    const [old, fetched, next] = ["a".repeat(40), "b".repeat(40), "c".repeat(40)];
+    const build = (number: number, sha: string) => ({
+      number,
+      url: `${job}/${number}/`,
+      result: "SUCCESS",
+      building: false,
+      timestamp: 1_700_000_000_000 + number,
+      actions: [{ lastBuiltRevision: { SHA1: sha } }],
+    });
+    let builds = [build(12, fetched), build(11, old)];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = decodeURIComponent(String(input));
+      calls.push(url);
+      const body = { lastBuild: { number: builds[0]?.number }, ...(url.includes("builds[") ? { builds } : {}) };
+      return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const graph = (shas: string[], knownListings?: ReadonlyMap<string, JenkinsJobListing>, buildLimit = 20) =>
+      fetchJenkinsGraphDataForSHAs([{ url: `${job}/` }], "user", "token", shas, {
+        buildLimit,
+        ...(knownListings ? { knownListings } : {}),
+      });
+    try {
+      // The graph knows only the old commit: build 12 is listed, but for a commit it doesn't have yet.
+      const first = await graph([old]);
+      expect(first.data.map(run => run.runNumber)).toEqual([11]);
+      const kept = first.listings as Map<string, JenkinsJobListing>;
+      expect(kept.get(job)?.lastBuild).toBe(12);
+
+      // The commit is fetched: its build comes from the kept listing, the job only probed.
+      calls.length = 0;
+      const again = await graph([fetched, old], kept);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).not.toContain("builds[");
+      expect(again.data.map(run => [run.runNumber, run.headSha])).toEqual([
+        [12, fetched],
+        [11, old],
+      ]);
+      // As a listing again gives.
+      expect((await graph([fetched, old])).data).toEqual(again.data);
+
+      // A new build: the job is listed again, and its new listing kept.
+      builds = [build(13, next), ...builds];
+      calls.length = 0;
+      const changed = await graph([next, fetched, old], kept);
+      expect(calls.some(url => url.includes("builds["))).toBe(true);
+      expect(changed.data.map(run => run.runNumber)).toEqual([13, 12, 11]);
+      expect(changed.listings?.get(job)?.lastBuild).toBe(13);
+
+      // Another depth lists it again too: the kept listing holds as many builds as it was asked for.
+      calls.length = 0;
+      await graph([fetched], changed.listings, 5);
+      expect(calls.some(url => url.includes("builds["))).toBe(true);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("a listing with a build still running isn't kept: the job is listed again next time", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify({
+          lastBuild: { number: 12, building: false },
+          builds: [
+            { number: 12, url: "https://jenkins.example.com/job/foo/12/", building: false, result: "SUCCESS" },
+            { number: 11, url: "https://jenkins.example.com/job/foo/11/", building: true },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      )) as unknown as typeof fetch;
+    try {
+      const result = await fetchJenkinsGraphDataForSHAs(
+        [{ url: "https://jenkins.example.com/job/foo/" }],
+        "user",
+        "token",
+        ["a".repeat(40)],
+      );
+      expect(result.listings?.size).toBe(0);
     } finally {
       globalThis.fetch = originalFetch;
     }

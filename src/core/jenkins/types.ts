@@ -166,4 +166,16 @@ export interface JenkinsListedBuilds {
   discoveryTruncated: boolean;
   branchJobs: { shown: number; total: number };
   lastBuilds: Map<string, number>;
+  /** The jobs listed whole this time, by URL: kept, matched to the graph's new commits while unchanged. */
+  listings?: Map<string, JenkinsJobListing>;
+}
+
+/**
+ * A job's builds as last listed, all finished, while its last build is still `lastBuild`: a commit new to the graph is
+ * matched to them without listing the job again. Its `depth` builds as the API gave them: the adapter's to read.
+ */
+export interface JenkinsJobListing {
+  lastBuild: number;
+  depth: number;
+  builds: readonly unknown[];
 }

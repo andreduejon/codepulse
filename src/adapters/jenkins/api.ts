@@ -8,6 +8,7 @@ import {
   type JenkinsFailedTest,
   type JenkinsJob,
   type JenkinsJobConfig,
+  type JenkinsJobListing,
   type JenkinsListedBuilds,
   type JenkinsRun,
   type JenkinsStage,
@@ -549,7 +550,7 @@ export const fetchJenkinsDataForSHAs = (
   });
 };
 
-export const fetchJenkinsGraphDataForSHAs = (
+export const fetchJenkinsGraphDataForSHAs = async (
   jobs: JenkinsJobConfig[],
   username: string | undefined,
   token: string,
@@ -558,13 +559,15 @@ export const fetchJenkinsGraphDataForSHAs = (
     signal?: AbortSignal;
     buildLimit?: number;
     knownLastBuilds?: ReadonlyMap<string, number>;
+    knownListings?: ReadonlyMap<string, JenkinsJobListing>;
     preferredBranches?: ReadonlySet<string>;
     repoCommits?: ReadonlySet<string>;
   } = {},
 ): Promise<JenkinsListedBuilds> => {
   const buildLimit = opts.buildLimit ?? 20;
-  const probeOnly = !!opts.knownLastBuilds && opts.knownLastBuilds.size > 0;
-  return listBuildsForSHAs(jobs, username, token, shas, {
+  const probeOnly = (opts.knownLastBuilds?.size ?? 0) > 0 || (opts.knownListings?.size ?? 0) > 0;
+  const listings = new Map<string, JenkinsJobListing>();
+  const listed = await listBuildsForSHAs(jobs, username, token, shas, {
     ...opts,
     tree: probeOnly ? LAST_BUILD_TREE : shallowGraphTree(buildLimit),
     loadJob: async (job, resolved, wanted, runs, lastBuilds) => {
@@ -576,25 +579,33 @@ export const fetchJenkinsGraphDataForSHAs = (
         lastBuilds.set(url, lastNumber);
         return;
       }
-      const api =
-        !probeOnly && probed
-          ? probed
-          : await fetchJson<JenkinsJobApi>(
-              jenkinsApiUrl(job.url, treeApiSuffix(shallowGraphTree(buildLimit))),
-              username,
-              token,
-              opts.signal,
-            );
+      // Its last build is the one it was listed at: the commits new to the graph are matched to that listing.
+      const kept = opts.knownListings?.get(url);
+      const api: JenkinsJobApi =
+        lastNumber !== null && kept?.lastBuild === lastNumber && kept.depth === buildLimit
+          ? { lastBuild: { number: lastNumber }, builds: kept.builds as JenkinsBuildApi[] }
+          : !probeOnly && probed
+            ? probed
+            : await fetchJson<JenkinsJobApi>(
+                jenkinsApiUrl(job.url, treeApiSuffix(shallowGraphTree(buildLimit))),
+                username,
+                token,
+                opts.signal,
+              );
       // Only a job whose listed builds have all finished is remembered: one still building (the last or an earlier
       // one) may not have checked out its commit yet, so its job is listed again next time.
       const listed = settledNumber(api.lastBuild);
-      if (listed !== null && !(api.builds ?? []).some(b => b.building)) lastBuilds.set(url, listed);
+      if (listed !== null && !(api.builds ?? []).some(b => b.building)) {
+        lastBuilds.set(url, listed);
+        listings.set(url, { lastBuild: listed, depth: buildLimit, builds: api.builds ?? [] });
+      }
       for (const build of api.builds ?? []) {
         const sha = matchingHeadSha(build, wanted, opts.repoCommits);
         if (sha) runs.push(mapRun(job, build, sha));
       }
     },
   });
+  return { ...listed, listings };
 };
 
 /** At most this many failed tests are kept and listed; the counts still say how many failed. */
