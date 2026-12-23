@@ -682,6 +682,10 @@ test("narrow, with every provider, the filter's term gives way before the curren
       d.dashboard.toggleSource("snyk");
       d.dashboard.setFilter("github fail");
       await d.flush();
+      // Where it fits beside the modes without the count's total, it stays there whole.
+      expect(d.frame()).toMatch(/problems only\s+filter · github fa… {3}20 events\s/);
+      d.resize(84, 12);
+      await d.flush();
       const row = d.rows().find(line => line.includes("Sonar") && line.includes("shop")) ?? "";
       expect(row).toMatch(/\bshop\b/);
       expect(row).toMatch(/\bfilter\s*$/);
@@ -689,6 +693,31 @@ test("narrow, with every provider, the filter's term gives way before the curren
       await d.move({ x: row.lastIndexOf("filter") + 1, y: d.rows().indexOf(row) });
       // Its tooltip: on a slow runner a frame later.
       await waitForFrame(d, "filter · github fail");
+    },
+  );
+});
+
+test("at 80 columns on the Dashboard, hiding a provider keeps the filter beside the modes and the project whole", async () => {
+  await withSetup(
+    await renderDashboardBar(
+      [
+        { path: "/repo/shop", group: "demo", appName: "shop" },
+        { path: "/repo/web", group: "demo", appName: "shop-web" },
+      ],
+      ["github-actions", "jenkins", "openshift", "snyk", "sonar"],
+    ),
+    async d => {
+      // The bar as narrow as in an 80-column app (70 inside its frame).
+      d.resize(74, 12);
+      await d.flush();
+      const before = d.rows().find(line => line.includes("Sonar") && line.includes("shop")) ?? "";
+      expect(d.frame()).toMatch(/problems only\s+filter {3}23 events\s/);
+      d.dashboard.toggleSource("snyk");
+      await d.flush();
+      // The count's total gives way: the filter stays, and the project row is as it was.
+      expect(d.frame()).toMatch(/problems only\s+filter {3}20 events\s/);
+      expect(d.rows().find(line => line.includes("Sonar") && line.includes("shop"))).toBe(before);
+      expect(before).toMatch(/\bshop\b/);
     },
   );
 });

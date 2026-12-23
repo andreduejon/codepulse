@@ -150,13 +150,18 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   });
   /** The dashboard's providers: each a badge in its color, which hides or shows its events. */
   const eventSources = createMemo(() => enabledProviders().filter((view): view is EventSource => view !== "dashboard"));
-  /** "23 events", or "20 / 23 events" while a provider or the mode hides some, like the graph's highlighted count. */
-  const eventCountText = () => {
+  /**
+   * "23 events", or "20 / 23 events" while a provider or the mode hides some, like the graph's highlighted count.
+   * Without its total ("20 events") where the layout lets the total give way to the filter.
+   */
+  const eventCountText = (withTotal = true) => {
     const dashboard = props.dashboard;
     if (!dashboard) return "";
     const shown = dashboard.eventCount();
     const total = dashboard.totalCount();
-    return `${shown === total ? total : `${shown} / ${total}`} ${total === 1 ? "event" : "events"}`;
+    if (shown === total) return `${total} ${total === 1 ? "event" : "events"}`;
+    if (!withTotal) return `${shown} ${shown === 1 ? "event" : "events"}`;
+    return `${shown} / ${total} ${total === 1 ? "event" : "events"}`;
   };
   /** What came in since the Dashboard was last left, after its count: ` · 3 new` and `1 failed`, empty when none. */
   const sinceText = () => {
@@ -180,6 +185,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
       searchQuery: dashboard ? null : state.searchQuery(),
       pathFilter: dashboard ? null : state.pathFilter(),
       count: dashboard ? eventCountText() : countText(),
+      countWithoutTotal: dashboard ? eventCountText(false) : undefined,
       since: dashboard ? `${sinceText().fresh}${sinceText().failed && `, ${sinceText().failed}`}` : "",
       filter: dashboard ? (props.dashboard?.filter() ?? "") : "",
       checkedOutBranch: dashboard ? "" : checkedOutBranch(),
@@ -280,7 +286,7 @@ export default function CommandBar(props: Readonly<CommandBarProps>) {
   const CountBadge = () => (
     <Show when={dashboardShown()} fallback={<Badge name={countText()} dimmed noShrink fg={countColor()} />}>
       <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted} bg={t().backgroundElementActive}>
-        {` ${eventCountText()}${layout().sinceShown ? `${sinceText().fresh}${sinceText().failed && ", "}` : ""}`}
+        {` ${eventCountText(!layout().totalGivesWay)}${layout().sinceShown ? `${sinceText().fresh}${sinceText().failed && ", "}` : ""}`}
         <Show when={layout().sinceShown && sinceText().failed}>
           {failed => <span style={{ fg: t().error }}>{failed()}</span>}
         </Show>{" "}

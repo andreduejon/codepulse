@@ -58,6 +58,28 @@ describe("the command bar's layout", () => {
     expect(whole.filterLabel).toBe("filter · fail");
   });
 
+  test("on the Dashboard, the count's total gives way to the filter: hiding events moves nothing at 80 columns", () => {
+    const dashboard = {
+      dashboard: true,
+      providers: ["Git", "GitHub", "Jenkins", "OpenShift", "Snyk", "Sonar"],
+      sources: ["Git", "GitHub", "Jenkins", "OpenShift", "Snyk", "Sonar"],
+      projects: ["customer-notification-service", "shop", "shop-web"],
+      current: 1,
+      width: 70,
+    };
+    const shown = commandBarLayout(input({ ...dashboard, count: "58 events", countWithoutTotal: "58 events" }));
+    expect(shown.filterBesideModes).toBe(true);
+    expect(shown.totalGivesWay).toBe(false);
+    const hidden = commandBarLayout(input({ ...dashboard, count: "53 / 58 events", countWithoutTotal: "53 events" }));
+    expect(hidden).toEqual({ ...shown, totalGivesWay: true });
+    // Where it fits, the total stays.
+    const wider = commandBarLayout(
+      input({ ...dashboard, width: 80, count: "53 / 58 events", countWithoutTotal: "53 events" }),
+    );
+    expect(wider.filterBesideModes).toBe(true);
+    expect(wider.totalGivesWay).toBe(false);
+  });
+
   test("on the Dashboard, what came in since gives way only to the open project's name: where it would hide or cut it", () => {
     const dashboard = {
       dashboard: true,
