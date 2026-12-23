@@ -91,7 +91,7 @@ describe("parseScanArgs", () => {
       branches: ["main", "feature/x"],
       fetch: true,
     });
-    const plain = { kind: "scan", all: false, branches: [], fetch: false } as const;
+    const plain = { kind: "scan" as const, all: false, branches: [], fetch: false };
     expect(parseScanArgs(["--snyk"])).toEqual({ ...plain, repoPaths: [process.cwd()] });
     // Several repositories, each once.
     expect(parseScanArgs(["a", "--snyk", "b", "./a"])).toEqual({ ...plain, repoPaths: [resolve("a"), resolve("b")] });
