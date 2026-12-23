@@ -221,9 +221,13 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
 
   /**
    * Every valid snapshot of one repository, in one query and without marking any as used, so showing the whole
-   * cache does not change which snapshots are evicted first. Invalid rows are skipped (`read` deletes them).
+   * cache does not change which snapshots are evicted first. Invalid rows are skipped (`read` deletes them). The
+   * commits in `read` are read as `read` reads them (marked as used, deleted when invalid): a hydration reads its fetch
+   * window and peeks the rest without decoding the window twice.
    */
-  async peekAll(repoPath: string): Promise<T[]> {
+  async peekAll(repoPath: string, options?: { read?: readonly string[] }): Promise<T[]> {
+    const epoch = this.registry.writeEpoch(this.root);
+    const read = new Set(options?.read?.map(assertExactSha));
     const { hash } = await repositoryIdentity(repoPath);
     try {
       return await this.waitingOutLocks(() => {
@@ -231,15 +235,42 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
         // One read of both layouts: a row another window moves over meanwhile is in one of them, not in neither.
         const [held, legacy] = db.transaction(() => [
           db
-            .query<{ sha: string; body: Uint8Array }, [string, string]>(`
-            SELECT e.sha, b.body FROM entries e JOIN entry_bodies b ON b.entry_id = e.id
+            .query<{ id: number; sha: string; accessed_at: number; body: Uint8Array | null }, [string, string]>(`
+            SELECT e.id, e.sha, e.accessed_at, b.body FROM entries e LEFT JOIN entry_bodies b ON b.entry_id = e.id
             WHERE e.provider = ? AND e.repo_hash = ? AND ${WITHOUT_LEGACY}`)
             .all(this.provider, hash)
-            .map(row => ({ sha: row.sha, text: decodeBody(row.body) })),
-          this.legacyRows(db, hash),
+            .map((row): Found & { sha: string } => ({
+              id: row.id,
+              legacy: false,
+              sha: row.sha,
+              accessedAt: row.accessed_at,
+              text: decodeBody(row.body),
+              body: row.body ?? undefined,
+            })),
+          this.legacyRows(db, hash).map((row): Found & { sha: string } => ({
+            id: row.id,
+            legacy: true,
+            sha: row.sha,
+            accessedAt: row.accessed_at,
+            text: row.text,
+          })),
         ])();
         // By commit, as the old layout's index gave them: events of one time keep their order.
-        return [...held, ...legacy].sort(bySha).flatMap(row => this.parse(row.text, row.sha) ?? []);
+        return [...held, ...legacy].sort(bySha).flatMap(row => {
+          const value = this.parse(row.text, row.sha);
+          if (!read.has(row.sha)) return value ?? [];
+          if (value) this.touch(db, row, epoch);
+          // A later codepulse's entry is left as it is (see `read`).
+          else if (this.canWrite(epoch) && !isForeignFrame(row.body)) {
+            try {
+              this.drop(db, row);
+            } catch (error) {
+              // Another codepulse writing: deleted by a later read, and the other entries still show.
+              this.registry.reportError(this.root, error);
+            }
+          }
+          return value ?? [];
+        });
       });
     } catch (error) {
       this.registry.reportError(this.root, error);
@@ -248,10 +279,10 @@ export class ShaSqliteCache<T extends { sha: string }, S = never> {
   }
 
   /** The old layout's rows of one repository (where the new one has the commit too, these are the newer). */
-  private legacyRows(db: Database, hash: string): { id: number; sha: string; text: string }[] {
+  private legacyRows(db: Database, hash: string): { id: number; sha: string; text: string; accessed_at: number }[] {
     return db
-      .query<{ id: number; sha: string; text: string }, [string, string]>(
-        "SELECT id, sha, payload AS text FROM snapshots WHERE provider = ? AND repo_hash = ?",
+      .query<{ id: number; sha: string; text: string; accessed_at: number }, [string, string]>(
+        "SELECT id, sha, accessed_at, payload AS text FROM snapshots WHERE provider = ? AND repo_hash = ?",
       )
       .all(this.provider, hash);
   }

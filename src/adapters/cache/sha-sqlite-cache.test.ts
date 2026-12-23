@@ -801,6 +801,68 @@ describe("peekAll", () => {
       .map(row => row.accessed_at);
     expect(accessed).toEqual([1_000, 1_000, 2_000]);
   });
+
+  test("the commits it reads come out as each one's own read: missing, stale, damaged, older forms and both layouts", async () => {
+    const now = new Date("2026-06-01T12:00:00.000Z").getTime();
+    setSystemTime(now);
+    const sha = (n: number) => n.toString(16).padStart(40, "0");
+    const window = Array.from({ length: 10 }, (_, index) => sha(index + 1));
+    /** The same cache in each root: commit 10 missing, 11 and 12 below the window. */
+    const fixture = async (root: string) => {
+      const disk = cache(root);
+      for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12]) await disk.write("/repo", { sha: sha(n), value: `v${n}` });
+      const db = providerCacheDatabase(root);
+      const body = (n: number, value: Uint8Array) =>
+        db
+          .query("UPDATE entry_bodies SET body = ? WHERE entry_id = (SELECT id FROM entries WHERE sha = ?)")
+          .run(value, sha(n));
+      // Damaged on disk, another commit's, a later codepulse's, without its body, an older form, not JSON.
+      body(3, new Uint8Array([0x43, 0x50, 1, 0, 0, 0, 0, 0, 0x7b]));
+      body(4, encodeBody(JSON.stringify({ sha: sha(5), value: "another commit's" })));
+      const later = encodeBody(JSON.stringify({ sha: sha(5), value: "later" }));
+      later[2] = 2;
+      body(5, later);
+      db.query("DELETE FROM entry_bodies WHERE entry_id = (SELECT id FROM entries WHERE sha = ?)").run(sha(6));
+      body(9, encodeBody(JSON.stringify({ sha: sha(9) })));
+      body(12, encodeBody("not json"));
+      db.query("UPDATE entries SET accessed_at = ?").run(now - 2 * TOUCH_EVERY_MS);
+      setAccess(root, sha(2), now - 60_000);
+      // An older codepulse's rows over two of them: one it reads first, one in a form no longer read.
+      const { hash, path } = await repositoryIdentity("/repo");
+      const legacy = db.query(
+        "INSERT INTO snapshots (provider, repo_hash, repo_path, sha, payload, accessed_at) VALUES ('test', ?, ?, ?, ?, ?)",
+      );
+      legacy.run(hash, path, sha(7), JSON.stringify({ sha: sha(7), value: "legacy" }), now - 2 * TOUCH_EVERY_MS);
+      legacy.run(hash, path, sha(8), JSON.stringify({ sha: sha(8) }), now - 2 * TOUCH_EVERY_MS);
+      return disk;
+    };
+    const state = (root: string) =>
+      providerCacheDatabase(root)
+        .query(`
+          SELECT 'entries' AS layout, sha, accessed_at, (SELECT body FROM entry_bodies WHERE entry_id = id) AS body
+          FROM entries UNION ALL SELECT 'snapshots', sha, accessed_at, payload FROM snapshots ORDER BY layout, sha`)
+        .all();
+    const values = (entries: (Entry | null)[]) => entries.map(entry => entry?.value ?? null);
+
+    // As the commits were read before: each read on its own, beside a peek of them all.
+    const apart = await cacheRoot();
+    const before = await fixture(apart);
+    const peekedApart = await before.peekAll("/repo");
+    const readApart = await Promise.all(window.map(sha => before.read("/repo", sha)));
+    const together = await cacheRoot();
+    const after = await fixture(together);
+    const peekedTogether = await after.peekAll("/repo", { read: window });
+    const readTogether = window.map(sha => peekedTogether.find(entry => entry.sha === sha) ?? null);
+
+    expect(values(readTogether)).toEqual(values(readApart));
+    expect(values(readTogether)).toEqual(["v1", "v2", null, null, null, null, "legacy", null, null, null]);
+    expect(values(peekedTogether)).toEqual(values(peekedApart));
+    // The same marked as used (1 and the old layout's 7, not the fresh 2 nor 11 below the window), the same deleted
+    // (3, 4, 6, 9 and the old row of 8, not a later codepulse's 5 nor 12 below the window).
+    expect(state(together)).toEqual(state(apart));
+    expect(state(together).map(row => (row as { sha: string }).sha)).toEqual([1, 2, 5, 7, 8, 11, 12, 7].map(sha));
+    expect(values(await after.peekAll("/repo"))).toEqual(values(await before.peekAll("/repo")));
+  });
 });
 
 describe("read without touch", () => {

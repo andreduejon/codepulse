@@ -351,6 +351,9 @@ describe("OpenShift cache below the fetch depth", () => {
     await waitFor(() => mounted.openShift.getCommitData(SHA)?.namespaces[0].builds[0].cacheOnly === undefined);
     expect(mounted.openShift.getCommitData(SHA)?.namespaces[0].builds[0].cacheOnly).toBeUndefined();
     // Shown, not read: showing an older commit does not count as a use for eviction.
+    const read = mounted.cachePeek.mock.calls.map(call => call[1]?.read ?? []);
+    expect(read.some(shas => shas.includes(SHA))).toBe(true);
+    expect(read.some(shas => shas.includes(older))).toBe(false);
     expect(mounted.cacheRead.mock.calls.some(call => call[1] === older)).toBe(false);
     // The build inventory covers only the window; a refresh keeps the older commit.
     await mounted.openShift.refresh();

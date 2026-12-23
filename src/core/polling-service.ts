@@ -13,7 +13,8 @@ import { refusingToken, type TokenPort, type TokenSettings } from "./token";
 
 export interface ShaCachePort<Entry extends { sha: string }> {
   read: (repoPath: string, sha: string) => Promise<Entry | null>;
-  peekAll: (repoPath: string) => Promise<Entry[]>;
+  /** Every entry, only shown; those of `read` are read (see the cache's `peekAll`). */
+  peekAll: (repoPath: string, options?: { read?: readonly string[] }) => Promise<Entry[]>;
   mergeMany: <I>(
     repoPath: string,
     items: readonly { sha: string; incoming: readonly I[] }[],
@@ -69,7 +70,10 @@ export function createAuthFreeze(token: TokenPort, config: () => TokenSettings) 
   };
 }
 
-/** Read target SHAs (and optionally all cached SHAs via peekAll) from disk while the epoch stays current. */
+/**
+ * Read target SHAs (and optionally all cached SHAs via peekAll) from disk while the epoch stays current. With every
+ * cached SHA, the targets are read in the same peek: each entry decoded once.
+ */
 export async function readCachedEntries<Entry extends { sha: string }>(opts: {
   cache: Pick<ShaCachePort<Entry>, "read" | "peekAll">;
   repoPath: string;
@@ -78,10 +82,15 @@ export async function readCachedEntries<Entry extends { sha: string }>(opts: {
   isCurrent: () => boolean;
 }): Promise<{ read: Array<{ sha: string; entry: Entry | null }>; peeked: Entry[] } | null> {
   if (!opts.isCurrent()) return null;
-  const [read, peeked] = await Promise.all([
-    Promise.all(opts.shas.map(async sha => ({ sha, entry: await opts.cache.read(opts.repoPath, sha) }))),
-    opts.everyCached ? opts.cache.peekAll(opts.repoPath) : Promise.resolve([]),
-  ]);
+  let read: Array<{ sha: string; entry: Entry | null }>;
+  let peeked: Entry[] = [];
+  if (opts.everyCached) {
+    peeked = await opts.cache.peekAll(opts.repoPath, { read: opts.shas });
+    const bySha = new Map(peeked.map(entry => [entry.sha.toLowerCase(), entry]));
+    read = opts.shas.map(sha => ({ sha, entry: bySha.get(sha.toLowerCase()) ?? null }));
+  } else {
+    read = await Promise.all(opts.shas.map(async sha => ({ sha, entry: await opts.cache.read(opts.repoPath, sha) })));
+  }
   return opts.isCurrent() ? { read, peeked } : null;
 }
 

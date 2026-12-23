@@ -281,17 +281,16 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   async function hydrateCachedCandidates(repoPath: string, epoch: number): Promise<void> {
     // Suspended or another repository while the token came: this answer is no one's.
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    const peeked = await ports.cache().peekAll(repoPath);
+    const window = eligibleSHAs();
+    // The window's commits not held yet are read in the same peek: each entry decoded once.
+    const peeked = await ports.cache().peekAll(repoPath, { read: [...window].filter(sha => !store.has(sha)) });
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
     store.noteCached(peeked.map(entry => entry.sha));
-    const window = new Set(collectTopSHAs(app.graphRows(), ports.config().fetchDepth).map(sha => sha.toLowerCase()));
     let changed = false;
-    for (const cached of peeked) {
-      const sha = cached.sha.toLowerCase();
+    for (const entry of peeked) {
+      const sha = entry.sha.toLowerCase();
       if (store.has(sha)) continue;
-      const entry = window.has(sha) ? await ports.cache().read(repoPath, sha) : cached;
-      if (!lifecycle().isCurrent(epoch, repoPath)) return;
-      if (entry && store.adoptCached(entry, window.has(sha))) changed = true;
+      if (store.adoptCached(entry, window.has(sha))) changed = true;
     }
     if (changed) ports.onDataChange();
   }
