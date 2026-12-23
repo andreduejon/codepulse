@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- `codepulse scan [repo] --snyk [--branch …] [--fetch]` scans the branch
+- `codepulse scan [path]… --snyk [--branch …] [--fetch]` scans the branch
   tips that have no Snyk scan yet into the cache codepulse reads, without
   opening it: for cron, launchd or Task Scheduler. `--snyk` is required, so a
   scheduled line keeps its meaning when other providers can be scanned. It
@@ -17,11 +17,13 @@ All notable changes to this project will be documented in this file.
   prints a line per branch
   (`develop  a796f2f  1 high, 1 medium`) and exits 0 when every tip is clean,
   1 with findings and 2 when a scan failed, a branch is missing or there is
-  nothing to scan. It loads nothing of the terminal front end, writes nothing
-  to the settings file, and can run while codepulse is open on the same
-  repository. A token command gets no input and ends after 10 seconds, so one
-  that would ask for a password fails instead of waiting. The usage guide has
-  a crontab example.
+  nothing to scan. Several paths, or `--all` for every repository opened in
+  codepulse that has Snyk on and branches to scan, take one command: each
+  prints under its path, and one that fails stops none of the others. It
+  loads nothing of the terminal front end, writes nothing to the settings
+  file, and can run while codepulse is open on the same repository. A token
+  command gets no input and ends after 10 seconds, so one that would ask for a
+  password fails instead of waiting. The usage guide has a crontab example.
 - Between 80 and about 110 columns, where an event would have under 50
   columns, the Dashboard shows its branch and commit on a second row under
   it. Before, the event's text was cut to about 27 characters at 80 columns.

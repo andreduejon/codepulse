@@ -90,9 +90,16 @@ if (marker === "vulnerable") {
 console.log(JSON.stringify({ vulnerabilities: [] }));
 `,
   );
-  const runEnv = { ...fake, ...env, FAKE_SNYK_LOG: log, GITHUB_TOKEN: "github-token-value" };
-  const run = async (...args: string[]) => {
-    const child = Bun.spawn([process.execPath, join(SRC, "index.tsx"), "scan", "--snyk", repo, ...args], {
+  const runEnv = {
+    ...fake,
+    ...env,
+    FAKE_SNYK_LOG: log,
+    GITHUB_TOKEN: "github-token-value",
+    SCAN_TOKEN: "scan-token",
+  };
+  /** `codepulse scan --snyk` with these arguments, and `run`: on the repository. */
+  const exec = async (...args: string[]) => {
+    const child = Bun.spawn([process.execPath, join(SRC, "index.tsx"), "scan", "--snyk", ...args], {
       cwd: join(SRC, ".."),
       env: runEnv,
       stdin: "ignore",
@@ -106,10 +113,13 @@ console.log(JSON.stringify({ vulnerabilities: [] }));
     ]);
     return { lines: stdout.trimEnd().split(/\r?\n/), stderr, code };
   };
+  const run = (...args: string[]) => exec(repo, ...args);
   const snykRuns = async () => (await readFile(log, "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
   return {
+    root,
     repoPath,
     shas,
+    exec,
     run,
     snykRuns,
     settings,
@@ -193,6 +203,44 @@ test("scans each set branch's tip once into the app's cache: a line each, 1 with
   });
   expect(scan).not.toHaveBeenCalled();
   service.dispose();
+});
+
+test("--all scans every repository with Snyk on, each under its path; several paths do the same for those named", async () => {
+  const on = { enabled: true, autoScanBranches: ["main"], tokenEnvVar: "SCAN_TOKEN" };
+  const f = await fixture({ ...on, autoScanBranches: ["develop"] });
+  const other = join(await realpath(f.root), "other");
+  await git(["clone", "-q", f.repoPath, other], f.root);
+  const gone = join(f.root, "gone");
+  const providers = (snyk: Record<string, unknown>) => ({ providers: { snyk } });
+  await writeFile(
+    f.configPath,
+    JSON.stringify({
+      repos: {
+        [f.repoPath]: providers({ ...on, autoScanBranches: ["develop"] }),
+        [other]: providers(on),
+        [join(f.root, "off")]: providers({ ...on, enabled: false }),
+        [join(f.root, "no-branches")]: providers({ ...on, autoScanBranches: [] }),
+      },
+    }),
+  );
+  const develop = `develop  ${f.shas.develop.slice(0, 7)}  clean`;
+  const main = `main  ${f.shas.main.slice(0, 7)}  1 high, 1 medium`;
+  const all = await f.exec("--all");
+  expect(all.stderr).toBe("");
+  expect(all.lines).toEqual([f.repoPath, develop, "", other, main]);
+  expect(all.code).toBe(1);
+  expect(await f.snykRuns()).toHaveLength(2);
+
+  // A folder that is gone fails, and the ones after it are scanned (here: read from the cache).
+  const named = await f.exec(gone, other, f.repoPath);
+  expect(named.lines).toEqual([gone, `${gone} isn't a Git repository.`, "", other, main, "", f.repoPath, develop]);
+  expect(named.code).toBe(2);
+  expect(await f.snykRuns()).toHaveLength(2);
+
+  await writeFile(f.configPath, JSON.stringify({ repos: { [other]: providers({ ...on, enabled: false }) } }));
+  const none = await f.exec("--all");
+  expect(none.stderr).toContain("No repository to scan.");
+  expect(none.code).toBe(2);
 });
 
 test("a token command that would ask for input fails at once instead of waiting, and no scan runs", async () => {

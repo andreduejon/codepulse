@@ -86,11 +86,16 @@ describe("parseScanArgs", () => {
   test("a repository, branches named (repeatable, with or without =) and --fetch", () => {
     expect(parseScanArgs(["--snyk", "repo", "--branch", "main", "--branch=feature/x", "--fetch"])).toEqual({
       kind: "scan",
-      repoPath: resolve("repo"),
+      repoPaths: [resolve("repo")],
+      all: false,
       branches: ["main", "feature/x"],
       fetch: true,
     });
-    expect(parseScanArgs(["--snyk"])).toEqual({ kind: "scan", repoPath: process.cwd(), branches: [], fetch: false });
+    const plain = { kind: "scan", all: false, branches: [], fetch: false } as const;
+    expect(parseScanArgs(["--snyk"])).toEqual({ ...plain, repoPaths: [process.cwd()] });
+    // Several repositories, each once.
+    expect(parseScanArgs(["a", "--snyk", "b", "./a"])).toEqual({ ...plain, repoPaths: [resolve("a"), resolve("b")] });
+    expect(parseScanArgs(["--all", "--snyk"])).toEqual({ ...plain, all: true, repoPaths: [] });
   });
 
   test("help, and what it can't read says why", () => {
@@ -99,7 +104,11 @@ describe("parseScanArgs", () => {
     expect(parseScanArgs(["repo", "--fetch"])).toEqual({ kind: "error", message: "Name what to scan: --snyk." });
     expect(parseScanArgs(["--branch"])).toEqual({ kind: "error", message: "--branch needs a branch name." });
     expect(parseScanArgs(["--branch", "--fetch"])).toEqual({ kind: "error", message: "--branch needs a branch name." });
-    expect(parseScanArgs(["--all"])).toEqual({ kind: "error", message: "Unknown option: --all" });
-    expect(parseScanArgs(["a", "b"])).toEqual({ kind: "error", message: "One repository at a time: b is a second." });
+    expect(parseScanArgs(["--every"])).toEqual({ kind: "error", message: "Unknown option: --every" });
+    expect(parseScanArgs(["--all"])).toEqual({ kind: "error", message: "Name what to scan: --snyk." });
+    expect(parseScanArgs(["a", "--all", "--snyk"])).toEqual({
+      kind: "error",
+      message: "--all scans every repository codepulse knows. Leave the paths out.",
+    });
   });
 });

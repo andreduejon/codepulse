@@ -66,6 +66,33 @@ export function scanFindingsText(scan: Pick<SnykScanResult, "counts" | "partial"
 const exitOf = (scan: Pick<SnykScanResult, "counts" | "partial">): number =>
   scan.partial ? SCAN_FAILED : Object.values(scan.counts).some(count => count > 0) ? SCAN_FINDINGS : SCAN_CLEAN;
 
+/** Whether `--all` scans a repository: Snyk is on there, and it has branches to scan or some are named. */
+export const hasScans = (settings: Pick<SnykSettings, "enabled" | "autoScanBranches">, named: readonly string[]) =>
+  settings.enabled && (named.length > 0 || settings.autoScanBranches.length > 0);
+
+/**
+ * Scans several repositories one after the other, each under its path, and gives the worst exit code. One that throws
+ * is said under its path, and the others are still scanned.
+ */
+export async function scanRepositories(
+  paths: readonly string[],
+  scan: (path: string) => Promise<number>,
+  print: (line: string) => void,
+): Promise<number> {
+  let exit = SCAN_CLEAN;
+  for (const [index, path] of paths.entries()) {
+    if (index > 0) print("");
+    print(path);
+    try {
+      exit = Math.max(exit, await scan(path));
+    } catch (error) {
+      print(`scan failed: ${error instanceof Error ? error.message : String(error)}`);
+      exit = SCAN_FAILED;
+    }
+  }
+  return exit;
+}
+
 export interface ScanCommandPorts {
   /** Snyk's settings for the repository, with their defaults. */
   settings: SnykSettings;

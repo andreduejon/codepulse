@@ -11,7 +11,8 @@ the full shortcut and provider setup reference.
 ### Scans without opening codepulse
 
 ```sh
-codepulse scan [path] --snyk [--branch <name>]… [--fetch]
+codepulse scan [path]… --snyk [--branch <name>]… [--fetch]
+codepulse scan --all --snyk [--branch <name>]… [--fetch]
 ```
 
 `--snyk` is required: a scan names its provider, so a scheduled line keeps its meaning when other providers can be
@@ -28,8 +29,23 @@ develop  9b1e0d2  3 high, 1 medium
 release  1c0ffee  scan failed: Snyk CLI not found on PATH. Install Snyk CLI to scan
 ```
 
+Several repositories take one command: name each (`codepulse scan ~/work/shop ~/work/api --snyk`), or give `--all` for
+every repository opened in codepulse (those its project list shows) that has Snyk on and branches to scan. The others
+are left out. They are scanned one after the other, each under its path, and one that fails stops none of the others. A
+token command they share runs once:
+
+```text
+/Users/me/work/shop
+main     4f2a1c9  clean
+develop  9b1e0d2  3 high, 1 medium
+
+/Users/me/work/api
+main  c41d7aa  clean
+```
+
 It exits with 0 when every tip is clean, 1 when one has findings, and 2 when a scan failed, a branch wasn't found, a
-scan was partial, the fetch failed, Snyk is turned off for the repository, or no branch is set and none named. It reads
+scan was partial, the fetch failed, Snyk is turned off for the repository, or no branch is set and none named (with
+several repositories, the worst of them). It reads
 the settings and writes none, and runs while codepulse is open on the same repository: both share the cache.
 
 A scheduler runs it without a terminal and without your shell's variables. Snyk's token comes from its settings:
@@ -39,8 +55,8 @@ task's environment); from a command (**Token from**), the command must print the
 find `snyk`, `git` and the build tools a scan runs (Maven, npm, Bun):
 
 ```sh
-# Every night at 2: the branches set for Snyk, fetched first.
-0 2 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /usr/local/bin/codepulse scan ~/work/shop --snyk --fetch >> ~/shop-scan.log 2>&1
+# Every night at 2: every repository's branches set for Snyk, fetched first.
+0 2 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /usr/local/bin/codepulse scan --all --snyk --fetch >> ~/snyk-scan.log 2>&1
 ```
 
 ### Keys at a glance

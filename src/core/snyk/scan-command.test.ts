@@ -2,7 +2,15 @@ import { describe, expect, test } from "bun:test";
 import { fixedTokens } from "../../testing/tokens";
 import { ProviderError } from "../provider-failure";
 import { SNYK_BANNER } from "./banner";
-import { runScanCommand, type ScanBranch, type ScanCommandPorts, scanFindingsText, scanTargets } from "./scan-command";
+import {
+  hasScans,
+  runScanCommand,
+  type ScanBranch,
+  type ScanCommandPorts,
+  scanFindingsText,
+  scanRepositories,
+  scanTargets,
+} from "./scan-command";
 import type { SnykSettings } from "./service";
 import type { SnykScanResult } from "./types";
 
@@ -211,5 +219,30 @@ describe("runScanCommand", () => {
     expect(await runScanCommand(none.ports, { branches: [], fetch: false })).toBe(2);
     expect(none.lines[0]).toStartWith("No branches to scan.");
     expect(none.scanned).toEqual([]);
+  });
+});
+
+describe("several repositories", () => {
+  test("each under its path, the worst exit code, and one that throws stops none", async () => {
+    const lines: string[] = [];
+    const exits: Record<string, number> = { "/a": 1, "/c": 0 };
+    const scan = async (path: string) => {
+      const exit = exits[path];
+      if (exit === undefined) throw new Error("the cache is damaged");
+      lines.push(`main  ${path}`);
+      return exit;
+    };
+    const print = (line: string) => lines.push(line);
+    expect(await scanRepositories(["/a", "/b", "/c"], scan, print)).toBe(2);
+    expect(lines).toEqual(["/a", "main  /a", "", "/b", "scan failed: the cache is damaged", "", "/c", "main  /c"]);
+    expect(await scanRepositories(["/c", "/a"], scan, print)).toBe(1);
+    expect(await scanRepositories(["/c"], scan, print)).toBe(0);
+  });
+
+  test("--all takes those with Snyk on and branches set or named", () => {
+    expect(hasScans(SETTINGS, [])).toBe(true);
+    expect(hasScans({ ...SETTINGS, enabled: false }, ["main"])).toBe(false);
+    expect(hasScans({ ...SETTINGS, autoScanBranches: [] }, [])).toBe(false);
+    expect(hasScans({ ...SETTINGS, autoScanBranches: [] }, ["main"])).toBe(true);
   });
 });

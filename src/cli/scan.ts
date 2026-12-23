@@ -15,7 +15,7 @@ import type { ProviderDefinition } from "../core/provider-set";
 import { providerSettings } from "../core/settings/config";
 import { type SettingsOwner, type SettingsSection, tokenVariableOf } from "../core/settings/provider-section";
 import { snykProvider } from "../core/snyk/definition";
-import { runScanCommand, SCAN_FAILED } from "../core/snyk/scan-command";
+import { hasScans, runScanCommand, SCAN_FAILED, scanRepositories } from "../core/snyk/scan-command";
 import type { SnykSettings } from "../core/snyk/service";
 import { sonarProvider } from "../core/sonar/definition";
 import { printScanHelp } from "./help";
@@ -39,6 +39,8 @@ const resolved = <Settings extends SettingsSection>(
   config: Parameters<typeof providerSettings>[0],
 ): Settings => ({ ...definition.settings.defaults, ...providerSettings(config, definition) });
 
+const print = (line: string) => console.log(line);
+
 /** Runs `codepulse scan` with the arguments after `scan`: its exit code, 2 for what nothing caught (not 1: findings). */
 export async function scanCommand(args: readonly string[]): Promise<number> {
   try {
@@ -61,17 +63,25 @@ async function scan(args: readonly string[]): Promise<number> {
     return SCAN_FAILED;
   }
   const git = gitCli();
-  const repoPath = await git.getRepoRoot(parsed.repoPath);
-  if (!repoPath) {
-    console.error(`${parsed.repoPath} isn't a Git repository.`);
-    return SCAN_FAILED;
-  }
-  const { config, warnings } = fileSettings(SCAN_PROVIDERS).load(repoPath);
-  for (const warning of warnings) console.error(warning);
-  const settings = resolved<SnykSettings>(snykProvider as SettingsOwner<SnykSettings>, config);
+  const file = fileSettings(SCAN_PROVIDERS);
+  // One for every repository: a token command they share runs once.
   const snyk = snykAdapters();
-  try {
-    return await runScanCommand(
+  const warned = new Set<string>();
+  const settingsOf = (repoPath: string) => {
+    const { config, warnings } = file.load(repoPath);
+    // The settings every repository shares warn once.
+    for (const warning of warnings) if (!warned.has(warning)) console.error(warning);
+    for (const warning of warnings) warned.add(warning);
+    return { config, settings: resolved<SnykSettings>(snykProvider as SettingsOwner<SnykSettings>, config) };
+  };
+  const scanRepository = async (path: string, printError: (line: string) => void): Promise<number> => {
+    const repoPath = await git.getRepoRoot(path);
+    if (!repoPath) {
+      printError(`${path} isn't a Git repository.`);
+      return SCAN_FAILED;
+    }
+    const { config, settings } = settingsOf(repoPath);
+    return runScanCommand(
       {
         settings,
         token: snyk.token,
@@ -81,11 +91,26 @@ async function scan(args: readonly string[]): Promise<number> {
         // Strict, as the app's reads of the tips: a cache that can't be read is no reason to scan.
         readCache: sha => snyk.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans, strict: true }),
         scan: options => snyk.scan({ ...options, repoPath, maxCachedScans: settings.maxCachedScans }),
-        print: line => console.log(line),
+        print,
         now: () => Date.now(),
       },
       { branches: parsed.branches, fetch: parsed.fetch },
     );
+  };
+  const paths = parsed.all
+    ? file
+        .knownRepos()
+        .map(repo => repo.path)
+        .filter(path => hasScans(settingsOf(path).settings, parsed.branches))
+    : parsed.repoPaths;
+  if (paths.length === 0) {
+    console.error("No repository to scan. Turn Snyk on in Menu → Providers, and add Branches there or name --branch.");
+    return SCAN_FAILED;
+  }
+  try {
+    return !parsed.all && paths.length === 1
+      ? await scanRepository(paths[0] as string, console.error)
+      : await scanRepositories(paths, path => scanRepository(path, print), print);
   } finally {
     closeProviderCaches();
   }
