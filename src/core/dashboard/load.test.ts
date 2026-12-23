@@ -139,6 +139,52 @@ test("a scan older than the window stays while it is stale and on a branch's tip
   expect(recent.filter(event => event.onBranchTip).map(event => event.sha)).toEqual(["m3", "d2"]);
 });
 
+test("a provider's runs read the branch walk beside the main branch's commits, and the checked-out branch's tip from it", async () => {
+  let walked = () => {};
+  const walkAsked = new Promise<void>(resolve => {
+    walked = resolve;
+  });
+  const resolved: string[] = [];
+  const git = (branch: { ref: string; name?: string }): DashboardGit => ({
+    getMainBranch: async () => branch,
+    // Waits for the walk to be asked: read one after the other, this read would never end.
+    getMainBranchCommits: async () => {
+      await walkAsked;
+      return [{ hash: "m3", time: 2_000, subject: "Merge develop" }];
+    },
+    getBranchWalk: async () => {
+      walked();
+      return { ...walk, tips: [...walk.tips, { sha: "m3", name: "main", refname: "refs/heads/main" }] };
+    },
+    resolveCommit: async (_app, ref) => {
+      resolved.push(ref);
+      return "m3";
+    },
+  });
+  const run: DashboardEvent = {
+    id: "ci:1",
+    app: "/repo",
+    source: "github-actions",
+    time: 1_000,
+    status: "fail",
+    text: "CI",
+    sha: "d1",
+    branch: "develop",
+    subject: "CI",
+  };
+  const sources: DashboardSources = [async () => [run]];
+  const named = await readAppEvents("/repo", { since: 0 }, { git: git({ ref: "HEAD", name: "main" }), sources });
+  expect(named.map(event => [event.sha, event.branch, event.depth])).toEqual([
+    ["m3", "main", undefined],
+    ["d1", "develop", 1],
+  ]);
+  expect(resolved).toEqual([]);
+  // A detached HEAD has no branch of its own among the tips: Git resolves it, and its commits have no branch.
+  const detached = await readAppEvents("/repo", { since: 0 }, { git: git({ ref: "HEAD" }), sources: [] });
+  expect(detached.map(event => [event.sha, event.branch])).toEqual([["m3", undefined]]);
+  expect(resolved).toEqual(["HEAD"]);
+});
+
 test("the side panel asks Git about a SHA-1 or SHA-256 commit, short or whole, and nothing that could be an option", () => {
   expect(isCommitHash("abc1234")).toBe(true);
   expect(isCommitHash("a".repeat(40))).toBe(true);

@@ -12,12 +12,15 @@ const BRANCH_WALK_COMMITS = 20000;
 
 /** The remote's default branch, else the checked-out one, with its name as the Dashboard shows it. */
 export async function getMainBranch(repo: string, signal?: AbortSignal): Promise<MainBranch> {
-  const remote = await runGit(repo, ["rev-parse", "--abbrev-ref", "origin/HEAD"], signal);
+  // Both at once: a repository without origin/HEAD (a local one, a clone that never set it) needs the second.
+  const [remote, head] = await Promise.all([
+    runGit(repo, ["rev-parse", "--abbrev-ref", "origin/HEAD"], signal),
+    runGit(repo, ["rev-parse", "--abbrev-ref", "HEAD"], signal),
+  ]);
   const remoteName = remote.stdout.trim();
   if (remote.exitCode === 0 && remoteName && remoteName !== "origin/HEAD") {
     return { ref: remoteName, name: remoteName.slice(remoteName.indexOf("/") + 1) };
   }
-  const head = await runGit(repo, ["rev-parse", "--abbrev-ref", "HEAD"], signal);
   const headName = head.stdout.trim();
   return head.exitCode === 0 && headName && headName !== "HEAD" ? { ref: "HEAD", name: headName } : { ref: "HEAD" };
 }

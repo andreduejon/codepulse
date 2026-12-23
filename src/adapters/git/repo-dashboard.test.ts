@@ -3,7 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeFolder } from "../../testing/remove-folder";
-import { getMainBranchCommits } from "./repo-dashboard";
+import { getMainBranch, getMainBranchCommits } from "./repo-dashboard";
 import { runGit } from "./repo-git";
 
 const roots: string[] = [];
@@ -22,4 +22,19 @@ test("a tracked file named HEAD doesn't empty the main branch's commits", async 
 
   const commits = await getMainBranchCommits(repo, { ref: "HEAD" }, 0);
   expect(commits.map(commit => commit.subject)).toEqual(["adds a file named HEAD"]);
+}, 30_000);
+
+test("the main branch: the remote's default, else the checked-out one, without a name when detached", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "codepulse-dashboard-"));
+  roots.push(repo);
+  const git = (...args: string[]) => runGit(repo, ["-c", "user.name=T", "-c", "user.email=t@example.test", ...args]);
+  await git("init", "-q", "-b", "trunk");
+  await git("commit", "-q", "--allow-empty", "-m", "first");
+  expect(await getMainBranch(repo)).toEqual({ ref: "HEAD", name: "trunk" });
+  await git("update-ref", "refs/remotes/origin/main", "HEAD");
+  await git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  expect(await getMainBranch(repo)).toEqual({ ref: "origin/main", name: "main" });
+  await git("symbolic-ref", "-d", "refs/remotes/origin/HEAD");
+  await git("checkout", "-q", "--detach");
+  expect(await getMainBranch(repo)).toEqual({ ref: "HEAD" });
 }, 30_000);
