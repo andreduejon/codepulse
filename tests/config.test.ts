@@ -1,5 +1,16 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -191,6 +202,26 @@ describe("loadConfig", () => {
     const configPath = join(makeTempDir("no-config"), "config.json");
     const { config: result } = loadConfig("/tmp/repo", configPath, PROVIDERS);
     expect(result).toEqual({});
+  });
+
+  test("reads the file again once it changed: edited by hand, replaced by another window, written by codepulse", () => {
+    const repo = resolve("/tmp/repo");
+    const configPath = makeRepoConfig("changed-between-reads", repo, { appName: "aaaa" });
+    expect(loadConfig(repo, configPath, PROVIDERS).config.appName).toBe("aaaa");
+    // In place, the same size: an editor saving a moment later.
+    writeFileSync(configPath, readFileSync(configPath, "utf-8").replace("aaaa", "bbbb"));
+    const later = new Date(statSync(configPath).mtimeMs + 1000);
+    utimesSync(configPath, later, later);
+    expect(loadConfig(repo, configPath, PROVIDERS).config.appName).toBe("bbbb");
+    // Another window renames a new file over it.
+    writeFileSync(`${configPath}.tmp`, JSON.stringify({ repos: { [repo]: { appName: "cccc" } } }));
+    renameSync(`${configPath}.tmp`, configPath);
+    expect(getKnownRepoInfos(configPath)).toEqual([{ path: repo, appName: "cccc" }]);
+    expect(writeConfig({ appName: "dddd" }, repo, configPath)).toBe(true);
+    expect(loadConfig(repo, configPath, PROVIDERS).config.appName).toBe("dddd");
+    // Gone: nothing kept.
+    rmSync(configPath);
+    expect(loadConfig(repo, configPath, PROVIDERS).config).toEqual({});
   });
 
   test("ignores global top-level fields (repo-only mode)", () => {

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type CopyPromptSettings, copyPromptSettingsIn, DEFAULT_COPY_PROMPTS } from "../../core/copy-prompts";
 import type { ProviderDefinition } from "../../core/provider-set";
@@ -24,6 +24,13 @@ export const repoKeyOf = (document: Record<string, unknown>, repoPath: string): 
   repoKeyIn(document, resolve(repoPath), process.platform === "win32");
 
 /**
+ * The file as last parsed, by its file, size and times: a switch reads it nine times. A write (ours renames a new file
+ * over it) or an edit by hand or by another window changes those, so it is read again. Only reads use it: a write
+ * reads the file itself, under the lock. The readers build their own values from it and change none of it.
+ */
+let lastRead: { globalPath: string; stamp: string; parsed: Record<string, unknown> } | null = null;
+
+/**
  * Read and parse the raw config JSON from disk.
  * Returns the parsed object and the resolved path, or null if the file
  * doesn't exist or can't be parsed. Warnings are pushed to the provided array.
@@ -36,12 +43,16 @@ function readRawConfig(
   if (!existsSync(globalPath)) return null;
 
   try {
+    const stat = statSync(globalPath, { bigint: true });
+    const stamp = `${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+    if (lastRead?.globalPath === globalPath && lastRead.stamp === stamp) return { parsed: lastRead.parsed, globalPath };
     const raw = readFileSync(globalPath, "utf-8");
     const parsed = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
       warnings.push(`${globalPath} is not a valid config object, ignoring`);
       return null;
     }
+    lastRead = { globalPath, stamp, parsed };
     return { parsed, globalPath };
   } catch (err) {
     warnings.push(`Failed to read ${globalPath}: ${err instanceof Error ? err.message : err}`);
