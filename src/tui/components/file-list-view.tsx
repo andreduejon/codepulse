@@ -45,9 +45,6 @@ export interface FileListViewProps {
   scrollbox?: () => ScrollBoxRenderable | undefined;
 }
 
-type InteractiveItem =
-  { type: "file-dir"; dirPath: string; index: number } | { type: "file"; filePath: string | undefined; index: number };
-
 /**
  * Shared file-list component used by the committed detail Files tab.
  * Renders the file tree with interactive cursor, stat columns, and
@@ -64,29 +61,11 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
   // Column widths for stat columns
   const fileWidths = createMemo(() => computeFileWidths(props.files()));
 
-  // Interactive items list — one entry per visible file tree row
-  const interactiveItems = createMemo((): InteractiveItem[] => {
-    const files = props.files();
-    if (files.length === 0) return [];
-    const items: InteractiveItem[] = [];
-    const rows = fileTreeRows();
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      if (row.isDir) {
-        items.push({ type: "file-dir", dirPath: row.dirPath, index: i });
-      } else {
-        items.push({ type: "file", filePath: row.file?.path, index: i });
-      }
-    }
-    return items;
-  });
-
   // A cursored name that does not fit banner-scrolls, like working-tree and stash file names.
   const dimensions = useTerminalDimensions();
   const cursoredOverflow = createMemo(() => {
     if (!state.detailFocused()) return null;
-    const item = interactiveItems()[state.detailCursorIndex()];
-    const row = item ? fileTreeRows()[item.index] : undefined;
+    const row = fileTreeRows()[state.detailCursorIndex()];
     return row ? fileRowOverflow(row, detailUsableWidth(props.contentWidth, dimensions().width), fileWidths()) : null;
   });
   const bannerOffset = useBannerScroll(
@@ -145,40 +124,37 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
   // Element refs for scroll-into-view
   const itemRefs: Renderable[] = [];
 
-  // Activate an item: toggle dir or open diff
-  const activateItem = (item: InteractiveItem) => {
-    if (item.type === "file-dir") {
-      toggleDir(item.dirPath);
-    } else if (item.type === "file" && props.onOpenDiff && item.filePath) {
+  // Activate a row: toggle dir or open diff
+  const activateRow = (row: FileTreeRow) => {
+    if (row.isDir) {
+      toggleDir(row.dirPath);
+    } else if (props.onOpenDiff && row.file?.path) {
       const files = props.files();
       const hash = props.commitHash();
       if (hash && files.length > 0) {
-        props.onOpenDiff(buildDiffTarget(hash, item.filePath, props.diffSource(), files));
+        props.onOpenDiff(buildDiffTarget(hash, row.file.path, props.diffSource(), files));
       }
     }
   };
 
-  /** Activate the item at the current cursor index. Returns false (no jump-to-commit). */
+  /** Activate the row at the current cursor index. Returns false (no jump-to-commit). */
   const activateCurrentItem = (): boolean => {
-    const items = interactiveItems();
-    const idx = state.detailCursorIndex();
-    if (idx >= 0 && idx < items.length) {
-      activateItem(items[idx]);
-    }
+    const row = fileTreeRows()[state.detailCursorIndex()];
+    if (row) activateRow(row);
     return false;
   };
 
   const activateMouseItem = (itemIndex: number) => {
-    if (!props.mouseEnabled || itemIndex < 0 || itemIndex >= interactiveItems().length) return;
+    if (!props.mouseEnabled || itemIndex < 0 || itemIndex >= fileTreeRows().length) return;
     props.onMouseFocus?.();
     actions.setDetailCursorIndex(itemIndex);
     activateCurrentItem();
   };
 
-  // Keep navRef updated whenever interactive items change
+  // Keep navRef updated whenever the rows change
   createEffect(() => {
     if (props.navRef) {
-      props.navRef.itemCount = interactiveItems().length;
+      props.navRef.itemCount = fileTreeRows().length;
       props.navRef.activateCurrentItem = activateCurrentItem;
       props.navRef.itemRefs = itemRefs;
       props.navRef.scrollToFile = (filePath: string) => {
@@ -191,23 +167,21 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
 
   // Keep the footer's contextual enter-key hint in sync
   createEffect(() => {
-    const items = interactiveItems();
-    const idx = state.detailCursorIndex();
-    if (!state.detailFocused() || idx < 0 || idx >= items.length) {
+    const row = fileTreeRows()[state.detailCursorIndex()];
+    if (!state.detailFocused() || !row) {
       actions.setDetailCursorAction(null);
       return;
     }
-    const item = items[idx];
-    if (item.type === "file-dir") {
-      actions.setDetailCursorAction(collapsedDirs().has(item.dirPath) ? "expand" : "collapse");
+    if (row.isDir) {
+      actions.setDetailCursorAction(collapsedDirs().has(row.dirPath) ? "expand" : "collapse");
     } else {
       actions.setDetailCursorAction("view diff");
     }
   });
 
-  // Clamp cursor when interactive items change
+  // Clamp cursor when the rows change
   createEffect(() => {
-    const count = interactiveItems().length;
+    const count = fileTreeRows().length;
     if (count === 0) {
       actions.setDetailCursorIndex(-1);
     } else {
@@ -217,7 +191,7 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
     }
   });
 
-  // Each row is one item, in order: its item is its own index.
+  // A row's item is its own index.
   const fileRow = (treeRow: FileTreeRow, itemIdx: () => number) => {
     const cursored = () => isCursored(itemIdx());
     const collapsed = () => treeRow.isDir && collapsedDirs().has(treeRow.dirPath);
