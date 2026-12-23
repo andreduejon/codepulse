@@ -7,8 +7,7 @@
 import type { Branch } from "../git/types";
 import { failureOf } from "../provider-failure";
 import { EXACT_SHA } from "../sha-selection";
-import type { TokenPort } from "../token";
-import { SNYK_BANNER } from "./banner";
+import { missingTokenText, type TokenPort } from "../token";
 import type { SnykSettings } from "./service";
 import { isStaleSnykScan } from "./stale-scans";
 import type { SnykScanOptions, SnykScanResult } from "./types";
@@ -114,7 +113,9 @@ export async function runScanCommand(
   const width = Math.max(...targets.map(target => target.name.length));
   const token = async () => {
     const value = await ports.token.get(settings);
-    if (!value) throw new Error(SNYK_BANNER.missingToken(settings, ports.token.failure(settings)));
+    // Run from cron: there is no Reload, the next run is the retry.
+    if (!value)
+      throw new Error(missingTokenText("Snyk", settings, ports.token.failure(settings), "run the scan again"));
     return value;
   };
   for (const { name, sha } of targets) {

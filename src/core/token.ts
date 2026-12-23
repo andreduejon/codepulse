@@ -39,7 +39,12 @@ export const tokenSourceName = (settings: TokenSettings): string =>
  * Why a provider has no token, after its name: `Missing GITHUB_TOKEN.`, or for a command its program (the whole command
  * is in the Menu) and why it gave none, then what to do: `No token from gh: not logged in. Sign in, then Reload.`
  */
-export function missingTokenText(provider: string, settings: TokenSettings, failure?: string | null): string {
+export function missingTokenText(
+  provider: string,
+  settings: TokenSettings,
+  failure?: string | null,
+  retry = "Reload",
+): string {
   if (settings.tokenFrom !== "command")
     return failure === EMPTY_VARIABLE
       ? `${provider} unavailable. ${settings.tokenEnvVar} is set but empty.`
@@ -50,7 +55,7 @@ export function missingTokenText(provider: string, settings: TokenSettings, fail
   if (failure === PROGRAM_NOT_FOUND)
     return `${provider} unavailable. No token from ${program}: ${PROGRAM_NOT_FOUND}. Install it, or change Token from.`;
   return failure
-    ? `${provider} unavailable. No token from ${program}: ${failure}. Sign in, then Reload.`
+    ? `${provider} unavailable. No token from ${program}: ${failure}. Sign in, then ${retry}.`
     : `${provider} unavailable. No token from ${program}.`;
 }
 
