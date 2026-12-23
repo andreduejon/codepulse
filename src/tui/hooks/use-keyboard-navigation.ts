@@ -300,7 +300,7 @@ export function useKeyboardNavigation(opts: KeyboardNavigationOptions) {
     });
   };
 
-  useKeys(handleKey);
+  useKeys(handleKey, { modifiedKeys: ["ctrl+f"] });
 
   const dispatch = (sequence: string) => {
     const key = parseKeypress(sequence);

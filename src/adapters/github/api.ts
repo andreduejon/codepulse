@@ -55,8 +55,8 @@ function debugGitHubHttp(res: Response, kind: "fetch" | "jobs" | "logs", detail:
     const resetDate = reset ? new Date(Number(reset) * 1000) : null;
     extra =
       resetDate && !Number.isNaN(resetDate.getTime())
-        ? `${detail}; rate limit remaining=${remaining} resets ${resetDate.toISOString()}`
-        : `${detail}; rate limit remaining=${remaining}`;
+        ? `${detail}, rate limit remaining=${remaining} resets ${resetDate.toISOString()}`
+        : `${detail}, rate limit remaining=${remaining}`;
   }
   debugError("GitHub", extra);
   return githubHttpBanner(res, kind);

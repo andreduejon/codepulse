@@ -7,6 +7,7 @@ import { KeyEvent, parseKeypress, type ScrollBoxRenderable } from "@opentui/core
 import { type Accessor, batch, createEffect, createMemo, createSignal, onCleanup, Show, untrack } from "solid-js";
 import { type DashboardEvent, type DashboardSeen, seenOnLeaving } from "../../core/dashboard/events";
 import type { CommitInfo, ReadOptions } from "../../core/dashboard/load";
+import { DETAIL_DEBOUNCE_MS } from "../../core/git/commit-detail";
 import type { EventSource, ProviderView } from "../../core/provider-model";
 import { DashboardCommitFields, type DashboardDetailTab } from "../components/dashboard-detail";
 import CommitDetailView from "../components/detail";
@@ -127,9 +128,39 @@ export function useDashboardController(opts: {
     });
   });
 
-  // An event's provider reads what its tab will show, also for a commit the graph doesn't hold (Snyk: the cached scan).
+  /**
+   * The event the side panel shows: the selected one, at once after a rest. While a key is held (selections closer than
+   * `DETAIL_DEBOUNCE_MS`, as the graph's details), only where the cursor stops: a provider's tab is built once, not at
+   * each step.
+   */
+  const [panelEvent, setPanelEvent] = createSignal<DashboardEvent | null>(null);
+  let panelTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The selected event's id, and when the cursor last stepped from one event to another. */
+  let selectedId: string | null = null;
+  let lastStep = Number.NEGATIVE_INFINITY;
+  /** The selected event in the side panel now: its tab takes the keyboard, or opens on a click. */
+  const showSelectedNow = () => {
+    clearTimeout(panelTimer);
+    setPanelEvent(() => dashboard.selected());
+  };
+  onCleanup(() => clearTimeout(panelTimer));
   createEffect(() => {
     const event = dashboard.selected();
+    // Only a step counts: the first event read, or the same one read again, shows at once.
+    const step = !!event && selectedId !== null && event.id !== selectedId;
+    selectedId = event?.id ?? null;
+    const at = performance.now();
+    const moving = step && at - lastStep < DETAIL_DEBOUNCE_MS;
+    if (step) lastStep = at;
+    if (moving) {
+      clearTimeout(panelTimer);
+      panelTimer = setTimeout(showSelectedNow, DETAIL_DEBOUNCE_MS);
+    } else untrack(showSelectedNow);
+  });
+
+  // An event's provider reads what its tab will show, also for a commit the graph doesn't hold (Snyk: the cached scan).
+  createEffect(() => {
+    const event = panelEvent();
     if (dashboardShown() && event) providers.dashboardSelected(event);
   });
   // The search bar is the graph's or the Dashboard's filter: one half typed closes as the view changes. The compact
@@ -213,12 +244,15 @@ export function useDashboardController(opts: {
   };
   /** The tab shown: the one chosen for this event's provider, else the one it opens on. */
   const dashboardActiveTab = (): DetailTab | null => {
-    const tabs = dashboardTabsFor(dashboard.selected());
+    const tabs = dashboardTabsFor(panelEvent());
     const chosen = detail.detailActiveTab();
-    return tabs.some(tab => tab.id === chosen) ? chosen : firstTabOf(dashboard.selected());
+    return tabs.some(tab => tab.id === chosen) ? chosen : firstTabOf(panelEvent());
   };
   /** The provider tab takes the keyboard (→ beside the events, the compact dialog). */
-  const focusDashboardTab = (tab: DetailTab | null = dashboardActiveTab()) => {
+  const focusDashboardTab = (chosen?: DetailTab) => {
+    // The tab of the event the cursor is on, also when the panel still waits for a held key to stop.
+    showSelectedNow();
+    const tab = chosen ?? dashboardActiveTab();
     if (!tab) return false;
     // The event looked at stays while newer ones are read in.
     dashboard.pin();
@@ -234,12 +268,12 @@ export function useDashboardController(opts: {
   // Mutable ref preserves current event identity across re-reads and view switches (AGENTS.md rule 3).
   const shownEvent = { key: null as string | null };
   createEffect(() => {
-    const id = dashboard.selected()?.id ?? null;
+    const id = panelEvent()?.id ?? null;
     if (!dashboardShown() || id === null || id === shownEvent.key) return;
     shownEvent.key = id;
     untrack(() => {
       setDetail.setDetailCursorAction(null);
-      setDetail.setDetailActiveTab(firstTabOf(dashboard.selected()) ?? "info");
+      setDetail.setDetailActiveTab(firstTabOf(panelEvent()) ?? "info");
       setDetail.setDetailCursorIndex(0);
       if (dialog() !== "dashboard-event") setDetail.setDetailFocused(false);
     });
@@ -259,7 +293,7 @@ export function useDashboardController(opts: {
   const [dismissedNotices, setDismissedNotices] = createSignal<ReadonlySet<string>>(new Set());
   /** The provider's notice under its tab, as in its view (the namespaces whose events it lacks). */
   const dashboardNotice = () => {
-    const event = dashboard.selected();
+    const event = panelEvent();
     const tab = dashboardActiveTab();
     const notice = event && tab && tab !== "info" ? providers.tabNotice(event.source, event.sha, tab) : null;
     return notice && !dismissedNotices().has(notice.key) ? notice : null;
@@ -305,13 +339,13 @@ export function useDashboardController(opts: {
 
   /** The provider tab in the dashboard's details (both layouts): the same tab as in that provider's view. */
   const dashboardTabProps = () => ({
-    tabs: () => dashboardTabsFor(dashboard.selected()),
+    tabs: () => dashboardTabsFor(panelEvent()),
     activeTab: dashboardActiveTab,
     focused: () => detail.detailFocused(),
     onSelectTab: (tab: DetailTab) => focusDashboardTab(tab),
     onMouseFocus: () => focusDashboardTab(),
     legend: () => {
-      const event = dashboard.selected();
+      const event = panelEvent();
       const tab = dashboardActiveTab();
       return !event || !tab
         ? event
@@ -358,7 +392,7 @@ export function useDashboardController(opts: {
       getDetailScrollboxRef: () =>
         dialog() === "dashboard-event" ? dashboardDialogScrollbox : dashboardDetailScrollbox,
       detailNavRef,
-      tabs: () => dashboardTabsFor(dashboard.selected()).map(tab => tab.id),
+      tabs: () => dashboardTabsFor(panelEvent()).map(tab => tab.id),
     });
   /** Enter: beside the side panel, the event in the graph; without it, its details first, like the graph's. */
   const activateDashboard = () => {
@@ -499,6 +533,7 @@ export function useDashboardController(opts: {
   return {
     dashboard,
     dashboardShown,
+    panelEvent,
     dashboardAppName: () => dashboardApp().name,
     showSelectedInGraph,
     openSelectedInfo,

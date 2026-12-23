@@ -6,8 +6,8 @@ every binary passes validation.
 
 CI runs on every push and pull request, its jobs side by side: lint, types and the golden screens
 (`bun run demo:golden`) once on Linux, and the tests on the six runners
-the release builds on: Linux, macOS and Windows, x64 and ARM64 (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-15`,
-`macos-15-intel`, `windows-latest`, `windows-11-arm`), so a test that fails on the slowest runner (Windows ARM64)
+the release builds on: Linux, macOS and Windows, x64 and ARM64 (`ubuntu-latest`, `ubuntu-24.04-arm`, `macos-26`,
+`macos-26-intel`, `windows-latest`, `windows-11-arm`), so a test that fails on the slowest runner (Windows ARM64)
 fails a pull request, not a release. The installer checks run on the six only when a push or pull request changes
 `install.sh`, `install.ps1`, `scripts/test-install.ts` or `ci.yml` (on Windows ARM64 they take 8 minutes). A newer
 push to the same branch cancels the older run, except on `main` and `develop`. The Release workflow doesn't run the

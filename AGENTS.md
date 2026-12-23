@@ -74,15 +74,19 @@ logic that doesn't draw goes in `src/core`. A tab's rows (which rows, their keys
 module beside the tab in `src/tui`, tested without a screen (`tui/providers/shared/run-tree-model.ts`). A new way to
 reach the outside is a port in core and an adapter in
 `src/adapters`, built in `src/ports.ts`. A new provider is its own files in each layer (a definition in core, its
-adapters, its terminal module), listed once in `src/providers.ts`; no other file needs to name it.
+adapters, its terminal module), listed once in `src/providers.ts`; no other file needs to name it but `codepulse scan`'s
+(`src/cli/scan.ts`, which loads no terminal module), and a test says when the two lists differ.
 
 ## Keys
 
 Every key handler goes through `src/tui/keyboard/dispatcher.ts`, never OpenTUI's `useKeyboard` (the linter refuses it in
 `src`). The newest handler sees a key first. A dialog or a screen uses `useModalKeys`: nothing beneath it, the app's
 keys included, sees a key while it is open, so it handles Esc itself. Other handlers use `useKeys` and can keep one key
-from those below with `stopPropagation()`. A handler removed while a key is handled never sees that key. What a key
-should only end, without handling it (the tooltip), uses `useKeyWatch`: it sees every key first and keeps none.
+from those below with `stopPropagation()`. A handler removed while a key is handled never sees that key. A letter,
+digit or sign held with Ctrl, Alt or Option is another key: it reaches only a handler that names it
+(`useKeys(handler, { modifiedKeys: ["ctrl+f"] })`), so no handler checks for modifiers to keep Ctrl+F from being `f`.
+What a key should only end, without handling it (the tooltip), uses `useKeyWatch`: it sees every key first and keeps
+none.
 
 ## Tests that wait
 

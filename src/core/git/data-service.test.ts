@@ -497,3 +497,99 @@ test("a quiet refresh at the end of history leaves no more history to read", asy
   await s.service.loadData(undefined, undefined, true, true);
   expect(s.app.hasMore).toBe(true);
 });
+
+/** Git's next answer waits for `answer()`; `signal` is what it was given. */
+function slowNextRead(h: ReturnType<typeof harness>) {
+  const getCommits = h.git.getCommits as unknown as ReturnType<typeof mock>;
+  const real = getCommits.getMockImplementation() as (...args: unknown[]) => Promise<Commit[]>;
+  const read = { signal: undefined as AbortSignal | undefined, answer: () => {} };
+  getCommits.mockImplementationOnce((...args: unknown[]) => {
+    read.signal = args[2] as AbortSignal;
+    const gate = new Promise<void>(done => (read.answer = done));
+    return new Promise<Commit[]>((done, fail) => {
+      read.signal?.addEventListener("abort", () => fail(new Error("aborted")));
+      void gate.then(() => done(real(...args)));
+    });
+  });
+  return read;
+}
+
+test("a page read ahead shows as the page read when asked: the same commits, no second read, nothing moved", async () => {
+  const slow = harness(2);
+  await slow.service.loadData();
+  await slow.service.loadMoreData();
+  const h = harness(2);
+  await h.service.loadData();
+  h.app.cursor = 1;
+  const rows = h.app.rows;
+  h.service.readAhead();
+  h.service.readAhead();
+  const getCommits = h.git.getCommits as unknown as ReturnType<typeof mock>;
+  const reads = getCommits.mock.calls.length;
+  await Promise.resolve();
+  // Read, not shown: the rows wait for the graph to ask.
+  expect(h.app.rows).toBe(rows);
+  await h.service.loadMoreData();
+  expect(h.app.commits).toEqual(slow.app.commits);
+  expect(h.app.cursor).toBe(1);
+  // The page landing read the one after it, and nothing else.
+  expect(getCommits.mock.calls.length).toBe(reads + 1);
+  expect(getCommits.mock.calls.at(-1)?.[1]).toMatchObject({ skip: 3, maxCount: 3 });
+  await h.service.loadMoreData();
+  expect(h.app.commits.map(c => c.subject)).toEqual(history.map(c => c.subject));
+  expect(getCommits.mock.calls.length).toBe(reads + 1);
+});
+
+test("at the end before the page read ahead is in, the graph shows it loading until it lands", async () => {
+  const h = harness();
+  await h.service.loadData();
+  const read = slowNextRead(h);
+  h.service.readAhead();
+  const page = h.service.loadMoreData();
+  expect(h.app.fetching).toBe(true);
+  read.answer();
+  await page;
+  expect(h.app.fetching).toBe(false);
+  expect(h.app.commits.length).toBe(5);
+  expect((h.git.getCommits as unknown as ReturnType<typeof mock>).mock.calls.length).toBe(2);
+});
+
+test("a page read ahead stops with a reload, another repository or the app quitting, and never shows", async () => {
+  const stops = [
+    (h: ReturnType<typeof harness>) => void h.service.loadData(undefined, undefined, true, true),
+    (h: ReturnType<typeof harness>) => h.service.newRepository(),
+    (h: ReturnType<typeof harness>) => h.service.dispose(),
+  ];
+  for (const stop of stops) {
+    const h = harness();
+    await h.service.loadData();
+    const read = slowNextRead(h);
+    h.service.readAhead();
+    stop(h);
+    expect(read.signal?.aborted).toBe(true);
+  }
+  // A branch viewed on its own: the page read for the usual view isn't taken, its own is read.
+  const h = harness();
+  await h.service.loadData();
+  h.service.readAhead();
+  h.app.viewing = "main";
+  await h.service.loadData();
+  const getCommits = h.git.getCommits as unknown as ReturnType<typeof mock>;
+  const reads = getCommits.mock.calls.length;
+  await h.service.loadMoreData();
+  expect(getCommits.mock.calls[reads]?.[1]).toMatchObject({ branch: "main", all: false });
+});
+
+test("a page read ahead that failed is read again when asked", async () => {
+  const h = harness();
+  await h.service.loadData();
+  const getCommits = h.git.getCommits as unknown as ReturnType<typeof mock>;
+  getCommits.mockImplementationOnce(async () => {
+    throw new Error("fatal: unable to read");
+  });
+  h.service.readAhead();
+  await Promise.resolve();
+  await Promise.resolve();
+  await h.service.loadMoreData();
+  expect(h.app.commits.length).toBe(5);
+});

@@ -10,8 +10,8 @@
 export const CI_RUNNERS = [
   "ubuntu-latest",
   "ubuntu-24.04-arm",
-  "macos-15",
-  "macos-15-intel",
+  "macos-26",
+  "macos-26-intel",
   "windows-latest",
   "windows-11-arm",
 ] as const;

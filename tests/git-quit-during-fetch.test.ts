@@ -51,6 +51,8 @@ for (const { how, view } of runs) {
         [process.execPath, join(import.meta.dir, "fixtures", "quit-during-fetch.fixture.tsx"), repo, view],
         {
           cwd: join(import.meta.dir, ".."),
+          // Without it Bun hands on the environment it started with: the app would write to the real settings.
+          env: process.env,
           stdin: "pipe",
           stdout: "pipe",
           stderr: "pipe",

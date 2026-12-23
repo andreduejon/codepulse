@@ -281,17 +281,16 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
   async function hydrateCachedCandidates(repoPath: string, epoch: number): Promise<void> {
     // Suspended or another repository while the token came: this answer is no one's.
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
-    const peeked = await ports.cache().peekAll(repoPath);
+    const window = eligibleSHAs();
+    // The window's commits not held yet are read in the same peek: each entry decoded once.
+    const peeked = await ports.cache().peekAll(repoPath, { read: [...window].filter(sha => !store.has(sha)) });
     if (!lifecycle().isCurrent(epoch, repoPath)) return;
     store.noteCached(peeked.map(entry => entry.sha));
-    const window = new Set(collectTopSHAs(app.graphRows(), ports.config().fetchDepth).map(sha => sha.toLowerCase()));
     let changed = false;
-    for (const cached of peeked) {
-      const sha = cached.sha.toLowerCase();
+    for (const entry of peeked) {
+      const sha = entry.sha.toLowerCase();
       if (store.has(sha)) continue;
-      const entry = window.has(sha) ? await ports.cache().read(repoPath, sha) : cached;
-      if (!lifecycle().isCurrent(epoch, repoPath)) return;
-      if (entry && store.adoptCached(entry, window.has(sha))) changed = true;
+      if (store.adoptCached(entry, window.has(sha))) changed = true;
     }
     if (changed) ports.onDataChange();
   }
@@ -326,9 +325,14 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       await hydrateCachedCandidates(repoPath, args.epoch);
       if (args.signal?.aborted || !lifecycle().isCurrent(args.epoch, repoPath)) return;
       const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
-      const result = await ports.api.fetchOpenShiftInventory(requestConfig, token, args.signal, "seeds", {
+      // The warnings need nothing of the build list: they are asked for beside it, and dropped when it fails. The build
+      // list asks first: its namespaces' label queries lead to their full lists, and the server takes a few at once.
+      const listing = ports.api.fetchOpenShiftInventory(requestConfig, token, args.signal, "seeds", {
         commitShas: window,
       });
+      const warnings = fetchWarnings(requestConfig, token, args.signal);
+      warnings.catch(() => {});
+      const result = await listing;
       if (args.signal?.aborted || !lifecycle().isCurrent(args.epoch, repoPath)) return;
       if (result.failure === "auth") {
         lifecycle().noteFetchResult(false);
@@ -344,7 +348,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
         app.setStatus(providerError(result.error));
         return;
       }
-      const warningList = await fetchWarnings(requestConfig, token, args.signal);
+      const warningList = await warnings;
       if (args.signal?.aborted || !lifecycle().isCurrent(args.epoch, repoPath)) return;
       // An expired token on the warnings: the builds still show, then requests stop as after any 401.
       const warningsAuth = warningList?.failure === "auth";

@@ -23,6 +23,8 @@ export interface MainBranch {
   ref: string;
   /** Its name as the Dashboard shows it (`main`); none for a detached HEAD. */
   name?: string;
+  /** Git said there is no origin/HEAD and read HEAD: the checked-out branch is the answer, not a failed read's fallback. */
+  known?: boolean;
 }
 
 /** What an event's side panel shows about its commit. */
@@ -65,6 +67,8 @@ export interface ReadOptions {
   since: number;
   now?: number;
   signal?: AbortSignal;
+  /** The providers turned on (their ids): only theirs are read, a turned-off one's stay in its cache. All without. */
+  sources?: ReadonlySet<string>;
 }
 
 /** Reads an app's Dashboard events; the terminal app's reads Git and the provider caches. */
@@ -124,25 +128,34 @@ export function branchOwners(
 /**
  * How many first-parent steps a commit is behind the tip of the branch an event names (its provider's own branch, a
  * GitHub run's `main`): what came first on that branch, whichever run ended later. Undefined for a commit the branch's
- * recent line doesn't hold. Each branch's line is walked once, when first asked.
+ * recent line doesn't hold. Each branch's line is walked once, only as far as its last asked commit, and only the asked
+ * ones are kept: a whole line per branch was half a million entries on a busy app.
  */
 export function branchDepths(
   walk: BranchWalk,
   main: { name?: string; tip: string },
+  asked: Iterable<{ branch: string; sha: string }>,
 ): (branch: string, sha: string) => number | undefined {
   const tipOf = new Map(walk.tips.map(tip => [tip.name, tip.sha] as const));
   if (main.name && main.tip) tipOf.set(main.name, main.tip);
-  const lines = new Map<string, Map<string, number>>();
-  return (branch, sha) => {
-    let line = lines.get(branch);
-    if (!line) {
-      line = new Map();
-      for (let at = tipOf.get(branch); at && walk.firstParent.has(at) && !line.has(at); at = walk.firstParent.get(at))
-        line.set(at, line.size);
-      lines.set(branch, line);
-    }
-    return line.get(sha);
-  };
+  const wanted = new Map<string, Set<string>>();
+  for (const { branch, sha } of asked) {
+    const shas = wanted.get(branch) ?? new Set<string>();
+    wanted.set(branch, shas.add(sha));
+  }
+  const depths = new Map<string, Map<string, number>>();
+  for (const [branch, shas] of wanted) {
+    const found = new Map<string, number>();
+    // At most every commit of the walk: a line ends where the walk does, or where it would come round again.
+    for (
+      let at = tipOf.get(branch), steps = 0;
+      at && walk.firstParent.has(at) && found.size < shas.size && steps < walk.firstParent.size;
+      at = walk.firstParent.get(at), steps++
+    )
+      if (shas.has(at) && !found.has(at)) found.set(at, steps);
+    depths.set(branch, found);
+  }
+  return (branch, sha) => depths.get(branch)?.get(sha);
 }
 
 /** Never fails the Dashboard: a missing folder or an unreadable cache gives nothing for that part. */
@@ -166,42 +179,56 @@ export async function readAppEvents(
 ): Promise<DashboardEvent[]> {
   const { git, sources } = ports;
   const { since, now, signal } = options;
-  const [main, ...stored] = await Promise.all([
-    quietly(async () => {
-      const branch = await git.getMainBranch(app, signal);
-      return [{ branch, commits: await git.getMainBranchCommits(app, branch, since, signal) }];
-    }),
-    ...sources.map(source => quietly(() => source(app))),
-  ]);
-  const all = [...main.flatMap(({ commits, branch }) => gitEvents(app, commits, branch.name)), ...stored.flat()];
-  const events = all.filter(event => event.time >= since);
+  // Read once, for the main branch's commits and for the walk below.
+  const branchRead = (async () => git.getMainBranch(app, signal))();
+  const mainRead = quietly(async () => {
+    const branch = await branchRead;
+    return [{ branch, commits: await git.getMainBranchCommits(app, branch, since, signal) }];
+  });
   // Older, but stale by the clock: kept below only on a branch's tip. One stale later too, for an open Dashboard to
   // show then without reading again (`eventsInWindow` hides it until).
-  const stale = all.filter(event => event.time < since && now !== undefined && event.staleAt !== undefined);
+  const isStale = (event: DashboardEvent) => event.time < since && now !== undefined && event.staleAt !== undefined;
+  // What needs the branch walk: an event without a branch, a scan (is it a tip's?), and runs of the same thing on their
+  // own branch, put in their commits' order for a pass to fix only what came before.
+  const asksWalk = (event: DashboardEvent) =>
+    event.time >= since ? !event.branch || event.staleAt !== undefined || !!event.subject : isStale(event);
+  const readWalk = () =>
+    quietly(async () => {
+      const [walk, branch] = await Promise.all([
+        git.getBranchWalk(app, signal),
+        branchRead.catch(() => git.getMainBranch(app, signal)),
+      ]);
+      if (!walk) return [null];
+      // The checked-out branch's tip is its own ref's: no Git read for it, unless HEAD is detached.
+      const mainRefname =
+        branch.ref !== "HEAD" ? `refs/remotes/${branch.ref}` : branch.name ? `refs/heads/${branch.name}` : null;
+      const tip =
+        walk.tips.find(candidate => candidate.refname === mainRefname)?.sha ??
+        (await git.resolveCommit(app, branch.ref, signal));
+      return [{ walk, branch, tip }];
+    });
+  const stored = (await Promise.all(sources.map(source => quietly(() => source(app))))).flat();
+  // The stored events alone ask for the walk (a provider's run): it is read beside the main branch's commits.
+  let walkRead = stored.some(asksWalk) ? readWalk() : null;
+  const main = await mainRead;
+  const all = [...main.flatMap(({ commits, branch }) => gitEvents(app, commits, branch.name)), ...stored];
+  const events = all.filter(event => event.time >= since);
+  const stale = all.filter(isStale);
+  walkRead ??= all.some(asksWalk) ? readWalk() : null;
+  if (!walkRead) return events;
+  const [found] = await walkRead;
+  if (!found) return events;
+  const { walk, branch, tip } = found;
   const unnamed = new Set(events.filter(event => !event.branch).map(event => event.sha));
-  const scans = events.some(event => event.staleAt !== undefined);
-  // Runs of the same thing on their own branch: put in their commits' order, for a pass to fix only what came before.
-  const ordered = events.some(event => event.branch && event.subject);
-  if (unnamed.size === 0 && stale.length === 0 && !scans && !ordered) return events;
-  const [read] = await quietly(async () => {
-    const [walk, branch] = await Promise.all([
-      git.getBranchWalk(app, signal),
-      main[0] ? Promise.resolve(main[0].branch) : git.getMainBranch(app, signal),
-    ]);
-    if (!walk) return [null];
-    const mainRefname = branch.ref === "HEAD" ? null : `refs/remotes/${branch.ref}`;
-    const tip =
-      walk.tips.find(candidate => candidate.refname === mainRefname)?.sha ??
-      (await git.resolveCommit(app, branch.ref, signal));
-    return [
-      {
-        owners: branchOwners(unnamed, walk, { name: branch.name, tip }),
-        tips: tipNames(walk, branch, tip),
-        depthOn: branchDepths(walk, { name: branch.name, tip }),
-      },
-    ];
-  });
-  if (!read) return events;
+  const read = {
+    owners: branchOwners(unnamed, walk, { name: branch.name, tip }),
+    tips: tipNames(walk, branch, tip),
+    depthOn: branchDepths(
+      walk,
+      { name: branch.name, tip },
+      events.flatMap(event => (event.branch && event.subject ? [{ branch: event.branch, sha: event.sha }] : [])),
+    ),
+  };
   const kept = stale.flatMap(event => {
     const name = read.tips.get(event.sha);
     // A tip: nothing came after it on its branch.

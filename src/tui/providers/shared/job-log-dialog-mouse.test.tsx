@@ -324,6 +324,43 @@ test("r fetches the current log again, retrying a failure, and warnings use the 
   });
 });
 
+test("only the last three logs shown are kept: one before them is read again, one that arrives after it was left is not kept", async () => {
+  const jobs = [1, 2, 3, 4, 5].map(id => ({ id, name: `job-${id}` }));
+  let held = false;
+  let arrive!: () => void;
+  const fetchLog = mock(async (job: { id: string | number }) => {
+    if (job.id === 5 && !held) {
+      held = true;
+      await new Promise<void>(resolve => (arrive = resolve));
+    }
+    return `log of ${job.id}`;
+  });
+  await withSetup(await mountJobLog({ job: jobs[0], jobs, fetchLog }), async d => {
+    const reads = () => fetchLog.mock.calls.map(([job]) => job.id);
+    const show = async (key: "ARROW_LEFT" | "ARROW_RIGHT", id: number) => {
+      await d.key(key);
+      await eventually(() => expect(d.frame()).toContain(`log of ${id}`));
+    };
+    await eventually(() => expect(d.frame()).toContain("log of 1"));
+    for (const id of [2, 3, 4]) await show("ARROW_RIGHT", id);
+    await show("ARROW_LEFT", 3);
+    await show("ARROW_LEFT", 2);
+    expect(reads()).toEqual([1, 2, 3, 4]);
+    await show("ARROW_LEFT", 1);
+    expect(reads()).toEqual([1, 2, 3, 4, 1]);
+    for (const id of [2, 3, 4]) await show("ARROW_RIGHT", id);
+    expect(reads()).toEqual([1, 2, 3, 4, 1, 4]);
+    // Job 5 arrives once three others were shown after it: it is read again when shown again.
+    await d.key("ARROW_RIGHT");
+    await eventually(() => expect(d.frame()).toContain("fetching log…"));
+    for (const id of [4, 3, 2]) await show("ARROW_LEFT", id);
+    arrive();
+    await d.flush();
+    for (const id of [3, 4, 5]) await show("ARROW_RIGHT", id);
+    expect(reads()).toEqual([1, 2, 3, 4, 1, 4, 5, 2, 5]);
+  });
+});
+
 test("warning lines use the theme's warning colour, not the provider accent", async () => {
   await withSetup(await renderLog("github-actions"), async d => {
     d.resolve();

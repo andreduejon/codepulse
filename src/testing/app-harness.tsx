@@ -97,7 +97,12 @@ export async function mountApp(opts: MountAppOptions = {}) {
       if (opts.detail) options.actions.setCommitDetail(opts.detail);
       options.actions.setLoading(false);
       opts.onLoader?.(options);
-      return { loadData: opts.loadData ?? (async () => {}), loadMoreData: async () => {}, handleFetch };
+      return {
+        loadData: opts.loadData ?? (async () => {}),
+        loadMoreData: async () => {},
+        readAhead: () => {},
+        handleFetch,
+      };
     }),
     ...(opts.extraSpies?.() ?? []),
   ];

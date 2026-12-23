@@ -10,7 +10,7 @@ on:
         description: Runner
         type: choice
         default: windows-11-arm
-        options: [windows-11-arm, ubuntu-24.04-arm, windows-latest, ubuntu-latest, macos-15, macos-15-intel]
+        options: [windows-11-arm, ubuntu-24.04-arm, windows-latest, ubuntu-latest, macos-26, macos-26-intel]
       runs:
         description: Runs (1 to 20)
         type: number

@@ -226,6 +226,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                     onClickNode={props.graph.clickNode}
                     onOpenRow={openRow}
                     onLoadMore={props.graph.loadMoreData}
+                    onReadAhead={props.graph.readAhead}
                     scrollboxRef={props.graph.setGraphScrollbox}
                     suppressAutoScroll={() => props.session.pendingGraphScrollTop() != null}
                   />
@@ -303,7 +304,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                   paddingBottom={1}
                 >
                   <DashboardDetail
-                    event={dashboard().selected}
+                    event={props.dashboard.panelEvent}
                     appName={props.dashboard.dashboardAppName}
                     onShowInGraph={props.dashboard.showSelectedInGraph}
                     mouseEnabled={mouseEnabled}

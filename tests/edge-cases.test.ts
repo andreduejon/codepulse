@@ -220,4 +220,41 @@ describe("Edge Cases", () => {
     expect(rows[0].branchName).toBe("HEAD");
     expect(hasConnector(rows[0].connectors, "node", 0)).toBe(true);
   });
+
+  test("one-element relation lists are shared between rows, and each still names its parents' and children's own", () => {
+    const commits = [
+      makeCommit("m2", ["d3", "f2"], [{ name: "develop", type: "branch", isCurrent: true }], "merge feat"),
+      makeCommit("f2", ["f1"], [{ name: "feat", type: "branch", isCurrent: false }]),
+      makeCommit("d3", ["d2"]),
+      makeCommit("f1", ["d1"]),
+      makeCommit("d2", ["d1"]),
+      makeCommit("d1", ["d0"]),
+      makeCommit("d0", []),
+    ];
+    const rows = buildGraph(commits);
+    const byHash = new Map(rows.map(row => [row.commit.hash, row]));
+    const rowOf = (hash: string) => {
+      const row = byHash.get(hash);
+      assertDefined(row);
+      return row;
+    };
+    for (const row of rows) {
+      expect(row.parentHashes.toSorted()).toEqual(row.commit.parents.toSorted());
+      row.parentHashes.forEach((hash, i) => {
+        const parent = rowOf(hash);
+        expect(row.parentColors[i]).toBe(parent.nodeColor);
+        expect(row.parentBranches[i]).toBe(parent.branchName);
+      });
+      row.children.forEach((hash, i) => {
+        const child = rowOf(hash);
+        expect(row.childColors[i]).toBe(child.nodeColor);
+        expect(row.childBranches[i]).toBe(child.branchName);
+      });
+    }
+    // d3 and d2: one parent and one child each on develop, the same lists.
+    const [d3, d2] = [rowOf("d3"), rowOf("d2")];
+    expect(d3.parentBranches).toBe(d2.parentBranches);
+    expect(d3.childColors).toBe(d2.childColors);
+    expect(d3.parentColors).toBe(d2.parentColors);
+  });
 });

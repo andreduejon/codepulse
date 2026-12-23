@@ -9,9 +9,7 @@ import type { StatusCategory } from "../../../core/status";
 
 export type NamespaceData = OpenShiftCommitData["namespaces"][number];
 export type ResourceItem =
-  | { kind: "reload" }
-  | { kind: "namespace"; namespace: string }
-  | { kind: "resource"; resource: OpenShiftResource };
+  { kind: "reload" } | { kind: "namespace"; namespace: string } | { kind: "resource"; resource: OpenShiftResource };
 type ResourceListKey = keyof Pick<NamespaceData, "deployments" | "deploymentConfigs" | "pods" | "builds">;
 
 /** The resource groups under a namespace, in their order; its image streams come last. */

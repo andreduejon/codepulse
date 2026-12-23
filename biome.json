@@ -175,6 +175,16 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/tui/**", "src/core/**"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noConsole": "error"
+          }
+        }
+      }
     }
   ]
 }

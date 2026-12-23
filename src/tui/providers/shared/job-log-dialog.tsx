@@ -93,6 +93,8 @@ interface JobLogDialogProps {
 }
 
 const VIEW_MODE_CYCLE: LogViewMode[] = ["all", "issues", "errors", "raw"];
+/** The logs kept while the dialog is open: the one shown and the two before it, so ←/→ back and forth reads none. */
+const KEPT_LOGS = 3;
 const VIEW_MODE_TITLE_LABEL: Record<LogViewMode, string> = {
   all: "",
   issues: "issues only",
@@ -140,6 +142,13 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     );
   const [jobIndex, setJobIndex] = createSignal(initialIndex());
   const [logs, setLogs] = createSignal<Map<string, LoadedLog>>(new Map());
+  /** The jobs shown, the latest first: only the latest few keep their log, a matrix of long logs would add up. */
+  const visited: string[] = [];
+  /** Drops the logs of the jobs shown before the latest few; one read again comes back when its job is shown again. */
+  const withoutOldLogs = (map: Map<string, LoadedLog>) => {
+    for (const key of visited.slice(KEPT_LOGS)) if (map.get(key)?.raw) map.delete(key);
+    return map;
+  };
   /** The jobs whose log on screen is being read again (`r`): it stays until the newer one comes. */
   const [refreshing, setRefreshing] = createSignal<ReadonlySet<string>>(new Set());
   const doneRefreshing = (key: string) =>
@@ -159,7 +168,7 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
     setLogs(prev => {
       const next = new Map(prev);
       next.set(String(jobId), loaded);
-      return next;
+      return withoutOldLogs(next);
     });
   };
 
@@ -172,11 +181,20 @@ export default function JobLogDialog(props: Readonly<JobLogDialogProps>) {
 
   const loadCurrentJob = () => {
     const job = currentJob();
-    const cached = logs().get(String(job.id));
+    const key = String(job.id);
+    if (visited[0] !== key) {
+      const at = visited.indexOf(key);
+      if (at >= 0) visited.splice(at, 1);
+      visited.unshift(key);
+    }
+    const cached = logs().get(key);
     // Cache terminal failure/empty states too. Otherwise the effect below
     // re-enters after setting `{ loading: false, error: ... }` and refetches
     // the same failed/empty log forever.
-    if (cached) return;
+    if (cached) {
+      if (visited.slice(KEPT_LOGS).some(old => logs().get(old)?.raw)) setLogs(prev => withoutOldLogs(new Map(prev)));
+      return;
+    }
     setLoadedLog(job.id, { raw: null, summary: [], loading: true, error: null });
     fetchJob(job);
   };

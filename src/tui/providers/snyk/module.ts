@@ -8,7 +8,7 @@ import type { TabNotice } from "../../types/tab-notice";
 import { severityColor } from "../../utils/severity";
 import { providerModule } from "../module";
 import { type SnykDetailSource, snykDependenciesDetail, snykVulnerabilitiesDetail } from "./detail-entry";
-import { snykGraphColumns, snykScanTimeTip } from "./graph-columns";
+import { SNYK_PARTIAL_TIP, snykGraphColumns, snykScanTimeTip } from "./graph-columns";
 import { SNYK_HELP } from "./help";
 import { SNYK_SEVERITY_LEGEND } from "./legend";
 import { buildSnykProviderItems, SNYK_SETUP } from "./menu-items";
@@ -90,4 +90,5 @@ export const snykModule = providerModule({
       ? { icon: "▲", color: theme => severityColor(theme, severity), word: `highest severity: ${severity}` }
       : null;
   },
+  partialTip: SNYK_PARTIAL_TIP,
 });

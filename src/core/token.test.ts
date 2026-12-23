@@ -54,6 +54,10 @@ describe("a token from a command", () => {
     expect(missingTokenText("GitHub", command, "not logged in")).toBe(
       "GitHub unavailable. No token from gh: not logged in. Sign in, then Reload.",
     );
+    // `codepulse scan` has no Reload: its next run is the retry.
+    expect(missingTokenText("Snyk", command, "not logged in", "run the scan again")).toBe(
+      "Snyk unavailable. No token from gh: not logged in. Sign in, then run the scan again.",
+    );
     expect(missingTokenText("GitHub", { ...command, tokenCommand: "" })).toBe("GitHub unavailable. No token command.");
     // Not installed: signing in wouldn't help.
     expect(missingTokenText("GitHub", command, "not on PATH")).toBe(

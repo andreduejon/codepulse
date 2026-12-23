@@ -16,7 +16,7 @@ import {
   withRepoSettings,
 } from "../../core/settings/config";
 import { replaceFile, withFileLock } from "../file-lock";
-import { defaultConfigPath, loadConfig, repoKeyOf } from "./config";
+import { defaultConfigPath, loadConfig, readRawConfig, repoKeyOf } from "./config";
 
 /**
  * Backfill missing config keys for the current repo on startup.
@@ -33,7 +33,11 @@ export function backfillRepoConfig(
   configPath?: string,
   providers: readonly ProviderDefinition[] = [],
 ): void {
-  if (!missingDefaults(loadConfig(repoPath, configPath, providers).config, providers)) return;
+  // Checked against the file's own entry too: a default it holds that reads as unset (OpenShift's `"serverUrl": ""`)
+  // is no reason to take the lock at every start and switch.
+  const document = readRawConfig(configPath, [])?.parsed ?? {};
+  const written = repoEntryIn(document, repoKeyOf(document, repoPath));
+  if (!missingDefaults(loadConfig(repoPath, configPath, providers).config, providers, written)) return;
   // What is missing is worked out again under the lock: a key another window saved meanwhile is not set back.
   updateConfigFile(configPath, existing => {
     const key = repoKeyOf(existing, repoPath);

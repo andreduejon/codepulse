@@ -8,8 +8,8 @@ test("CI runs on every runner the release builds on: the ARM64 ones too", () => 
   expect(CI_RUNNERS).toEqual([
     "ubuntu-latest",
     "ubuntu-24.04-arm",
-    "macos-15",
-    "macos-15-intel",
+    "macos-26",
+    "macos-26-intel",
     "windows-latest",
     "windows-11-arm",
   ]);

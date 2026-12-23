@@ -140,6 +140,8 @@ export function useDashboard(
   const [filter, setFilter] = createSignal("");
   let controller: AbortController | undefined;
   let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The providers the last read asked for: one turned on since wasn't read. */
+  let readSources: ReadonlySet<EventSource> | undefined;
   onCleanup(() => {
     controller?.abort();
     if (reloadTimer) clearTimeout(reloadTimer);
@@ -152,12 +154,15 @@ export function useDashboard(
     const app = untrack(opts.app);
     const now = (opts.now ?? Date.now)();
     const since = now - untrack(windowDays) * DAY;
+    const sources = untrack(() => opts.shownSources?.());
+    readSources = sources;
     setLoading(true);
     try {
       const loaded = await opts.load(app.path, {
         since,
         now,
         signal: current.signal,
+        ...(sources ? { sources } : {}),
       });
       if (current.signal.aborted) return;
       // The last few apps read keep their events, so coming back shows them at once; older ones read again.
@@ -180,6 +185,12 @@ export function useDashboard(
     opts.app();
     windowDays();
     void untrack(reload);
+  });
+  // A provider turned on: its stored events weren't read. One turned off only leaves the list (`readOn`).
+  createEffect(() => {
+    const on = opts.shownSources?.();
+    const read = readSources;
+    if (on && read && untrack(opts.active) && [...on].some(source => !read.has(source))) void untrack(reload);
   });
   // A new app starts with the cursor on its newest event, every provider shown and no filter: what was hidden or
   // searched for in the last one would leave out events of this one without a word.
@@ -266,10 +277,19 @@ export function useDashboard(
       return next;
     });
   const selectable = createMemo(() => rows().flatMap((row, index) => (dashboardRowKey(row) === null ? [] : [index])));
+  /** Each event row's index by its key, once per rows: a key press finds the cursor's row without a key per row. */
+  const rowOfKey = createMemo(() => {
+    const byKey = new Map<string, number>();
+    for (const index of selectable()) {
+      const key = dashboardRowKey(rows()[index]);
+      if (key !== null && !byKey.has(key)) byKey.set(key, index);
+    }
+    return byKey;
+  });
   /** The selected row: the one with the selected key, else the first event. */
   const cursor = createMemo(() => {
     const key = selectedKey();
-    const index = key === null ? -1 : rows().findIndex(row => dashboardRowKey(row) === key);
+    const index = key === null ? -1 : (rowOfKey().get(key) ?? -1);
     return index >= 0 ? index : (selectable()[0] ?? -1);
   });
 

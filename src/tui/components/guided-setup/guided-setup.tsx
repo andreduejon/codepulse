@@ -276,13 +276,11 @@ export default function GuidedSetup(props: Readonly<GuidedSetupProps>) {
     const down = name === "down" || (name === "j" && !editing());
     const up = name === "up" || (name === "k" && !editing());
     const isLeave = name === "escape" || (name === "q" && !editing());
-    // Held with ctrl or alt, a letter is another key: only a bare f removes.
-    const modified = event.ctrl || event.meta || event.option;
     if (!isLeave) setLeaving(null);
     if (isLeave) {
       own();
       leave(name === "q" ? "q" : "escape");
-    } else if (name === "f" && !modified && !editing() && selected()?.kind === "entry") {
+    } else if (name === "f" && !editing() && selected()?.kind === "entry") {
       own();
       forget(selected());
     } else if (name === "tab") {

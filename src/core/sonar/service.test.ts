@@ -322,6 +322,61 @@ test("refused credentials after another project's failure are what the banner sa
   expect(h.app.status).toEqual({ kind: "error", message: SONAR_BANNER.authFailed });
 });
 
+test("projects are asked about side by side, and the banner is still the first failure in the list's order", async () => {
+  const h = harness();
+  h.config.projects = [{ key: "42_shop:admin" }, { key: "42_shop:typo" }, { key: PROJECT }];
+  const admin = deferred<SonarBranchInfo[]>();
+  h.api.branches.mockImplementation(async (_s, _t, project) => {
+    if (project === "42_shop:admin") return admin.promise;
+    if (project === "42_shop:typo") throw new Error(SONAR_BANNER.notFound);
+    return h.sonar.branches;
+  });
+  const run = h.lifecycle.fetchInitial(undefined, undefined, true);
+  // Every project's branches asked for before the first answers; the second's failure comes first.
+  await waitFor(() => h.api.branches.mock.calls.length === 3 && h.api.analyses.mock.calls.length > 0);
+  admin.reject(new Error(SONAR_BANNER.forbidden));
+  await run;
+  expect(h.app.status).toEqual({ kind: "error", message: SONAR_BANNER.projectForbidden("42_shop:admin") });
+  expect(firstAnalysis(h, PARENT).key).toBe("an-parent");
+});
+
+test("projects side by side read no more branches at once than one project did", async () => {
+  const h = harness();
+  h.config.projects = [{ key: PROJECT }, { key: "42_shop:api" }];
+  h.api.branches.mockImplementation(async () => h.sonar.branches);
+  let reading = 0;
+  let most = 0;
+  const answers: (() => void)[] = [];
+  h.api.analyses.mockImplementation(async (_s, _t, _p, branch) => {
+    most = Math.max(most, ++reading);
+    await new Promise<void>(resolve => answers.push(resolve));
+    reading--;
+    return h.sonar.analyses[branch] ?? [];
+  });
+  const run = h.lifecycle.fetchInitial(undefined, undefined, true);
+  // Three branches each (main, develop, feature/login): four read, two waiting their turn.
+  await waitFor(() => answers.length === 4);
+  while (answers.length > 0) {
+    answers.shift()?.();
+    await settle();
+  }
+  await run;
+  expect(h.api.analyses).toHaveBeenCalledTimes(6);
+  expect(most).toBe(4);
+});
+
+test("a project's name is asked for beside its branches, and refused credentials on it are still the fetch's failure", async () => {
+  const h = harness();
+  const name = deferred<string>();
+  h.api.projectName.mockImplementation(() => name.promise);
+  const run = h.lifecycle.fetchInitial(undefined, undefined, true);
+  await waitFor(() => h.api.branches.mock.calls.length > 0 && h.api.queue.mock.calls.length > 0);
+  name.reject(new ProviderAuthError(SONAR_BANNER.authFailed));
+  await run;
+  expect(h.app.status).toEqual({ kind: "error", message: SONAR_BANNER.authFailed });
+  expect(h.service.getCommitData(PARENT)).toBeNull();
+});
+
 test("a commit analysed again counts as its newest analysis: a failed gate fixed since shows passed", async () => {
   const h = harness();
   await h.lifecycle.fetchInitial(undefined, undefined, true);
