@@ -3,7 +3,14 @@ import { expect, test } from "bun:test";
 import { githubEvents } from "../github/events";
 import type { GitHubCacheEntry } from "../github/merge";
 import { type DashboardEvent, eventsInWindow, markFixed } from "./events";
-import { branchOwners, type DashboardGit, type DashboardSources, isCommitHash, readAppEvents } from "./load";
+import {
+  branchDepths,
+  branchOwners,
+  type DashboardGit,
+  type DashboardSources,
+  isCommitHash,
+  readAppEvents,
+} from "./load";
 
 // main: m3 → m2 → m1; develop branched at m1: d2 → d1 → m1, merged into main at m3 (m3's second parent is d2).
 const walk = {
@@ -28,6 +35,31 @@ test("main owns its own line; a commit merged into it from develop stays develop
       ["d1", { name: "develop", depth: 1 }],
     ]),
   );
+});
+
+test("a run's depth on its branch: as far behind its tip as the branch's whole line says, the main branch's from its tip", () => {
+  // The whole line per branch, as the depths were read before: what the walk only as far as needed must answer.
+  const tipOf = new Map(walk.tips.map(tip => [tip.name, tip.sha] as const));
+  tipOf.set("main", "m2");
+  const lineDepth = (branch: string, sha: string) => {
+    const line: string[] = [];
+    for (let at = tipOf.get(branch); at && walk.firstParent.has(at); at = walk.firstParent.get(at)) line.push(at);
+    return line.includes(sha) ? line.indexOf(sha) : undefined;
+  };
+  const asked = [
+    { branch: "main", sha: "m1" },
+    { branch: "main", sha: "m3" }, // past the main branch's tip: not on its line
+    { branch: "develop", sha: "d2" },
+    { branch: "develop", sha: "m1" },
+    { branch: "develop", sha: "m1" }, // asked twice
+    { branch: "develop", sha: "x" }, // in no branch's history
+    { branch: "gone", sha: "d1" }, // no such branch
+  ];
+  const depthOn = branchDepths(walk, { name: "main", tip: "m2" }, asked);
+  expect(asked.map(({ branch, sha }) => depthOn(branch, sha))).toEqual(
+    asked.map(({ branch, sha }) => lineDepth(branch, sha)),
+  );
+  expect(asked.map(({ branch, sha }) => depthOn(branch, sha))).toEqual([1, undefined, 0, 2, 2, undefined, undefined]);
 });
 
 test("an app's events: main's commits with its name, and a run's commit named by the branch walk", async () => {
