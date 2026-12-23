@@ -78,6 +78,11 @@ No visible change but the new command: `demo:golden` stays the same.
   OpenTUI may make unneeded: the `WrongContext` closing and the frame timing.
 - **Sonar:** SonarQube Cloud (its organizations), and pull request analyses (SonarQube Server names no commit for them:
   matched by the pull request's number).
+- **Sonar's requests at once, checked on a real server:** since 0.28.0 four projects are read side by side, each
+  asking for its name, branches and queue at once: up to 12 requests where there were 4. If a real server or a proxy
+  times out under it, read 2 projects at a time (one number, at most 6 at once). The first load also still waits for
+  each branch's issues (about 80 ms of a project's 250): moving that after the spinner changes what the screen shows,
+  so it waits for a decision.
 - **Signing in from Git's own credentials:** a provider's token from Git's credential helper, beside a variable or a
   command.
 - **Performance, the plan's rest:** pull request bytes as one GraphQL query, OpenShift namespaces side by side, a
