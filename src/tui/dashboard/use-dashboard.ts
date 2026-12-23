@@ -277,10 +277,19 @@ export function useDashboard(
       return next;
     });
   const selectable = createMemo(() => rows().flatMap((row, index) => (dashboardRowKey(row) === null ? [] : [index])));
+  /** Each event row's index by its key, once per rows: a key press finds the cursor's row without a key per row. */
+  const rowOfKey = createMemo(() => {
+    const byKey = new Map<string, number>();
+    for (const index of selectable()) {
+      const key = dashboardRowKey(rows()[index]);
+      if (key !== null && !byKey.has(key)) byKey.set(key, index);
+    }
+    return byKey;
+  });
   /** The selected row: the one with the selected key, else the first event. */
   const cursor = createMemo(() => {
     const key = selectedKey();
-    const index = key === null ? -1 : rows().findIndex(row => dashboardRowKey(row) === key);
+    const index = key === null ? -1 : (rowOfKey().get(key) ?? -1);
     return index >= 0 ? index : (selectable()[0] ?? -1);
   });
 
