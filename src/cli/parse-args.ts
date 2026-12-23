@@ -53,33 +53,27 @@ export function parseArgs(argv: string[], providerModules: readonly AnyProviderM
 
 /** `codepulse scan`'s arguments: what to scan, its help, or why they can't be read. */
 export type ScanArgs =
-  | { kind: "scan"; repoPaths: string[]; all: boolean; branches: string[]; fetch: boolean }
+  | { kind: "scan"; repoPaths: string[]; all: boolean; fetch: boolean }
   | { kind: "help" }
   | { kind: "error"; message: string };
 
-/** The arguments after `codepulse scan`: `[path]… --snyk [--all] [--branch <name>]… [--fetch]`. No path is this folder. */
+/** The arguments after `codepulse scan`: `[path]… --snyk [--all] [--fetch]`. No path is this folder. */
 export function parseScanArgs(args: readonly string[]): ScanArgs {
   const repoPaths: string[] = [];
   let all = false;
-  const branches: string[] = [];
   let fetch = false;
   let snyk = false;
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i] as string;
+  for (const arg of args) {
     if (arg === "--help" || arg === "-h") return { kind: "help" };
     if (arg === "--fetch") fetch = true;
     else if (arg === "--all") all = true;
     else if (arg === "--snyk") snyk = true;
-    else if (arg === "--branch" || arg.startsWith("--branch=")) {
-      const name = arg === "--branch" ? args[++i] : arg.slice("--branch=".length);
-      if (!name || name.startsWith("-")) return { kind: "error", message: "--branch needs a branch name." };
-      branches.push(name);
-    } else if (arg.startsWith("-")) return { kind: "error", message: `Unknown option: ${arg}` };
+    else if (arg.startsWith("-")) return { kind: "error", message: `Unknown option: ${arg}` };
     else if (!repoPaths.includes(resolve(arg))) repoPaths.push(resolve(arg));
   }
   // A provider is always named, so a scheduled line keeps its meaning when `scan` learns other providers.
   if (!snyk) return { kind: "error", message: "Name what to scan: --snyk." };
   if (all && repoPaths.length > 0)
     return { kind: "error", message: "--all scans every repository codepulse knows. Leave the paths out." };
-  return { kind: "scan", repoPaths: all || repoPaths.length > 0 ? repoPaths : [process.cwd()], all, branches, fetch };
+  return { kind: "scan", repoPaths: all || repoPaths.length > 0 ? repoPaths : [process.cwd()], all, fetch };
 }

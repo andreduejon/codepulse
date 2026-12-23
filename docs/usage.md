@@ -11,17 +11,17 @@ the full shortcut and provider setup reference.
 ### Scans without opening codepulse
 
 ```sh
-codepulse scan [path]… --snyk [--branch <name>]… [--fetch]
-codepulse scan --all --snyk [--branch <name>]… [--fetch]
+codepulse scan [path]… --snyk [--fetch]
+codepulse scan --all --snyk [--fetch]
 ```
 
 `--snyk` is required: a scan names its provider, so a scheduled line keeps its meaning when other providers can be
-scanned. Scans the Snyk branch tips that have no scan yet into the cache codepulse reads, so they show at once when it opens:
-for cron, `launchd` or Task Scheduler. It scans the branches under **Branches** in **Menu → Providers → Snyk**, or
-those named with `--branch` (a local branch, else a remote one such as `origin/main`). A local branch whose upstream
-is at another commit has that tip scanned too, on a line of its own, so with `--fetch` (which fetches every remote
-first) it scans what the server has. A tip whose scan is stale is scanned again when **Rescan stale** is on, as
-codepulse does when it opens. It prints one line per branch:
+scanned. Scans the Snyk branch tips that have no scan yet into the cache codepulse reads, so they show at once when it
+opens: for cron, `launchd` or Task Scheduler. It scans the branches under **Branches** in **Menu → Providers → Snyk**
+(a local branch, else a remote one such as `origin/main`). A local branch whose upstream is at another commit has that
+tip scanned too, on a line of its own, so with `--fetch` (which fetches every remote first) it scans what the server
+has. A tip whose scan is stale is scanned again when **Rescan stale** is on, as codepulse does when it opens. It prints
+one line per branch:
 
 ```text
 main     4f2a1c9  clean
@@ -44,9 +44,9 @@ main  c41d7aa  clean
 ```
 
 It exits with 0 when every tip is clean, 1 when one has findings, and 2 when a scan failed, a branch wasn't found, a
-scan was partial, the fetch failed, Snyk is turned off for the repository, or no branch is set and none named (with
-several repositories, the worst of them). It reads
-the settings and writes none, and runs while codepulse is open on the same repository: both share the cache.
+scan was partial, the fetch failed, Snyk is turned off for the repository, or no branch is set (with several
+repositories, the worst of them). It reads the settings and writes none, and runs while codepulse is open on the same
+repository: both share the cache.
 
 A scheduler runs it without a terminal and without your shell's variables. Snyk's token comes from its settings:
 from a variable, set it where the job runs (in the crontab line, the `launchd` job's `EnvironmentVariables`, or the

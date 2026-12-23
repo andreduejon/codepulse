@@ -6,15 +6,14 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- `codepulse scan [path]… --snyk [--branch …] [--fetch]` scans the branch
-  tips that have no Snyk scan yet into the cache codepulse reads, without
-  opening it: for cron, launchd or Task Scheduler. `--snyk` is required, so a
-  scheduled line keeps its meaning when other providers can be scanned. It
-  takes the branches set for automatic scans (`--branch` names others
-  instead), and a local branch's upstream too when it points at another
-  commit, so `--fetch` scans what the server has. A tip already scanned costs
-  no Snyk test, and a stale one is scanned again when Rescan stale is on. It
-  prints a line per branch
+- `codepulse scan [path]… --snyk [--fetch]` scans the branch tips that have
+  no Snyk scan yet into the cache codepulse reads, without opening it: for
+  cron, launchd or Task Scheduler. `--snyk` is required, so a scheduled line
+  keeps its meaning when other providers can be scanned. It takes the branches
+  set for automatic scans, and a local branch's upstream too when it points at
+  another commit, so `--fetch` scans what the server has. A tip already
+  scanned costs no Snyk test, and a stale one is scanned again when Rescan
+  stale is on. It prints a line per branch
   (`develop  a796f2f  1 high, 1 medium`) and exits 0 when every tip is clean,
   1 with findings and 2 when a scan failed, a branch is missing or there is
   nothing to scan. Several paths, or `--all` for every repository opened in

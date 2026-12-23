@@ -94,17 +94,17 @@ async function scan(args: readonly string[]): Promise<number> {
         print,
         now: () => Date.now(),
       },
-      { branches: parsed.branches, fetch: parsed.fetch },
+      { fetch: parsed.fetch },
     );
   };
   const paths = parsed.all
     ? file
         .knownRepos()
         .map(repo => repo.path)
-        .filter(path => hasScans(settingsOf(path).settings, parsed.branches))
+        .filter(path => hasScans(settingsOf(path).settings))
     : parsed.repoPaths;
   if (paths.length === 0) {
-    console.error("No repository to scan. Turn Snyk on in Menu → Providers, and add Branches there or name --branch.");
+    console.error("No repository to scan. Turn Snyk on in Menu → Providers, and add Branches there.");
     return SCAN_FAILED;
   }
   try {

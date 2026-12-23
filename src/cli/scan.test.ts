@@ -150,12 +150,18 @@ test("scans each set branch's tip once into the app's cache: a line each, 1 with
   expect(second.code).toBe(1);
   expect(await f.snykRuns()).toHaveLength(2);
 
-  const named = await f.run("--branch", "develop", "--branch", "gone");
-  expect(named.lines).toEqual([`develop  ${short(f.shas.develop)}  clean`, "gone              no such branch"]);
-  expect(named.code).toBe(2);
-  expect((await f.run("--branch", "develop")).code).toBe(0);
   // It reads the settings and writes none.
   expect(await readFile(f.configPath, "utf8")).toBe(f.settings);
+
+  const withBranches = async (...autoScanBranches: string[]) => {
+    const snyk = { enabled: true, autoScanBranches };
+    await writeFile(f.configPath, JSON.stringify({ repos: { [f.repoPath]: { providers: { snyk } } } }));
+    return f.run();
+  };
+  const missing = await withBranches("develop", "gone");
+  expect(missing.lines).toEqual([`develop  ${short(f.shas.develop)}  clean`, "gone              no such branch"]);
+  expect(missing.code).toBe(2);
+  expect((await withBranches("develop")).code).toBe(0);
 
   // The app's Snyk service, on the same cache, shows both tips without scanning.
   const adapters = snykAdapters(f.cacheRoot);

@@ -66,9 +66,9 @@ export function scanFindingsText(scan: Pick<SnykScanResult, "counts" | "partial"
 const exitOf = (scan: Pick<SnykScanResult, "counts" | "partial">): number =>
   scan.partial ? SCAN_FAILED : Object.values(scan.counts).some(count => count > 0) ? SCAN_FINDINGS : SCAN_CLEAN;
 
-/** Whether `--all` scans a repository: Snyk is on there, and it has branches to scan or some are named. */
-export const hasScans = (settings: Pick<SnykSettings, "enabled" | "autoScanBranches">, named: readonly string[]) =>
-  settings.enabled && (named.length > 0 || settings.autoScanBranches.length > 0);
+/** Whether `--all` scans a repository: Snyk is on there, and it has branches to scan. */
+export const hasScans = (settings: Pick<SnykSettings, "enabled" | "autoScanBranches">) =>
+  settings.enabled && settings.autoScanBranches.length > 0;
 
 /**
  * Scans several repositories one after the other, each under its path, and gives the worst exit code. One that throws
@@ -110,22 +110,18 @@ export interface ScanCommandPorts {
 }
 
 /**
- * Scans each named branch's tip (the branches set for automatic scans unless named) that has no cached scan, or a stale
- * one with Rescan stale on, as the app does when it opens. One line per branch, and the exit code: 0 clean, 1 with
- * findings, 2 when a scan failed or there was nothing to scan.
+ * Scans the tip of each branch set for automatic scans that has no cached scan, or a stale one with Rescan stale on, as
+ * the app does when it opens. One line per branch, and the exit code: 0 clean, 1 with findings, 2 when a scan failed or
+ * there was nothing to scan.
  */
-export async function runScanCommand(
-  ports: ScanCommandPorts,
-  request: { branches: readonly string[]; fetch: boolean },
-): Promise<number> {
+export async function runScanCommand(ports: ScanCommandPorts, request: { fetch: boolean }): Promise<number> {
   const { settings } = ports;
   if (!settings.enabled) {
     ports.print("Snyk is turned off for this repository. Turn it on in Menu → Providers.");
     return SCAN_FAILED;
   }
-  const names = request.branches.length > 0 ? request.branches : settings.autoScanBranches;
-  if (names.length === 0) {
-    ports.print("No branches to scan. Add them under Branches in Menu → Providers → Snyk, or name them with --branch.");
+  if (settings.autoScanBranches.length === 0) {
+    ports.print("No branches to scan. Add them under Branches in Menu → Providers → Snyk.");
     return SCAN_FAILED;
   }
   let exit = SCAN_CLEAN;
@@ -136,7 +132,7 @@ export async function runScanCommand(
       exit = SCAN_FAILED;
     }
   }
-  const targets = scanTargets(await ports.branches(), names);
+  const targets = scanTargets(await ports.branches(), settings.autoScanBranches);
   const width = Math.max(...targets.map(target => target.name.length));
   const token = async () => {
     const value = await ports.token.get(settings);

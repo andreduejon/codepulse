@@ -48,6 +48,9 @@ function scanOf(sha: string, counts: Partial<SnykScanResult["counts"]> = {}, ext
   } satisfies SnykScanResult;
 }
 
+/** Snyk's settings with these branches to scan. */
+const on = (...autoScanBranches: string[]) => ({ settings: { ...SETTINGS, autoScanBranches } });
+
 function harness(overrides: Partial<ScanCommandPorts> = {}, found: Record<string, SnykScanResult> = {}) {
   const lines: string[] = [];
   const cache = new Map(Object.entries(found));
@@ -102,35 +105,37 @@ test("a scan's text: clean, its counts from the most severe, and the projects a 
 describe("runScanCommand", () => {
   test("scans the branches set for automatic scans that have no scan: one aligned line each, 0 when clean", async () => {
     const h = harness();
-    expect(await runScanCommand(h.ports, { branches: [], fetch: false })).toBe(0);
+    expect(await runScanCommand(h.ports, { fetch: false })).toBe(0);
     expect(h.lines).toEqual(["main     aaaaaaa  clean", "develop  bbbbbbb  clean"]);
     expect(h.scanned.map(scan => scan.sha)).toEqual([A, B]);
   });
 
   test("a second run reads the cache and scans nothing", async () => {
     const h = harness();
-    await runScanCommand(h.ports, { branches: [], fetch: false });
+    await runScanCommand(h.ports, { fetch: false });
     h.scanned.length = 0;
     h.lines.length = 0;
-    expect(await runScanCommand(h.ports, { branches: [], fetch: false })).toBe(0);
+    expect(await runScanCommand(h.ports, { fetch: false })).toBe(0);
     expect(h.scanned).toEqual([]);
     expect(h.lines).toEqual(["main     aaaaaaa  clean", "develop  bbbbbbb  clean"]);
   });
 
   test("findings exit 1, a failed scan or a missing branch 2, and the others still scan", async () => {
+    const cached = { [A]: scanOf(A, { high: 3, medium: 1 }) };
+    const found = harness(on("main"), cached);
+    expect(await runScanCommand(found.ports, { fetch: false })).toBe(1);
+    expect(found.lines).toEqual(["main  aaaaaaa  3 high, 1 medium"]);
     const h = harness(
       {
+        ...on("origin/release", "gone", "develop"),
         scan: async options => {
           if (options.sha === C) throw new Error("Snyk returned unusable results.");
           return scanOf(options.sha);
         },
       },
-      { [A]: scanOf(A, { high: 3, medium: 1 }) },
+      cached,
     );
-    expect(await runScanCommand(h.ports, { branches: ["main"], fetch: false })).toBe(1);
-    expect(h.lines).toEqual(["main  aaaaaaa  3 high, 1 medium"]);
-    h.lines.length = 0;
-    expect(await runScanCommand(h.ports, { branches: ["origin/release", "gone", "develop"], fetch: false })).toBe(2);
+    expect(await runScanCommand(h.ports, { fetch: false })).toBe(2);
     expect(h.lines).toEqual([
       "origin/release  ccccccc  scan failed: Snyk returned unusable results",
       "gone                     no such branch",
@@ -139,31 +144,32 @@ describe("runScanCommand", () => {
   });
 
   test("a partial scan exits 2: what it left out may have findings", async () => {
-    const h = harness({}, { [A]: scanOf(A, {}, { partial: true, failedProjects: 1 }) });
-    expect(await runScanCommand(h.ports, { branches: ["main"], fetch: false })).toBe(2);
+    const h = harness(on("main"), { [A]: scanOf(A, {}, { partial: true, failedProjects: 1 }) });
+    expect(await runScanCommand(h.ports, { fetch: false })).toBe(2);
     expect(h.lines).toEqual(["main  aaaaaaa  clean, 1 project could not be scanned"]);
   });
 
   test("a stale scan is scanned again with Rescan stale on, and kept when the rescan comes back partial", async () => {
     const stale = scanOf(A, { low: 2 }, { scannedAt: new Date(NOW - 8 * DAY).toISOString() });
-    const h = harness({}, { [A]: stale });
-    await runScanCommand(h.ports, { branches: ["main"], fetch: false });
+    const h = harness(on("main"), { [A]: stale });
+    await runScanCommand(h.ports, { fetch: false });
     expect(h.scanned).toEqual([{ sha: A, force: true }]);
     expect(h.lines).toEqual(["main  aaaaaaa  clean"]);
 
     const kept = harness(
       {
+        ...on("main"),
         scan: async () => {
           throw new ProviderError(SNYK_BANNER.partialRescan, "partial");
         },
       },
       { [A]: stale },
     );
-    expect(await runScanCommand(kept.ports, { branches: ["main"], fetch: false })).toBe(1);
+    expect(await runScanCommand(kept.ports, { fetch: false })).toBe(1);
     expect(kept.lines).toEqual(["main  aaaaaaa  2 low"]);
 
-    const off = harness({ settings: { ...SETTINGS, rescanStale: false } }, { [A]: stale });
-    await runScanCommand(off.ports, { branches: ["main"], fetch: false });
+    const off = harness({ settings: { ...on("main").settings, rescanStale: false } }, { [A]: stale });
+    await runScanCommand(off.ports, { fetch: false });
     expect(off.scanned).toEqual([]);
   });
 
@@ -173,7 +179,7 @@ describe("runScanCommand", () => {
       await options.token?.();
       throw new Error("unreachable");
     };
-    expect(await runScanCommand(h.ports, { branches: [], fetch: false })).toBe(2);
+    expect(await runScanCommand(h.ports, { fetch: false })).toBe(2);
     expect(h.lines).toEqual([
       "main     aaaaaaa  clean",
       "develop  bbbbbbb  scan failed: Snyk unavailable. Missing SNYK_TOKEN",
@@ -182,11 +188,12 @@ describe("runScanCommand", () => {
 
   test("a cache that can't be read scans nothing: each scan can cost a Snyk test", async () => {
     const h = harness({
+      ...on("main"),
       readCache: async () => {
         throw new Error("database is locked");
       },
     });
-    expect(await runScanCommand(h.ports, { branches: ["main"], fetch: false })).toBe(2);
+    expect(await runScanCommand(h.ports, { fetch: false })).toBe(2);
     expect(h.scanned).toEqual([]);
     expect(h.lines).toEqual(["main  aaaaaaa  scan failed: database is locked"]);
   });
@@ -194,6 +201,7 @@ describe("runScanCommand", () => {
   test("--fetch fetches first, and a fetch that fails says so, scans the tips as they are and exits 2", async () => {
     const order: string[] = [];
     const h = harness({
+      ...on("main"),
       fetch: async () => {
         order.push("fetch");
         return { ok: false, error: "network" };
@@ -203,20 +211,20 @@ describe("runScanCommand", () => {
         return BRANCHES;
       },
     });
-    expect(await runScanCommand(h.ports, { branches: ["main"], fetch: true })).toBe(2);
+    expect(await runScanCommand(h.ports, { fetch: true })).toBe(2);
     expect(order).toEqual(["fetch", "branches"]);
     expect(h.lines).toEqual(["Fetch failed: network. Scanning the tips as they are.", "main  aaaaaaa  clean"]);
-    const quiet = harness();
-    await runScanCommand(quiet.ports, { branches: ["main"], fetch: false });
+    const quiet = harness(on("main"));
+    await runScanCommand(quiet.ports, { fetch: false });
     expect(quiet.lines).toEqual(["main  aaaaaaa  clean"]);
   });
 
-  test("Snyk turned off, or no branch set and none named: says why and exits 2", async () => {
+  test("Snyk turned off, or no branch set: says why and exits 2", async () => {
     const off = harness({ settings: { ...SETTINGS, enabled: false } });
-    expect(await runScanCommand(off.ports, { branches: ["main"], fetch: false })).toBe(2);
+    expect(await runScanCommand(off.ports, { fetch: false })).toBe(2);
     expect(off.lines).toEqual(["Snyk is turned off for this repository. Turn it on in Menu → Providers."]);
-    const none = harness({ settings: { ...SETTINGS, autoScanBranches: [] } });
-    expect(await runScanCommand(none.ports, { branches: [], fetch: false })).toBe(2);
+    const none = harness(on());
+    expect(await runScanCommand(none.ports, { fetch: false })).toBe(2);
     expect(none.lines[0]).toStartWith("No branches to scan.");
     expect(none.scanned).toEqual([]);
   });
@@ -239,10 +247,9 @@ describe("several repositories", () => {
     expect(await scanRepositories(["/c"], scan, print)).toBe(0);
   });
 
-  test("--all takes those with Snyk on and branches set or named", () => {
-    expect(hasScans(SETTINGS, [])).toBe(true);
-    expect(hasScans({ ...SETTINGS, enabled: false }, ["main"])).toBe(false);
-    expect(hasScans({ ...SETTINGS, autoScanBranches: [] }, [])).toBe(false);
-    expect(hasScans({ ...SETTINGS, autoScanBranches: [] }, ["main"])).toBe(true);
+  test("--all takes those with Snyk on and branches set", () => {
+    expect(hasScans(SETTINGS)).toBe(true);
+    expect(hasScans({ ...SETTINGS, enabled: false })).toBe(false);
+    expect(hasScans({ ...SETTINGS, autoScanBranches: [] })).toBe(false);
   });
 });
