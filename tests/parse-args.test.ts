@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
-import { parseArgs } from "../src/cli/parse-args";
+import { parseArgs, parseScanArgs } from "../src/cli/parse-args";
 
 /** Fake argv prefix: parseArgs slices from index 2. */
 const ARGV_PREFIX = ["node", "codepulse"];
@@ -79,5 +79,25 @@ describe("parseArgs", () => {
       expectParseArgsExit([...ARGV_PREFIX, flag], 1);
       lastExitCode = undefined;
     }
+  });
+});
+
+describe("parseScanArgs", () => {
+  test("a repository, branches named (repeatable, with or without =) and --fetch", () => {
+    expect(parseScanArgs(["repo", "--branch", "main", "--branch=feature/x", "--fetch"])).toEqual({
+      kind: "scan",
+      repoPath: resolve("repo"),
+      branches: ["main", "feature/x"],
+      fetch: true,
+    });
+    expect(parseScanArgs([])).toEqual({ kind: "scan", repoPath: process.cwd(), branches: [], fetch: false });
+  });
+
+  test("help, and what it can't read says why", () => {
+    expect(parseScanArgs(["--fetch", "-h"])).toEqual({ kind: "help" });
+    expect(parseScanArgs(["--branch"])).toEqual({ kind: "error", message: "--branch needs a branch name." });
+    expect(parseScanArgs(["--branch", "--fetch"])).toEqual({ kind: "error", message: "--branch needs a branch name." });
+    expect(parseScanArgs(["--all"])).toEqual({ kind: "error", message: "Unknown option: --all" });
+    expect(parseScanArgs(["a", "b"])).toEqual({ kind: "error", message: "One repository at a time: b is a second." });
   });
 });

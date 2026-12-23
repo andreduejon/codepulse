@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import packageJson from "../../package.json";
+import type { AnyProviderModule } from "../tui/providers/module";
 import { printHelp } from "./help";
 
 /**
@@ -18,7 +19,7 @@ export interface CliOptions {
  * Handles `--help` / `--version` internally (prints and exits).
  * Exits with code 1 on invalid input.
  */
-export function parseArgs(argv: string[]): CliOptions {
+export function parseArgs(argv: string[], providerModules: readonly AnyProviderModule[] = []): CliOptions {
   const args = argv.slice(2);
 
   let repoPath = process.cwd();
@@ -28,7 +29,7 @@ export function parseArgs(argv: string[]): CliOptions {
     switch (arg) {
       case "--help":
       case "-h":
-        printHelp();
+        printHelp(providerModules);
         process.exit(0);
         break;
       case "--version":
@@ -39,7 +40,7 @@ export function parseArgs(argv: string[]): CliOptions {
       default:
         if (arg.startsWith("-")) {
           console.error(`Unknown option: ${arg}`);
-          printHelp();
+          printHelp(providerModules);
           process.exit(1);
         } else {
           repoPath = resolve(arg);
@@ -48,4 +49,30 @@ export function parseArgs(argv: string[]): CliOptions {
   }
 
   return { repoPath };
+}
+
+/** `codepulse scan`'s arguments: what to scan, its help, or why they can't be read. */
+export type ScanArgs =
+  | { kind: "scan"; repoPath: string; branches: string[]; fetch: boolean }
+  | { kind: "help" }
+  | { kind: "error"; message: string };
+
+/** The arguments after `codepulse scan`: `[path] [--branch <name>]… [--fetch]`. */
+export function parseScanArgs(args: readonly string[]): ScanArgs {
+  let repoPath: string | null = null;
+  const branches: string[] = [];
+  let fetch = false;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] as string;
+    if (arg === "--help" || arg === "-h") return { kind: "help" };
+    if (arg === "--fetch") fetch = true;
+    else if (arg === "--branch" || arg.startsWith("--branch=")) {
+      const name = arg === "--branch" ? args[++i] : arg.slice("--branch=".length);
+      if (!name || name.startsWith("-")) return { kind: "error", message: "--branch needs a branch name." };
+      branches.push(name);
+    } else if (arg.startsWith("-")) return { kind: "error", message: `Unknown option: ${arg}` };
+    else if (repoPath !== null) return { kind: "error", message: `One repository at a time: ${arg} is a second.` };
+    else repoPath = resolve(arg);
+  }
+  return { kind: "scan", repoPath: repoPath ?? process.cwd(), branches, fetch };
 }

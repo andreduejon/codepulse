@@ -32,7 +32,7 @@ export async function startupProps(
   const all = portsFrom(ports, {}, plugins);
   const providerModules = modulesOf(plugins);
   const { settings, git, cacheStore, providers, system, dashboard } = all;
-  const cli = parseArgs(argv);
+  const cli = parseArgs(argv, providerModules);
   // The cache's repositories unused for a long time go, then what an older codepulse wrote moves into the compact
   // layout: the app runs it once its first frame is drawn (a full pass over the cache took 44 ms on a cache of 56 MB,
   // all before anything showed), and the move a few entries at a time.
