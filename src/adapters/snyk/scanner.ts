@@ -110,15 +110,16 @@ export async function killSnykProcessGroup(pid: number | undefined, signal: Node
 const SNYK_GROUP_GONE_MS = 1_000;
 
 /**
- * Until no process of a group is left. A kill is sent, not waited for: a descendant can still run (and write into the
- * scan's worktree) a few milliseconds after its leader has exited.
+ * Until no process of a killed group is left. A kill is sent, not waited for: a descendant can still run (and write
+ * into the scan's worktree) a few milliseconds after its leader has exited. One being started just then can miss the
+ * kill (macOS), so each check sends it again.
  */
 async function processGroupGone(pid: number | undefined): Promise<void> {
   if (!pid || process.platform === "win32") return;
   const deadline = performance.now() + SNYK_GROUP_GONE_MS;
   while (performance.now() < deadline) {
     try {
-      process.kill(-pid, 0);
+      process.kill(-pid, "SIGKILL");
     } catch {
       return;
     }

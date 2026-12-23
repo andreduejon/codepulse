@@ -82,6 +82,9 @@ All notable changes to this project will be documented in this file.
 - At 80 columns, hiding a provider on the Dashboard keeps the filter beside
   the modes and the repository's name whole. Before, the filter moved down
   and the name was cut to `…`.
+- On macOS, stopping a Git command or a Snyk scan always stops what it
+  started, such as an ssh waiting on a prompt. Before, a process being started
+  at that moment could be left running.
 - An error in a key handler, or in opening another repository, shows in
   Debug.
 
