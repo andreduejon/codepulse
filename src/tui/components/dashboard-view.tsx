@@ -129,7 +129,12 @@ export function DashboardView(
   });
 
   // Only the rows near the screen are mounted, each one line: the others take their height as empty space.
-  const rowWindow = useScrollWindow({ count: () => d.rows().length, screenHeight: () => dimensions().height });
+  // Fewer beyond the screen than the graph's: a Page Down (10) still finds its rows there, and each row is heavier.
+  const rowWindow = useScrollWindow({
+    count: () => d.rows().length,
+    screenHeight: () => dimensions().height,
+    overscan: 16,
+  });
   const shownRows = createMemo(() => {
     const { start, end } = rowWindow.range();
     return d.rows().slice(start, end);
@@ -215,6 +220,20 @@ export function DashboardView(
               const muted = () => (active() ? providerColors(t(), "dashboard", modules).bg : t().foregroundMuted);
               /** The selected row's text is bold: the Dashboard's rows are words, a whole row of them reads as one. */
               const strong = (text: string) => (active() ? <strong>{text}</strong> : text);
+              // Its handlers given one by one, not spread: a spread makes every prop of the box a reactive merge.
+              const click = onClick(() => {
+                if (props.mouseEnabled?.() === false || !selectable()) return;
+                // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
+                // double click opens it, as Enter.
+                d.select(index());
+                props.onRowClick?.();
+                if (isDoubleClick(row.kind === "event" ? row.event.id : row)) {
+                  // What it opens is on screen: the tooltip over it goes.
+                  hoverTip(null);
+                  props.onRowOpen?.();
+                }
+                dropRepeatSelection(renderer);
+              });
               return (
                 <box
                   flexDirection="row"
@@ -224,19 +243,9 @@ export function DashboardView(
                   backgroundColor={selectable() && lit() ? t().backgroundElement : undefined}
                   onMouseOver={() => setHovered(selectable() ? index() : null)}
                   onMouseOut={() => setHovered(null)}
-                  {...onClick(() => {
-                    if (props.mouseEnabled?.() === false || !selectable()) return;
-                    // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
-                    // double click opens it, as Enter.
-                    d.select(index());
-                    props.onRowClick?.();
-                    if (isDoubleClick(row.kind === "event" ? row.event.id : row)) {
-                      // What it opens is on screen: the tooltip over it goes.
-                      hoverTip(null);
-                      props.onRowOpen?.();
-                    }
-                    dropRepeatSelection(renderer);
-                  })}
+                  onMouseDown={click.onMouseDown}
+                  onMouseDrag={click.onMouseDrag}
+                  onMouseUp={click.onMouseUp}
                 >
                   <Switch>
                     <Match when={row.kind === "date" && row}>
@@ -283,6 +292,8 @@ export function DashboardView(
                         /** Its time's tooltip when its provider calls it too old to trust (a stale scan). */
                         const oldTip = () =>
                           props.staleEventTip?.(eventRow().event, (props.now ?? (() => clockNow("coarse")))()) ?? null;
+                        const showIn = badgeClick(index, props.onShowIn);
+                        const openInfo = badgeClick(index, props.onBranchClick, () => eventRow().event.branch);
                         return (
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the
@@ -320,7 +331,9 @@ export function DashboardView(
                                   setProviderHovered(null);
                                   hoverTip(null);
                                 }}
-                                {...badgeClick(index, props.onShowIn)}
+                                onMouseDown={showIn.onMouseDown}
+                                onMouseDrag={showIn.onMouseDrag}
+                                onMouseUp={showIn.onMouseUp}
                               >
                                 {` ${sourceLabel()} `}
                               </text>
@@ -360,7 +373,9 @@ export function DashboardView(
                                   setBranchHovered(null);
                                   hoverTip(null);
                                 }}
-                                {...badgeClick(index, props.onBranchClick, () => eventRow().event.branch)}
+                                onMouseDown={openInfo.onMouseDown}
+                                onMouseDrag={openInfo.onMouseDrag}
+                                onMouseUp={openInfo.onMouseUp}
                               >
                                 {eventRow().event.branch
                                   ? ` ${cutBranch(eventRow().event.branch ?? "", longestBranch())} `
