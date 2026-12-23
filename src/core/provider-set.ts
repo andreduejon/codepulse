@@ -89,10 +89,11 @@ export interface ProviderSet {
   hasWorkingTree: (view: string) => boolean;
   /**
    * Each provider's stored Dashboard events for an app: the Dashboard's sources. `sectionOf` gives an app's section of a
-   * provider (by its key), when the caller knows the settings.
+   * provider (by its key), when the caller knows the settings. With `on`, only those providers' (by their ids).
    */
   storedEvents: (
     sectionOf?: (app: string, key: string) => unknown,
+    on?: ReadonlySet<string>,
   ) => readonly ((app: string) => Promise<DashboardEvent[]>)[];
   /** A provider's adapters, typed by its definition. */
   adapters: <Adapters, Settings extends SettingsSection>(
@@ -151,9 +152,9 @@ export function createProviderSet(entries: readonly ProviderEntry[]): ProviderSe
     },
     isProvider: view => byId.has(view),
     hasWorkingTree: view => get(view)?.workingTree === true,
-    storedEvents: sectionOf =>
+    storedEvents: (sectionOf, on) =>
       entries.flatMap(({ definition, adapters }) =>
-        definition.storedEvents
+        definition.storedEvents && (!on || on.has(definition.id))
           ? [
               (app: string) =>
                 definition.storedEvents?.(

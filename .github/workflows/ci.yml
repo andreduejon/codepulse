@@ -59,7 +59,7 @@ jobs:
       matrix:
         # The release builds on these six and doesn't test again (scripts/ci-gate.ts): every pull request meets the
         # slowest runner (Windows ARM64), not the tag.
-        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest, windows-11-arm]
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-26, macos-26-intel, windows-latest, windows-11-arm]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -121,7 +121,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-15, macos-15-intel, windows-latest, windows-11-arm]
+        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-26, macos-26-intel, windows-latest, windows-11-arm]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7

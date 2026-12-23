@@ -37,7 +37,7 @@ const gitCacheByPort = new WeakMap<GitPort, ReadonlyMap<string, RepoGitCache>>()
  * The app's Git with its reads kept (`RepoGitCache`). Only what a whole read gave is kept. A read that was cancelled (a
  * reload that took over) or failed (a time-out) answers like a repository without it: the checked-out branch for the
  * main branch, a walk without branches, no walk or an unresolved ref. So none of those is kept, and the next read asks
- * Git again: the cost is two Git reads for a repository without origin/HEAD, as before the cache.
+ * Git again. A repository Git says has no origin/HEAD (`MainBranch.known`) keeps its checked-out branch.
  */
 export async function cachedDashboardGit(app: string, git: GitPort): Promise<DashboardGit> {
   const fingerprint = await git.repoFingerprint?.(app).catch(() => null);
@@ -52,7 +52,7 @@ export async function cachedDashboardGit(app: string, git: GitPort): Promise<Das
     getMainBranch: async (repo, signal) => {
       if (repo === app && active.mainBranch) return active.mainBranch;
       const result = await git.getMainBranch(repo, signal);
-      if (result.ref !== "HEAD" && keeps(repo, signal)) active.mainBranch = result;
+      if ((result.ref !== "HEAD" || result.known) && keeps(repo, signal)) active.mainBranch = result;
       return result;
     },
     getMainBranchCommits: (repo, branch, since, signal) => git.getMainBranchCommits(repo, branch, since, signal),
@@ -75,7 +75,8 @@ export async function cachedDashboardGit(app: string, git: GitPort): Promise<Das
 /**
  * One app's events since the window starts: the commits on its main branch, and the finished runs, builds and scans
  * its provider caches hold. Nothing is fetched: the caches are as fresh as the last time the app was open. With the
- * settings, each provider leaves out what the app no longer follows (a Sonar project forgotten).
+ * settings, each provider leaves out what the app no longer follows (a Sonar project forgotten). A provider turned off
+ * (not in `options.sources`) is not read.
  */
 export async function loadAppEvents(
   app: string,
@@ -94,7 +95,10 @@ export async function loadAppEvents(
       }
     : undefined;
   const dashboardGit = await cachedDashboardGit(app, git);
-  return readAppEvents(app, options, { git: dashboardGit, sources: providers.storedEvents(sectionOf) });
+  return readAppEvents(app, options, {
+    git: dashboardGit,
+    sources: providers.storedEvents(sectionOf, options.sources),
+  });
 }
 
 /** An event's commit as the app's repository knows it; null when it does not (a commit only CI saw). */

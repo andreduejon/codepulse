@@ -41,6 +41,8 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
   Git has read them again: a tip may have moved meanwhile, and an automatic scan still queued is asked again only if Git's read still wants it. A cache that can't be read (said
   in Debug) starts no automatic scan: it isn't taken for a missing one.
   Manual **Scan commit** / **Rescan commit** still run from details.
+- `codepulse scan` scans the same tips without opening codepulse, from cron,
+  `launchd` or Task Scheduler, into the same cache, for one repository or with `--all` for every one ([usage guide](../usage.md#scans-without-opening-codepulse)).
 - Scans include development dependencies (`--dev`) and run sequentially in
   detached temporary Git worktrees. Current checkout remains unchanged.
 

@@ -188,7 +188,12 @@ async function launch() {
       options.actions.setGraphRows(buildGraph([commit]));
       options.actions.setCurrentBranch("main");
       options.actions.setLoading(false);
-      return { loadData: async () => {}, loadMoreData: async () => {}, handleFetch: async () => {} };
+      return {
+        loadData: async () => {},
+        loadMoreData: async () => {},
+        readAhead: () => {},
+        handleFetch: async () => {},
+      };
     }),
   ];
   cleanup.push(() => {

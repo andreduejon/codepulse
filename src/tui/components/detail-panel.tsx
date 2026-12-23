@@ -349,6 +349,7 @@ export default function DetailPanel(props: Readonly<DetailPanelProps>) {
               navRef={props.navRef}
               providers={props.providers}
               memory={props.memory}
+              scrollbox={() => scrollbox}
             />
           </Show>
         </box>

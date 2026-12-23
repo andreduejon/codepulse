@@ -506,7 +506,7 @@ export const GOLDEN_PLAYS: readonly GoldenPlay[] = [
         'click:▴ wait:"commits" shot:opened',
         'tab wait:"PR #124" shot:github',
         'click:Dashboard wait:"58 events" shot:dashboard',
-        'click:▾ wait:▴ wait:"02. Mar 2026 09:00" shot:dashboard-closed',
+        'click:▾ wait:▴ wait:"02. Mar 2026 09:29" shot:dashboard-closed',
         'tab wait:"health endpoint" size:120x24 wait:"Author" shot:low-wide',
         // The cache screen's sizes change from run to run: checked, not kept.
         'size:80x20 : type:cache enter wait:"a reset all" absent:"██████▌"',

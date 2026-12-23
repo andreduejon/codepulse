@@ -2,7 +2,7 @@
  * Where the command bar puts what it shows, worked out from the widths alone: one row for the modes and the providers
  * when the bar is wide, else the modes on a row of their own; whether the count (and the Dashboard's filter) goes up
  * beside them; how long a branch badge's name may be; which projects fit the project row; and whether the Dashboard's
- * count has room to say what came in since it was last left. Nothing here draws.
+ * count has room for its total and to say what came in since it was last left. Nothing here draws.
  */
 import { DASHBOARD_MODES } from "../../core/dashboard-settings";
 import { filterBadgeLabel } from "../utils/command-bar-utils";
@@ -22,6 +22,8 @@ export interface CommandBarLayoutInput {
   pathFilter: string | null;
   /** The count's text: the commits (`12 commits`) or the Dashboard's events (`20 / 23 events`). */
   count: string;
+  /** The Dashboard's count without its total (`20 events`) while some are hidden: it gives way to the filter. */
+  countWithoutTotal?: string;
   /** After the Dashboard's count, what came in since it was last left (` · 3 new, 1 failed`); empty when nothing did. */
   since: string;
   /** The Dashboard's filter term, empty when it filters nothing. */
@@ -43,6 +45,8 @@ export interface CommandBarLayout {
   countBesideModes: boolean;
   /** The Dashboard's filter goes up with the count. */
   filterBesideModes: boolean;
+  /** The Dashboard's count reads `countWithoutTotal`: with its total the filter would leave the modes' row. */
+  totalGivesWay: boolean;
   /** The Dashboard's filter badge as shown: `filter` alone where its term would take the projects' room. */
   filterLabel: string;
   /** The term gave way: the badge reads `filter`, its tooltip has the term. */
@@ -67,7 +71,11 @@ const FILTER_ALONE_WIDTH = "filter".length + 3;
 export function commandBarLayout(input: CommandBarLayoutInput): CommandBarLayout {
   const without = layoutOf(input);
   if (!input.since) return { ...without, sinceShown: false };
-  const whole = layoutOf({ ...input, count: input.count + input.since });
+  const whole = layoutOf({
+    ...input,
+    count: input.count + input.since,
+    countWithoutTotal: input.countWithoutTotal && input.countWithoutTotal + input.since,
+  });
   // It gives way only to the open project's name: where with it the name is hidden or cut, and without it more shows.
   const name = cellWidth(input.projects[input.current] ?? "");
   const shown = (layout: Omit<CommandBarLayout, "sinceShown">) => {
@@ -94,9 +102,18 @@ function layoutOf(input: CommandBarLayoutInput): Omit<CommandBarLayout, "sinceSh
   const modesWidth = modeLabels.reduce((w, l) => w + cellWidth(l), Math.max(0, modeLabels.length - 1));
   /** The room right of the modes, in the narrow layout where they have a row of their own. */
   const besideModes = width - modesWidth - 2;
-  const countWidth = input.count.length + 2;
   const fullFilterLabel = filterBadgeLabel("filter", input.filter).trim();
   const fullFilterWidth = dashboard ? cellWidth(fullFilterLabel) + 3 : 0;
+  // The total gives way where the filter would leave the modes' row for the projects' (`53 events` is never wider than
+  // the count with nothing hidden): hiding a provider or changing the mode moves nothing.
+  const filterFitsWith = (count: string) => besideModes >= count.length + 2 + fullFilterWidth;
+  const totalGivesWay =
+    dashboard &&
+    !wide &&
+    !!input.countWithoutTotal &&
+    !filterFitsWith(input.count) &&
+    filterFitsWith(input.countWithoutTotal);
+  const countWidth = (totalGivesWay ? (input.countWithoutTotal ?? "") : input.count).length + 2;
   // The count counts what the modes' filters show, and stays in one place between Git and the Dashboard.
   const countBesideModes = !wide && besideModes >= countWidth;
   const filterBesideModes = dashboard && countBesideModes && besideModes >= countWidth + fullFilterWidth;
@@ -147,6 +164,7 @@ function layoutOf(input: CommandBarLayoutInput): Omit<CommandBarLayout, "sinceSh
     wide,
     countBesideModes,
     filterBesideModes,
+    totalGivesWay,
     filterLabel,
     filterShort,
     branchMaxLength: Math.max(8, Math.floor(branchRoom / badges)),

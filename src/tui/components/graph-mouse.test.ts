@@ -267,6 +267,30 @@ test("a failed history page waits for the cursor to move before trying again", a
   );
 });
 
+test("within half a page of the end the next page is read ahead; at the end it is asked for", async () => {
+  const asked: string[] = [];
+  await withSetup(
+    await mountGraph({
+      commits: chain(120),
+      init: app => app.actions.setHasMore(true),
+      props: { onLoadMore: () => asked.push("load"), onReadAhead: () => asked.push("ahead") },
+    }),
+    async d => {
+      await settle();
+      // A page is 100 rows here: 69 rows from the end, nothing is read.
+      d.app.actions.setCursorIndex(50);
+      await settle();
+      expect(asked).toEqual([]);
+      d.app.actions.setCursorIndex(70);
+      await settle();
+      expect(asked).toEqual(["ahead"]);
+      d.app.actions.setCursorIndex(115);
+      await settle();
+      expect(asked).toEqual(["ahead", "load"]);
+    },
+  );
+});
+
 async function renderRefRow(
   refs: Commit["refs"],
   options: {

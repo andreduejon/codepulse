@@ -8,12 +8,23 @@
 import type { KeyEvent } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
 import { onCleanup, onMount } from "solid-js";
+import { debugError } from "../../core/banner";
 
 export type KeyHandler = (event: KeyEvent) => void;
 
 interface Registration {
   handler: KeyHandler;
   modal: boolean;
+  modifiedKeys: readonly string[];
+}
+
+/**
+ * A letter, digit or sign held with Ctrl, Alt or Option is another key (`ctrl+f`, `alt+f`), never the bare one: it
+ * reaches only a handler that names it. Null for any other key, an arrow, Enter or Esc with a modifier included.
+ */
+function modifiedKey(event: KeyEvent): string | null {
+  if (event.name.length !== 1 || !(event.ctrl || event.meta || event.option)) return null;
+  return `${event.ctrl ? "ctrl+" : ""}${event.meta || event.option ? "alt+" : ""}${event.name}`;
 }
 
 interface KeyDispatcher {
@@ -31,19 +42,22 @@ function dispatcherFor(renderer: ReturnType<typeof useRenderer>): KeyDispatcher 
   if (existing) return existing;
   const dispatcher: KeyDispatcher = { registrations: [], watches: [] };
   renderer.keyInput.on("keypress", (event: KeyEvent) => {
+    const modified = modifiedKey(event);
     for (const watch of [...dispatcher.watches]) {
       try {
         watch(event);
       } catch (error) {
-        console.error("[keys] Error in a key watch:", error);
+        debugError("error", error);
       }
     }
     for (const registration of [...dispatcher.registrations].reverse()) {
       if (!dispatcher.registrations.includes(registration)) continue;
-      try {
-        registration.handler(event);
-      } catch (error) {
-        console.error("[keys] Error in a key handler:", error);
+      if (modified === null || registration.modifiedKeys.includes(modified)) {
+        try {
+          registration.handler(event);
+        } catch (error) {
+          debugError("error", error);
+        }
       }
       if (registration.modal || event.propagationStopped) return;
     }
@@ -54,11 +68,19 @@ function dispatcherFor(renderer: ReturnType<typeof useRenderer>): KeyDispatcher 
 
 /**
  * Handles keys while the calling component is mounted, in place of OpenTUI's `useKeyboard`. `modal`: the handlers
- * mounted before it (the app's, beneath a dialog) see no key while it is.
+ * mounted before it (the app's, beneath a dialog) see no key while it is. `modifiedKeys`: the letters held with Ctrl,
+ * Alt or Option it handles (`ctrl+f`), as `modifiedKey` names them. It sees no other.
  */
-export function useKeys(handler: KeyHandler, options: { modal?: boolean } = {}): void {
+export function useKeys(
+  handler: KeyHandler,
+  options: { modal?: boolean; modifiedKeys?: readonly string[] } = {},
+): void {
   const renderer = useRenderer();
-  const registration: Registration = { handler, modal: options.modal ?? false };
+  const registration: Registration = {
+    handler,
+    modal: options.modal ?? false,
+    modifiedKeys: options.modifiedKeys ?? [],
+  };
   onMount(() => dispatcherFor(renderer).registrations.push(registration));
   onCleanup(() => {
     const registrations = dispatcherFor(renderer).registrations;
@@ -68,8 +90,8 @@ export function useKeys(handler: KeyHandler, options: { modal?: boolean } = {}):
 }
 
 /** Keys for a dialog or a screen: nothing beneath it (the app's keys) sees a key while it is open. */
-export function useModalKeys(handler: KeyHandler): void {
-  useKeys(handler, { modal: true });
+export function useModalKeys(handler: KeyHandler, options: { modifiedKeys?: readonly string[] } = {}): void {
+  useKeys(handler, { ...options, modal: true });
 }
 
 /**

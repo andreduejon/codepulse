@@ -15,14 +15,23 @@ import { runGit } from "./repo-git";
  */
 let folders = new Map<string, Promise<{ gitDir: string; commonDir: string } | null>>();
 
-function gitFolders(repoPath: string) {
+/** Git's answer to `--git-dir --git-common-dir` (one per line) for `cwd`: both folders, or null. */
+export function gitFoldersOf(cwd: string, lines: string[]): { gitDir: string; commonDir: string } | null {
+  const [gitDir, commonDir] = lines;
+  return gitDir && commonDir ? { gitDir: resolve(cwd, gitDir), commonDir: resolve(cwd, commonDir) } : null;
+}
+
+/** A repository's Git folders read with another question (its root at startup): no Git process of their own. */
+export function knowGitFolders(repoPath: string, dirs: { gitDir: string; commonDir: string }): void {
+  if (!folders.has(repoPath)) folders = rememberRecent(folders, repoPath, Promise.resolve(dirs), RECENT_APPS);
+}
+
+export function gitFolders(repoPath: string) {
   let known = folders.get(repoPath);
   if (!known) {
-    known = runGit(repoPath, ["rev-parse", "--git-dir", "--git-common-dir"]).then(({ stdout, exitCode }) => {
-      const [gitDir, commonDir] = stdout.trim().split(/\r?\n/);
-      if (exitCode !== 0 || !gitDir || !commonDir) return null;
-      return { gitDir: resolve(repoPath, gitDir), commonDir: resolve(repoPath, commonDir) };
-    });
+    known = runGit(repoPath, ["rev-parse", "--git-dir", "--git-common-dir"]).then(({ stdout, exitCode }) =>
+      exitCode === 0 ? gitFoldersOf(repoPath, stdout.trim().split(/\r?\n/)) : null,
+    );
     // A failed read is asked again next time (a repository still being cloned).
     known.then(result => result === null && folders.delete(repoPath)).catch(() => folders.delete(repoPath));
     folders = rememberRecent(folders, repoPath, known, RECENT_APPS);

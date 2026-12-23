@@ -362,47 +362,50 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     }
   };
 
-  useModalKeys(e => {
-    if (e.eventType === "release") return;
-    const idx = selectedItemIndex();
-    const selected = idx == null ? undefined : activeItems()[idx];
-    if (editingIdx() != null && selected?.kind === "editable" && selected.fullWidth) {
-      if (e.name === "escape" || e.name === "up" || e.name === "down") {
+  useModalKeys(
+    e => {
+      if (e.eventType === "release") return;
+      const idx = selectedItemIndex();
+      const selected = idx == null ? undefined : activeItems()[idx];
+      if (editingIdx() != null && selected?.kind === "editable" && selected.fullWidth) {
+        if (e.name === "escape" || e.name === "up" || e.name === "down") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.name === "escape") cancelEdit();
+          else {
+            saveEdit();
+            moveCursor(e.name === "up" ? -1 : 1);
+          }
+          return;
+        }
+      }
+      // Quit, unless a field is being edited: there `q` is typed like any other letter.
+      if (e.name === "q" && editingIdx() == null) {
         e.preventDefault();
         e.stopPropagation();
-        if (e.name === "escape") cancelEdit();
-        else {
-          saveEdit();
-          moveCursor(e.name === "up" ? -1 : 1);
-        }
+        quit();
         return;
       }
-    }
-    // Quit, unless a field is being edited: there `q` is typed like any other letter.
-    if (e.name === "q" && editingIdx() == null) {
-      e.preventDefault();
-      e.stopPropagation();
-      quit();
-      return;
-    }
-    // Nothing selected (a tab without rows to select) still has Esc, the tabs and the arrows.
-    const decision = routeMenuKey({
-      mode: editingIdx() == null ? "normal" : "token-edit",
-      keyName: e.name,
-      shift: e.shift,
-      ctrl: e.ctrl,
-      meta: e.meta,
-      option: e.option,
-      selectedKind:
-        selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
-      multiline: selected?.kind === "editable" && !!selected.multiline,
-    });
-    if (decision.consume) {
-      e.preventDefault();
-      e.stopPropagation();
-      runMenuAction(decision.action, e.shift);
-    }
-  });
+      // Nothing selected (a tab without rows to select) still has Esc, the tabs and the arrows.
+      const decision = routeMenuKey({
+        mode: editingIdx() == null ? "normal" : "token-edit",
+        keyName: e.name,
+        shift: e.shift,
+        ctrl: e.ctrl,
+        meta: e.meta,
+        option: e.option,
+        selectedKind:
+          selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
+        multiline: selected?.kind === "editable" && !!selected.multiline,
+      });
+      if (decision.consume) {
+        e.preventDefault();
+        e.stopPropagation();
+        runMenuAction(decision.action, e.shift);
+      }
+    },
+    { modifiedKeys: ["ctrl+f"] },
+  );
 
   // ── Scrollbox ref and auto-scroll into view ──────────────────────
   let scrollboxRef: ScrollBoxRenderable | undefined;
@@ -421,9 +424,14 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
       const now = untrack(selectedRef);
       return !scrollboxRef || !now || scrollElementIntoView(scrollboxRef, now, 0);
     });
+  // Only as the cursor or the tab moves: rows built again in the background (the requirements coming in, a setting
+  // changed) leave the list where the wheel put it.
+  let scrolledTo = "";
   createEffect(() => {
     const ref = selectedRef();
-    if (!scrollboxRef || !ref) return;
+    const where = `${activeTab()} ${selectedItemIndex()}`;
+    if (!scrollboxRef || !ref || where === scrolledTo) return;
+    scrolledTo = where;
     scrollIndexedItemIntoView(scrollboxRef, [ref], 0);
     showSelected();
   });
@@ -586,6 +594,8 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
           verticalScrollbarOptions={{ visible: false }}
           // The wheel over the Menu moves its rows: an open list would stay behind, away from its row. It closes.
           onMouseScroll={() => {
+            // The cursor's row still waiting to be shown (the tab just opened) would take the wheel's turn back.
+            if (selectedSchedule.scrollTimer) clearTimeout(selectedSchedule.scrollTimer);
             const editing = editingIdx();
             if (editing != null && activeItems()[editing]?.kind === "select") cancelEdit();
           }}

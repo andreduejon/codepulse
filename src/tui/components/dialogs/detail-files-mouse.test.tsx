@@ -11,6 +11,7 @@ import {
 import { assertHoverAndRightClick, assertSidebarReadOnly, mountDetail } from "../../../testing/detail-harness";
 import { makeCommitDetail } from "../../../testing/fixtures";
 import { descendants, rgba, withSetup } from "../../../testing/ui-harness";
+import { eventually } from "../../../testing/wait";
 import { buildDiffTarget } from "../../utils/diff-target";
 
 // Input order deliberately differs from tree order: diff navigation uses the original list.
@@ -21,9 +22,12 @@ const files: FileChange[] = [
   { path: "docs/deep/readme.md", status: "A", additions: 9, deletions: 0 },
 ];
 
-async function renderFiles(source: DiffSource = "commit", compact = true, many = false) {
+async function renderFiles(source: DiffSource = "commit", compact = true, many: boolean | number = false) {
   const committedFiles = many
-    ? Array.from({ length: 40 }, (_, i) => ({ ...files[2], path: `file-${String(i).padStart(3, "0")}.ts` }))
+    ? Array.from({ length: many === true ? 40 : many }, (_, i) => ({
+        ...files[2],
+        path: `file-${String(i).padStart(3, "0")}.ts`,
+      }))
     : files;
   const working: UncommittedDetail = {
     staged: files.map(file => ({ ...file })),
@@ -172,6 +176,38 @@ test("native wheel over file rows scrolls without activating or moving the detai
     expect(d.state.detailCursorIndex()).toBe(0);
     expect(d.state.detailActiveTab()).toBe("files");
     expect(d.onOpenDiff).not.toHaveBeenCalled();
+  });
+});
+
+test("a commit's hundreds of files mount the rows near the screen, and keys, the wheel and the mouse reach each one", async () => {
+  await withSetup(await renderFiles("commit", true, 300), async d => {
+    const mounted = () =>
+      descendants(d.renderer.root).filter(n => n instanceof TextRenderable && /^file-\d+/.test(n.plainText));
+    expect(mounted().length).toBeGreaterThan(0);
+    expect(mounted().length).toBeLessThan(150);
+    await d.key("g", { shift: true });
+    expect(d.state.detailCursorIndex()).toBe(299);
+    expect(d.frame()).toContain("file-299.ts");
+    await d.key("g");
+    for (let i = 0; i < 45; i++) await d.key("j");
+    expect(d.frame()).toContain("file-045.ts");
+    expect(d.state.detailActiveTab()).toBe("files");
+    // The wheel far down, a click there; the wheel back up, and a key brings the cursor's row back.
+    d.scrollbox.scrollTo(200);
+    await d.flush();
+    await d.click("file-210.ts");
+    expect(d.state.detailCursorIndex()).toBe(210);
+    expect(d.onOpenDiff).toHaveBeenLastCalledWith(expect.objectContaining({ filePath: "file-210.ts" }));
+    d.scrollbox.scrollTo(0);
+    await d.flush();
+    expect(d.frame()).not.toContain("file-210.ts");
+    await d.key("j");
+    expect(d.state.detailCursorIndex()).toBe(211);
+    await eventually(async () => {
+      await d.flush();
+      expect(d.frame()).toContain("file-211.ts");
+    });
+    expect(mounted().length).toBeLessThan(150);
   });
 });
 

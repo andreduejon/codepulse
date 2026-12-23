@@ -3,10 +3,18 @@ import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
 import { type DashboardEvent, isDashboardProblem } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
-import { useProviderModules } from "../context/provider-modules";
-import { branchColumnWidth, branchMax, cutBranch } from "../dashboard/layout";
+import { moduleOf, useProviderModules } from "../context/provider-modules";
+import {
+  BRANCH_MAX,
+  branchColumnWidth,
+  branchMax,
+  cutBranch,
+  eventsOnTwoRows,
+  TIME_COL_WIDTH,
+} from "../dashboard/layout";
 import { eventSourceName } from "../dashboard/legend";
 import type { DashboardState } from "../dashboard/use-dashboard";
+import { graphPanelWidth } from "../graph/column-budget";
 import { getColorForColumn } from "../graph/render";
 import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
@@ -22,9 +30,6 @@ import { uiName } from "../utils/ui-name";
 import { DashboardEventText } from "./dashboard-event-text";
 import { cutTo, FitText } from "./fit-text";
 import { type HoverTipContent, useHoverTip } from "./hover-tip";
-
-/** Width of the Time column: `09:05` and its padding. */
-const TIME_COL_WIDTH = 7;
 
 /** When the Dashboard was last left, as its line says it: `16:40` today, `Fri 16:40` within a week, else with its date. */
 export function seenLabel(time: number, now: number = clockNow("day")): string {
@@ -127,9 +132,24 @@ export function DashboardView(
     for (const event of d.allEvents()) longest = Math.max(longest, eventSourceName(event, modules).length + 2);
     return longest + 2;
   });
+  /** An event's text too short beside the other columns: its branch and commit go on a second row under it. */
+  const twoRows = createMemo(() =>
+    eventsOnTwoRows(graphPanelWidth(dimensions().width), providerWidth(), branchWidth()),
+  );
+  /** Where an event's text starts: the day's and the seen line's label start there too. */
+  const eventStart = () => providerWidth() + (twoRows() ? 0 : branchWidth() + 3);
+  /** The longest branch shown whole: under its event, as long as in a wide terminal. */
+  const branchCut = () => (twoRows() ? BRANCH_MAX : longestBranch());
 
-  // Only the rows near the screen are mounted, each one line: the others take their height as empty space.
-  const rowWindow = useScrollWindow({ count: () => d.rows().length, screenHeight: () => dimensions().height });
+  // Only the rows near the screen are mounted, each one line (an event two on two rows): the others take their height
+  // as empty space. Fewer beyond the screen than the graph's: a Page Down (10) still finds its rows there, and each row
+  // is heavier.
+  const rowWindow = useScrollWindow({
+    heights: () => (twoRows() ? d.rows().map(row => (row.kind === "event" ? 2 : 1)) : null),
+    count: () => d.rows().length,
+    screenHeight: () => dimensions().height,
+    overscan: 16,
+  });
   const shownRows = createMemo(() => {
     const { start, end } = rowWindow.range();
     return d.rows().slice(start, end);
@@ -173,15 +193,19 @@ export function DashboardView(
         <box flexShrink={0} width={providerWidth()} paddingLeft={1}>
           {header("Provider")}
         </box>
-        <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1}>
-          {header("Branch")}
-        </box>
+        <Show when={!twoRows()}>
+          <box flexShrink={0} width={branchWidth() + 3} paddingLeft={1}>
+            {header("Branch")}
+          </box>
+        </Show>
         <box flexGrow={1} paddingLeft={1}>
           {header("Event")}
         </box>
-        <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1}>
-          {header("Commit")}
-        </box>
+        <Show when={!twoRows()}>
+          <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1}>
+            {header("Commit")}
+          </box>
+        </Show>
         <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
           {header("Time")}
         </box>
@@ -215,28 +239,32 @@ export function DashboardView(
               const muted = () => (active() ? providerColors(t(), "dashboard", modules).bg : t().foregroundMuted);
               /** The selected row's text is bold: the Dashboard's rows are words, a whole row of them reads as one. */
               const strong = (text: string) => (active() ? <strong>{text}</strong> : text);
+              // Its handlers given one by one, not spread: a spread makes every prop of the box a reactive merge.
+              const click = onClick(() => {
+                if (props.mouseEnabled?.() === false || !selectable()) return;
+                // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
+                // double click opens it, as Enter.
+                d.select(index());
+                props.onRowClick?.();
+                if (isDoubleClick(row.kind === "event" ? row.event.id : row)) {
+                  // What it opens is on screen: the tooltip over it goes.
+                  hoverTip(null);
+                  props.onRowOpen?.();
+                }
+                dropRepeatSelection(renderer);
+              });
               return (
                 <box
                   flexDirection="row"
                   width="100%"
-                  height={1}
+                  height={twoRows() && selectable() ? 2 : 1}
                   flexShrink={0}
                   backgroundColor={selectable() && lit() ? t().backgroundElement : undefined}
                   onMouseOver={() => setHovered(selectable() ? index() : null)}
                   onMouseOut={() => setHovered(null)}
-                  {...onClick(() => {
-                    if (props.mouseEnabled?.() === false || !selectable()) return;
-                    // Like the graph, a click only selects (the details' first row shows the event in the graph), and a
-                    // double click opens it, as Enter.
-                    d.select(index());
-                    props.onRowClick?.();
-                    if (isDoubleClick(row.kind === "event" ? row.event.id : row)) {
-                      // What it opens is on screen: the tooltip over it goes.
-                      hoverTip(null);
-                      props.onRowOpen?.();
-                    }
-                    dropRepeatSelection(renderer);
-                  })}
+                  onMouseDown={click.onMouseDown}
+                  onMouseDrag={click.onMouseDrag}
+                  onMouseUp={click.onMouseUp}
                 >
                   <Switch>
                     <Match when={row.kind === "date" && row}>
@@ -245,9 +273,7 @@ export function DashboardView(
                         // Branch and on to the end; the day starts where the events do.
                         <box flexDirection="row" flexGrow={1} minWidth={0}>
                           <text flexShrink={0} wrapMode="none" fg={t().foregroundMuted}>
-                            <span
-                              style={{ fg: t().border }}
-                            >{`${"─".repeat(providerWidth() + branchWidth() + 3)} `}</span>
+                            <span style={{ fg: t().border }}>{`${"─".repeat(eventStart())} `}</span>
                             {`${formatDayLabel(date().time, props.now?.())} `}
                           </text>
                           <box flexGrow={1} height={1} border={["top"]} borderStyle="single" borderColor={t().border} />
@@ -256,7 +282,7 @@ export function DashboardView(
                     </Match>
                     <Match when={row.kind === "seen" && row}>
                       {seen => {
-                        const dashes = () => providerWidth() + branchWidth() + 3;
+                        const dashes = eventStart;
                         const label = () => ` ↑ new since you last looked · ${seenLabel(seen().time, props.now?.())} `;
                         // As a day's row, in the theme's main colour: what came in since the Dashboard was last left
                         // is above it. Short of room, the dashes before the label give way, never the label.
@@ -283,6 +309,68 @@ export function DashboardView(
                         /** Its time's tooltip when its provider calls it too old to trust (a stale scan). */
                         const oldTip = () =>
                           props.staleEventTip?.(eventRow().event, (props.now ?? (() => clockNow("coarse")))()) ?? null;
+                        const showIn = badgeClick(index, props.onShowIn);
+                        const openInfo = badgeClick(index, props.onBranchClick, () => eventRow().event.branch);
+                        // Its badge in the graph while selected (its lane's color, the accent when the graph has none;
+                        // no padding, as the provider's), else a muted word where the badge's text is. One text either
+                        // way: 1000 rows stay light. A click opens the event's Info, as a branch badge in the graph
+                        // does: lighter under the mouse (a muted word brightens), whole there when it is cut, and
+                        // saying so.
+                        const branchText = () => (
+                          <text
+                            wrapMode="none"
+                            fg={
+                              active()
+                                ? t().background
+                                : branchHovered() === index()
+                                  ? t().foreground
+                                  : t().foregroundMuted
+                            }
+                            bg={
+                              eventRow().event.branch && active()
+                                ? branchHovered() === index()
+                                  ? hoverFill(laneFill(eventRow().event.branch ?? ""), t())
+                                  : laneFill(eventRow().event.branch ?? "")
+                                : undefined
+                            }
+                            onMouseOver={(over: MouseEvent) => {
+                              const branch = eventRow().event.branch;
+                              if (!branch || props.mouseEnabled?.() === false) return;
+                              setBranchHovered(index());
+                              hoverTip(over.target, {
+                                text: cutBranch(branch, branchCut()) !== branch ? branch : "",
+                                hint: `click to open the ${uiName("Info")} tab`,
+                              });
+                            }}
+                            onMouseOut={() => {
+                              setBranchHovered(null);
+                              hoverTip(null);
+                            }}
+                            onMouseDown={openInfo.onMouseDown}
+                            onMouseDrag={openInfo.onMouseDrag}
+                            onMouseUp={openInfo.onMouseUp}
+                          >
+                            {eventRow().event.branch
+                              ? ` ${cutBranch(eventRow().event.branch ?? "", branchCut())} `
+                              : ""}
+                          </text>
+                        );
+                        const eventCell = () => (
+                          <box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={1} paddingRight={2}>
+                            <DashboardEventText
+                              event={eventRow().event}
+                              color={active() ? providerColors(t(), "dashboard", modules).bg : undefined}
+                              bold={active()}
+                              muted={!active() && !isDashboardProblem(eventRow().event)}
+                              now={props.now?.()}
+                            />
+                          </box>
+                        );
+                        const commitText = () => (
+                          <text wrapMode="none" fg={muted()}>
+                            {strong(eventRow().event.sha.slice(0, 7))}
+                          </text>
+                        );
                         return (
                           <>
                             {/* Its tab's badge: in its colour while selected, else a muted word (its text where the
@@ -320,75 +408,57 @@ export function DashboardView(
                                   setProviderHovered(null);
                                   hoverTip(null);
                                 }}
-                                {...badgeClick(index, props.onShowIn)}
+                                onMouseDown={showIn.onMouseDown}
+                                onMouseDrag={showIn.onMouseDrag}
+                                onMouseUp={showIn.onMouseUp}
                               >
                                 {` ${sourceLabel()} `}
                               </text>
                             </box>
-                            <box flexShrink={0} width={branchWidth() + 3} overflow="hidden" flexDirection="row">
-                              {/* Its badge in the graph while selected (its lane's color, the accent when the graph has
-                                  none; no padding, as the provider's), else a muted word where the badge's text is. One
-                                  text either way: 1000 rows stay light. A click opens the event's Info, as a branch
-                                  badge in the graph does: lighter under the mouse (a muted word brightens), whole there
-                                  when it is cut, and saying so. */}
-                              <text
-                                wrapMode="none"
-                                fg={
-                                  active()
-                                    ? t().background
-                                    : branchHovered() === index()
-                                      ? t().foreground
-                                      : t().foregroundMuted
-                                }
-                                bg={
-                                  eventRow().event.branch && active()
-                                    ? branchHovered() === index()
-                                      ? hoverFill(laneFill(eventRow().event.branch ?? ""), t())
-                                      : laneFill(eventRow().event.branch ?? "")
-                                    : undefined
-                                }
-                                onMouseOver={(over: MouseEvent) => {
-                                  const branch = eventRow().event.branch;
-                                  if (!branch || props.mouseEnabled?.() === false) return;
-                                  setBranchHovered(index());
-                                  hoverTip(over.target, {
-                                    text: cutBranch(branch, longestBranch()) !== branch ? branch : "",
-                                    hint: `click to open the ${uiName("Info")} tab`,
-                                  });
-                                }}
-                                onMouseOut={() => {
-                                  setBranchHovered(null);
-                                  hoverTip(null);
-                                }}
-                                {...badgeClick(index, props.onBranchClick, () => eventRow().event.branch)}
-                              >
-                                {eventRow().event.branch
-                                  ? ` ${cutBranch(eventRow().event.branch ?? "", longestBranch())} `
-                                  : ""}
-                              </text>
-                            </box>
-                            <box flexGrow={1} flexShrink={1} minWidth={0} paddingLeft={1} paddingRight={2}>
-                              <DashboardEventText
-                                event={eventRow().event}
-                                color={active() ? providerColors(t(), "dashboard", modules).bg : undefined}
-                                bold={active()}
-                                muted={!active() && !isDashboardProblem(eventRow().event)}
-                                now={props.now?.()}
-                              />
-                            </box>
-                            <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
-                              <text wrapMode="none" fg={muted()}>
-                                {strong(eventRow().event.sha.slice(0, 7))}
-                              </text>
-                            </box>
+                            {/* On two rows the event has the room the Branch and Commit columns take, and they go under
+                                it: the branch where the event's text starts, the commit two columns after it. */}
+                            <Show
+                              when={twoRows()}
+                              fallback={
+                                <>
+                                  <box flexShrink={0} width={branchWidth() + 3} overflow="hidden" flexDirection="row">
+                                    {branchText()}
+                                  </box>
+                                  {eventCell()}
+                                  <box flexShrink={0} width={HASH_COL_WIDTH} paddingLeft={1} overflow="hidden">
+                                    {commitText()}
+                                  </box>
+                                </>
+                              }
+                            >
+                              <box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
+                                <box flexDirection="row" height={1}>
+                                  {eventCell()}
+                                </box>
+                                <box flexDirection="row" height={1} overflow="hidden">
+                                  <Show when={eventRow().event.branch}>{branchText()}</Show>
+                                  <box flexShrink={0} paddingLeft={1}>
+                                    {commitText()}
+                                  </box>
+                                </box>
+                              </box>
+                            </Show>
                             <box flexShrink={0} width={TIME_COL_WIDTH} paddingLeft={1}>
                               <text
                                 wrapMode="none"
                                 // A stale scan's time keeps the warning colour on every row, as a problem's mark does.
                                 fg={oldTip() ? t().warning : muted()}
-                                onMouseOver={(event: MouseEvent) =>
-                                  hoverTip(event.target, oldTip() ?? { text: formatDateTime(eventRow().event.time) })
-                                }
+                                onMouseOver={(event: MouseEvent) => {
+                                  const tip = oldTip() ?? { text: formatDateTime(eventRow().event.time) };
+                                  // A partial scan's `?` explained, as the graph's time says it.
+                                  const partial = eventRow().event.partial
+                                    ? moduleOf(modules, eventRow().event.source)?.partialTip
+                                    : undefined;
+                                  hoverTip(
+                                    event.target,
+                                    partial && "text" in tip ? { ...tip, text: `${tip.text}\n\n${partial}` } : tip,
+                                  );
+                                }}
                                 onMouseOut={() => hoverTip(null)}
                               >
                                 {strong(formatClock(eventRow().event.time))}

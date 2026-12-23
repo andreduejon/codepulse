@@ -10,6 +10,7 @@
 
 import { bannerOrFallback } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
+import { type Limit, limiter } from "../limited";
 import {
   createAuthFreeze,
   graphBranches,
@@ -158,7 +159,7 @@ export interface SonarServicePorts {
   onDataChange: () => void;
 }
 
-/** How many quality gates, branches, or branches' issues, are read at once. */
+/** How many quality gates, branches, branches' issues, or projects, are read at once. */
 const PARALLEL_GATES = 4;
 
 /**
@@ -176,23 +177,6 @@ async function inBatches<T, R>(items: readonly T[], limit: number, work: (item: 
     results.push(...(await Promise.all(items.slice(start, start + limit).map(work))));
   return results;
 }
-
-/** At most `size` of what it is given run at once, the rest waiting their turn: one limit shared by many callers. */
-function limiter(size: number) {
-  let active = 0;
-  const waiting: (() => void)[] = [];
-  return async <T>(work: () => Promise<T>): Promise<T> => {
-    if (active >= size) await new Promise<void>(resolve => waiting.push(resolve));
-    active++;
-    try {
-      return await work();
-    } finally {
-      active--;
-      waiting.shift()?.();
-    }
-  };
-}
-type Limit = ReturnType<typeof limiter>;
 
 const EMPTY_MEASURES: SonarMeasures = { ratings: {}, coverage: null, duplication: null, issues: {} };
 
@@ -329,9 +313,19 @@ export function createSonarService(ports: SonarServicePorts) {
     server: string,
     token: string,
     thorough: boolean,
-    gateLimit: Limit,
+    limits: { branches: Limit; gates: Limit },
     signal?: AbortSignal,
   ): Promise<ProjectRead> {
+    // Its branches and queue beside its name; the name's failure, waited for first, is still the one that counts.
+    const listing = Promise.all([
+      ports.api.branches(server, token, project.key, signal),
+      // The queue is extra: a project whose queue the token may not see still has its analyses.
+      ports.api.queue(server, token, project.key, signal).catch(error => {
+        if (failureOf(error) === "auth" || signal?.aborted) throw error;
+        return null;
+      }),
+    ]);
+    listing.catch(() => {});
     // Refused credentials are the fetch's failure; any other leaves the key as its name, asked again next time. Kept
     // with the rest of what the project gave, once the fetch is still current.
     const asked = store.projectNames.has(project.key)
@@ -341,14 +335,7 @@ export function createSonarService(ports: SonarServicePorts) {
           return null;
         });
     const name = asked ?? store.projectNames.get(project.key) ?? project.key;
-    const [branches, tasks] = await Promise.all([
-      ports.api.branches(server, token, project.key, signal),
-      // The queue is extra: a project whose queue the token may not see still has its analyses.
-      ports.api.queue(server, token, project.key, signal).catch(error => {
-        if (failureOf(error) === "auth" || signal?.aborted) throw error;
-        return null;
-      }),
-    ]);
+    const [branches, tasks] = await listing;
     const shown = graphBranches(app.graphRows());
     const read: ProjectRead = {
       ...(asked ? { name: asked } : {}),
@@ -362,26 +349,42 @@ export function createSonarService(ports: SonarServicePorts) {
       const id = `${project.key}\0${branch.name}`;
       return thorough || !store.branchRead.has(id) || store.branchRead.get(id) !== branch.analysisDate;
     });
-    // A few branches at once; each one read whole is kept, a failed one is the project's error and the branches after
-    // it wait for the next fetch (a server timing out isn't asked about every branch). A branch Sonar no longer has
-    // (deleted since it was listed) is no failure: it isn't listed next time.
-    for (let start = 0; start < toRead.length && !read.failure; start += PARALLEL_GATES) {
-      const results = await Promise.all(
-        toRead.slice(start, start + PARALLEL_GATES).map(branch =>
-          readBranch(project.key, name, branch, graphName(branch.name, shown), server, token, gateLimit, signal).then(
-            value => ({ value }),
-            (error: unknown) => ({ error }),
-          ),
+    // A few branches at once, of every project; each one read whole is kept, a failed one is the project's error and
+    // its branches not yet started wait for the next fetch (a server timing out isn't asked about every branch). A
+    // branch Sonar no longer has (deleted since it was listed) is no failure: it isn't listed next time.
+    let failed = false;
+    const results = await Promise.all(
+      toRead.map(branch =>
+        limits.branches(async () =>
+          failed
+            ? null
+            : readBranch(
+                project.key,
+                name,
+                branch,
+                graphName(branch.name, shown),
+                server,
+                token,
+                limits.gates,
+                signal,
+              ).then(
+                value => ({ value }),
+                (error: unknown) => {
+                  failed ||= bannerOrFallback(error, SONAR_BANNER.fetchFailed, "Sonar") !== SONAR_BANNER.notFound;
+                  return { error };
+                },
+              ),
         ),
-      );
-      for (const result of results) {
-        if ("value" in result) read.branches.push(result.value);
-        else {
-          // A cancel drops it all; refused credentials are the fetch's failure.
-          if (signal?.aborted || failureOf(result.error) === "auth") throw result.error;
-          if (bannerOrFallback(result.error, SONAR_BANNER.fetchFailed, "Sonar") !== SONAR_BANNER.notFound)
-            read.failure ??= result.error;
-        }
+      ),
+    );
+    for (const result of results) {
+      if (!result) continue;
+      if ("value" in result) read.branches.push(result.value);
+      else {
+        // A cancel drops it all; refused credentials are the fetch's failure.
+        if (signal?.aborted || failureOf(result.error) === "auth") throw result.error;
+        if (bannerOrFallback(result.error, SONAR_BANNER.fetchFailed, "Sonar") !== SONAR_BANNER.notFound)
+          read.failure ??= result.error;
       }
     }
     if (tasks) {
@@ -447,20 +450,28 @@ export function createSonarService(ports: SonarServicePorts) {
       error = auth ? bannerOrFallback(err, SONAR_BANNER.authFailed, "Sonar") : projectError(err, project, ofProject);
       failure = failureOf(err);
     };
-    const gateLimit = limiter(PARALLEL_GATES);
+    const limits = { branches: limiter(PARALLEL_GATES), gates: limiter(PARALLEL_GATES) };
+    // A few projects at once, sharing the limits; what each gave is taken in the list's order, as if read one by one.
+    const results = await inBatches(config.projects, PARALLEL_GATES, project =>
+      readProject(project, config.url, token, thorough, limits, signal).then(
+        read => ({ read }),
+        (err: unknown) => ({ err }),
+      ),
+    );
     let unknownProjects = 0;
-    for (const project of config.projects) {
-      try {
-        const read = await readProject(project, config.url, token, thorough, gateLimit, signal);
-        reads.push([project.key, read]);
-        if (read.failure) fail(read.failure, project.key, false);
-      } catch (err) {
-        if (signal?.aborted || (err instanceof Error && err.name === "AbortError"))
-          return { error: null, failure: undefined, stale: true };
-        if (bannerOrFallback(err, SONAR_BANNER.fetchFailed, "Sonar") === SONAR_BANNER.notFound) unknownProjects++;
-        fail(err, project.key, true);
-        if (failureOf(err) === "auth") break;
+    for (const [index, project] of config.projects.entries()) {
+      const result = results[index] as (typeof results)[number];
+      if ("read" in result) {
+        reads.push([project.key, result.read]);
+        if (result.read.failure) fail(result.read.failure, project.key, false);
+        continue;
       }
+      const err = result.err;
+      if (signal?.aborted || (err instanceof Error && err.name === "AbortError"))
+        return { error: null, failure: undefined, stale: true };
+      if (bannerOrFallback(err, SONAR_BANNER.fetchFailed, "Sonar") === SONAR_BANNER.notFound) unknownProjects++;
+      fail(err, project.key, true);
+      if (failureOf(err) === "auth") break;
     }
     // Not one project Sonar knows: more likely the server's address (a path missing) than every key.
     if (unknownProjects > 0 && unknownProjects === config.projects.length && failure !== "auth")

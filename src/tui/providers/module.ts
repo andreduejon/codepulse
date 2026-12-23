@@ -268,6 +268,8 @@ export interface ProviderModule<Adapters, Settings extends SettingsSection, Inst
   legend: readonly LegendItem[];
   /** The mark before one of its events on the Dashboard; how its run or build ended by default. */
   eventMark?: (event: DashboardEvent) => EventMark | null;
+  /** What the `?` after a partial event's text means, under the mouse on the Dashboard, as in its graph column. */
+  partialTip?: string;
 }
 
 /** A module with its types left out, so one list holds every provider's. */

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { failureExcerpt } from "./log-excerpt";
+import { classifyLogLine, classifyMarkedLine, failureExcerpt, stripTimestamp } from "./log-excerpt";
 
 /** A GitHub job log: each line stamped `2026-12-10T10:0M:SS.0000000Z`, at the minute and second given. */
 const stamped = (lines: [string, string][]) =>
@@ -160,4 +160,22 @@ test("a Jenkins stage's log is read whole, its first error found as the Logs dia
     index: 2,
     lines: ["[Pipeline] { (Unit tests)", "Tests run: 3, Failures: 1", "Finished: FAILURE"],
   });
+});
+
+test("a line is marked the same with the shortcut for normal lines as by every rule", () => {
+  const lines = [
+    ...["", "   ", "\t", "x\r", "step 00001: building module 3", "[INFO] BUILD SUCCESS", "123 tests"],
+    ...["##[group]Run bun test", "##[endgroup]", "##[error]boom", "##[warning]hm", "##[GROUP]x"],
+    ...["[Pipeline] { (Unit tests)", "[Pipeline] { (Branch: Unit tests)", "[pipeline] sh", "[Pipeline] }"],
+    ...["(pass) error handling > works", "(fail) does a thing", "✕ broke", "× broke", "✓ passes", "FAIL src/a.test.ts"],
+    ...["  FAIL src/a.test.ts", "Tests: 0 failed, 3 passed", "1 failed", "Failure", "failures: 2", "No exceptions"],
+    ...["    at Object.<anonymous> (a.ts:1:1)", " at x", "\u00a0at x", "AssertionFailedError: expected", "error\r"],
+    ...["TimeoutException: x", "warning: deprecated", "Warning ", "WARNING:", "ERROR: x", "Error:", "errors"],
+    ...["testFailureIsReported PASSED", "ＥＲＲＯＲ", "\u0085next line"],
+  ];
+  for (const line of lines) {
+    const text = stripTimestamp(`\u001b[31m2026-12-10T10:01:00.0000000Z \u001b[0m${line}`);
+    expect(text).toBe(line.replace(/[\r\u0085]/g, ""));
+    expect([line, classifyLogLine(line)]).toEqual([line, classifyMarkedLine(line)]);
+  }
 });

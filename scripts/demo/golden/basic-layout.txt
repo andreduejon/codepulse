@@ -66,17 +66,17 @@
 
 === shot 4: dashboard (80x20) ===
   ────────────────────────────────────────────────────────────────────────────
-   Provider     Branch           Event                         Commit   Time
+   Provider     Event                                                   Time
   ────────────────────────────────────────────────────────────────────────────
-  ────────────────────────────── Today · Mon, 2 Mar ──────────────────────────
-   Snyk         main             ▲ scan · 4 vulnerabilities…   3447db9  09:30
-   Snyk         dev              ▲ scan · 4 vulnerabilities…   bf08113  09:30
-   GitHub       dev              ● Deploy preview #78 queued   bf08113  09:30
-   GitHub       dev              ● CI #814 running             bf08113  09:30
-   Sonar        dev              ● shop queued                 bf08113  09:29
-   Sonar        main             ● shop running                917f7b3  09:29
-   Jenkins      dev              ● dev #7 running              bf08113  09:28
-   OpenShift    dev              ✓ shop-api #44 passed in s…   bf08113  09:27
+  ───────────── Today · Mon, 2 Mar ───────────────────────────────────────────
+   Snyk         ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0…   09:30
+                main  3447db9
+   Snyk         ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0…   09:30
+                dev  bf08113
+   GitHub       ● Deploy preview #78 queued                             09:30
+                dev  bf08113
+   GitHub       ● CI #814 running                                       09:30
+                dev  bf08113
 
   │
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▾
@@ -88,22 +88,22 @@
 
 === shot 5: dashboard-closed (80x20) ===
   ────────────────────────────────────────────────────────────────────────────
-   Provider     Branch           Event                         Commit   Time
+   Provider     Event                                                   Time
   ────────────────────────────────────────────────────────────────────────────
-  ────────────────────────────── Today · Mon, 2 Mar ──────────────────────────
-   Snyk         main             ▲ scan · 4 vulnerabilities…   3447db9  09:30
-   Snyk         dev              ▲ scan · 4 vulnerabilities…   bf08113  09:30
-   GitHub       dev              ● Deploy preview #78 queued   bf08113  09:30
-   GitHub       dev              ● CI #814 running             bf08113  09:30
-   Sonar        dev              ● shop queued                 bf08113  09:29
-   Sonar        main             ● shop running                917f7b3  09:29
-   Jenkins      dev              ● dev #7 running              bf08113  09:28
-   OpenShift    dev              ✓ shop-api #44 passed in s…   bf08113  09:27
-   GitHub       main             ✓ Deploy to shop-prod with…   3447db9  09:01
-   Jenkins      main             ✓ main #42 passed             3447db9  09:00
-   OpenShift    main             ! BackOff · pod shop-api-7…   64ddc8a  09:00
-   GitHub       docs/readme      ✓ PR #122 merged · docs: ┌────────────────────┐
-                                                          │ 02. Mar 2026 09:00 │
+  ───────────── Today · Mon, 2 Mar ───────────────────────────────────────────
+   Snyk         ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0…   09:30
+                main  3447db9
+   Snyk         ▲ scan · 4 vulnerabilities · 1 critical · 3 high · 0…   09:30
+                dev  bf08113
+   GitHub       ● Deploy preview #78 queued                             09:30
+                dev  bf08113
+   GitHub       ● CI #814 running                                       09:30
+                dev  bf08113
+   Sonar        ● shop queued                                           09:29
+                dev  bf08113
+   Sonar        ● shop running                                          09:29
+                main  917f7b3                             ┌────────────────────┐
+                                                          │ 02. Mar 2026 09:29 │
   │                                                       └────────────────────┘
   │   Dashboard   Git   GitHub   Jenkins   OpenShift   Snyk   Sonar        ▴
   │
@@ -145,7 +145,7 @@
         │     Terminal too small (79×20)
         │     Resize to at least 80 columns and 20 rows.
         │
-        │                                                  v0.27.3
+        │                                                  v0.28.0
         │
 
                                                                  q quit

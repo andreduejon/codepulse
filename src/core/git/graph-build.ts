@@ -175,6 +175,7 @@ function computeBranchOwnership(
     walkFirstParentChain(c.hash, commitMap, h => {
       if (nonRemoteOnlyHashes.has(h)) return false;
       nonRemoteOnlyHashes.add(h);
+      return undefined;
     });
   }
 
@@ -198,6 +199,7 @@ function computeBranchOwnership(
 function fixParentColors(
   rows: Pick<GraphRow, "parentHashes" | "parentColors">[],
   nodeColorByHash: Map<string, number>,
+  lists: SharedLists,
 ): void {
   for (const row of rows) {
     for (let i = 0; i < row.parentHashes.length; i++) {
@@ -206,8 +208,29 @@ function fixParentColors(
         row.parentColors[i] = parentNodeColor;
       }
     }
+    // Shared only now: until here each row's colours change in place.
+    if (row.parentColors.length === 1) row.parentColors = sharedColor(lists, row.parentColors[0] as number);
   }
 }
+
+/** The one-element lists of a graph's rows: one array for each value, never changed once shared. */
+interface SharedLists {
+  branches: Map<string, string[]>;
+  /** By colour: colours are small numbers. */
+  colors: number[][];
+}
+
+/** The array shared for a one-element list of `value`: most rows have one parent and one child. */
+function sharedBranch(lists: SharedLists, value: string): string[] {
+  let shared = lists.branches.get(value);
+  if (!shared) {
+    shared = [value];
+    lists.branches.set(value, shared);
+  }
+  return shared;
+}
+
+const sharedColor = (lists: SharedLists, value: number): number[] => (lists.colors[value] ??= [value]);
 
 /**
  * Post-pass: dim all rows above the first non-remote-only row.
@@ -742,6 +765,7 @@ function buildRelationEntries(
   branchNameMap: Map<string, string>,
   childrenMap: Map<string, string[]>,
   nodeColorByHash: Map<string, number>,
+  lists: SharedLists,
 ): {
   parentHashes: string[];
   parentBranches: string[];
@@ -768,12 +792,15 @@ function buildRelationEntries(
   childEntries.sort((a, b) => sameBranchFirst(a.branch) - sameBranchFirst(b.branch));
 
   return {
-    parentHashes: parentEntries.map(e => e.hash),
-    parentBranches: parentEntries.map(e => e.branch),
+    // One parent or none: the commit's own list, in the same order.
+    parentHashes: commit.parents.length <= 1 ? commit.parents : parentEntries.map(e => e.hash),
+    parentBranches:
+      parentEntries.length === 1 ? sharedBranch(lists, parentEntries[0].branch) : parentEntries.map(e => e.branch),
     parentColors: parentEntries.map(e => e.color),
     children: childEntries.map(e => e.hash),
-    childBranches: childEntries.map(e => e.branch),
-    childColors: childEntries.map(e => e.color),
+    childBranches:
+      childEntries.length === 1 ? sharedBranch(lists, childEntries[0].branch) : childEntries.map(e => e.branch),
+    childColors: childEntries.length === 1 ? sharedColor(lists, childEntries[0].color) : childEntries.map(e => e.color),
   };
 }
 
@@ -1060,6 +1087,7 @@ export function buildGraph(commits: Commit[]): GraphRow[] {
   // Phase 3: Main loop — assign lanes, build connectors, create rows
   const ls: LaneState = { lanes: [], laneRemoteOnly: [], laneColors: [], nextColorIdx: 0, rootGap: null };
   const nodeColorByHash = new Map<string, number>();
+  const lists: SharedLists = { branches: new Map(), colors: [] };
   const rowOf = new Map<string, number>();
   const repeatedAt = new Map<string, number[]>();
   for (let i = 0; i < commits.length; i++) {
@@ -1117,6 +1145,7 @@ export function buildGraph(commits: Commit[]): GraphRow[] {
       branchNameMap,
       childrenMap,
       nodeColorByHash,
+      lists,
     );
 
     // Every row's fields set in the same order: one shape for all of them.
@@ -1145,7 +1174,7 @@ export function buildGraph(commits: Commit[]): GraphRow[] {
   }
 
   // Phase 4: Post-passes
-  fixParentColors(rows, nodeColorByHash);
+  fixParentColors(rows, nodeColorByHash, lists);
   drawings.dimUntil = dimLeadingRemoteOnlyRows(rows);
   for (const [row, drawing] of first.entries()) drawings.keep(row, drawing);
   return rows;

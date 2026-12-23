@@ -29,6 +29,9 @@ export interface SnykGraphColumnProps {
   now?: () => number;
 }
 
+/** What a partial scan's `?` means: in the graph and on the Dashboard. */
+export const SNYK_PARTIAL_TIP = "? Partial scan: some projects failed. The counts cover the others.";
+
 /**
  * What a scan's time says under the mouse: when it ran, as other times do. A stale one's date is in the warning colour,
  * as on its row, and after a blank line it says its counts may be out of date. A partial one's says what its `?` means.
@@ -39,7 +42,7 @@ export function snykScanTimeTip(scannedAt: string | number, stale: boolean, part
   const text = [
     when,
     ...(stale ? ["New vulnerabilities may have been published since last scan. Rescan commit."] : []),
-    ...(partial ? ["? Partial scan: some projects failed. The counts cover the others."] : []),
+    ...(partial ? [SNYK_PARTIAL_TIP] : []),
   ].join("\n\n");
   if (!stale) return { text };
   return { text, marked: { part: when, color: theme => theme.warning } };

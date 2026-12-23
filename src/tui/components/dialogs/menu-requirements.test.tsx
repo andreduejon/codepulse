@@ -8,7 +8,7 @@ import type { ToolCheck } from "../../../core/requirements";
 import type { SnykTool } from "../../../core/snyk/requirements";
 import type { SnykAdapters, SnykSettings } from "../../../core/snyk/service";
 import { testRender } from "../../../testing/render";
-import { settle, waitForFrame } from "../../../testing/wait";
+import { pause, settle, waitFor, waitForFrame } from "../../../testing/wait";
 import { defaultPorts, PortsContext, resolvePorts } from "../../context/ports";
 import { AppStateContext, createAppState } from "../../context/state";
 import { createThemeState, ThemeContext } from "../../context/theme";
@@ -34,6 +34,8 @@ async function renderMenu(
     later?: Partial<Record<SnykTool, Promise<ToolCheck>>>;
     /** Each listing of the tracked paths, in turn (the last one again after them). */
     listings?: string[][];
+    /** What the tracked paths wait for: a slow machine lists them after the tab shows. */
+    listed?: Promise<void>;
     /** Tools whose check fails (its promise rejects). */
     failing?: SnykTool[];
     /** Snyk's settings, over the defaults. */
@@ -50,6 +52,7 @@ async function renderMenu(
     trackedFiles: async () => {
       const listing = options.listings?.[Math.min(listed.times, options.listings.length - 1)] ?? files;
       listed.times++;
+      await options.listed;
       return listing;
     },
   };
@@ -69,7 +72,7 @@ async function renderMenu(
       };
     }) as ProviderSet["adapters"],
   };
-  const [snyk] = createSignal<SnykSettings>({
+  const [snyk, setSnyk] = createSignal<SnykSettings>({
     enabled: snykEnabled,
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
@@ -112,7 +115,7 @@ async function renderMenu(
     write.mockRestore();
     read.mockRestore();
   };
-  return { setup, checked, listed, restore };
+  return { setup, checked, listed, setSnyk, restore };
 }
 
 /** Menu → Providers, scrolled to its last rows (the requirements). */
@@ -421,5 +424,49 @@ test("a value the Menu shows cut says all of itself under the mouse: a long toke
   } finally {
     await setup.dispose();
     restore();
+  }
+});
+
+test("rows coming in leave the Menu where the wheel put it, and a key shows the cursor's row again", async () => {
+  let list!: () => void;
+  const { setup, checked, setSnyk, restore } = await renderMenu(40, true, undefined, FOUND, {
+    listed: new Promise(resolve => {
+      list = resolve;
+    }),
+  });
+  try {
+    setup.mockInput.pressKey("ARROW_RIGHT");
+    setup.mockInput.pressKey("ARROW_RIGHT");
+    const opened = await waitForFrame(setup, "Time window");
+    const y = opened.split("\n").findIndex(line => line.includes("Time window"));
+    for (let wheel = 0; wheel < 40; wheel++) await setup.mockMouse.scroll(55, y, "down");
+    await settle(setup);
+    // Scrolled to the rows' end: the first ones, the cursor's among them, are above.
+    const scrolled = setup.captureCharFrame();
+    expect(scrolled).toContain("Stale after");
+    expect(scrolled).not.toContain("Time window");
+    const line = () =>
+      setup
+        .captureCharFrame()
+        .split("\n")
+        .findIndex(row => row.includes("Stale after"));
+    const at = line();
+    // The requirements come in below, once the repository's files are listed.
+    list();
+    await waitFor(() => checked.length > 0);
+    await pause(100);
+    await settle(setup);
+    expect(line()).toBe(at);
+    // The provider's own rows are built again (its settings changed).
+    setSnyk(settings => ({ ...settings, staleAfterDays: 14 }));
+    await waitForFrame(setup, "[14d]");
+    await pause(100);
+    await settle(setup);
+    expect(line()).toBe(at);
+    setup.mockInput.pressKey("ARROW_DOWN");
+    await waitForFrame(setup, "Time window");
+  } finally {
+    restore();
+    await setup.dispose();
   }
 });

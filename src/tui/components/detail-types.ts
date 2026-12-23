@@ -1,3 +1,4 @@
+import type { ScrollBoxRenderable } from "@opentui/core";
 import type { Commit, CommitDetail, DiffTarget, GraphRow } from "../../core/git/types";
 import { detailPanelWidth, PANEL_PADDING_X } from "../constants";
 import type { DetailMemory } from "../hooks/detail-memory";
@@ -19,6 +20,8 @@ export interface DetailViewProps {
   providers?: ProviderDetails;
   /** Open folders, runs and namespaces kept while the details are not shown (see `detail-memory.ts`). */
   memory?: DetailMemory;
+  /** The scrollbox the details are in: a long list mounts only the rows near its screen. */
+  scrollbox?: () => ScrollBoxRenderable | undefined;
   /**
    * Another commit than the graph's selected one (the dashboard's event): its commit, graph row and details. Without
    * them, the graph's selection.

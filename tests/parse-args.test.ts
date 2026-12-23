@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { resolve } from "node:path";
-import { parseArgs } from "../src/cli/parse-args";
+import { parseArgs, parseScanArgs } from "../src/cli/parse-args";
 
 /** Fake argv prefix: parseArgs slices from index 2. */
 const ARGV_PREFIX = ["node", "codepulse"];
@@ -79,5 +79,32 @@ describe("parseArgs", () => {
       expectParseArgsExit([...ARGV_PREFIX, flag], 1);
       lastExitCode = undefined;
     }
+  });
+});
+
+describe("parseScanArgs", () => {
+  test("a repository, several, or all of them, and --fetch", () => {
+    const plain = { kind: "scan" as const, all: false, fetch: false };
+    expect(parseScanArgs(["--snyk", "repo", "--fetch"])).toEqual({
+      ...plain,
+      repoPaths: [resolve("repo")],
+      fetch: true,
+    });
+    expect(parseScanArgs(["--snyk"])).toEqual({ ...plain, repoPaths: [process.cwd()] });
+    // Several repositories, each once.
+    expect(parseScanArgs(["a", "--snyk", "b", "./a"])).toEqual({ ...plain, repoPaths: [resolve("a"), resolve("b")] });
+    expect(parseScanArgs(["--all", "--snyk"])).toEqual({ ...plain, all: true, repoPaths: [] });
+  });
+
+  test("help, and what it can't read says why", () => {
+    expect(parseScanArgs(["--fetch", "-h"])).toEqual({ kind: "help" });
+    expect(parseScanArgs([])).toEqual({ kind: "error", message: "Name what to scan: --snyk." });
+    expect(parseScanArgs(["repo", "--fetch"])).toEqual({ kind: "error", message: "Name what to scan: --snyk." });
+    expect(parseScanArgs(["--every"])).toEqual({ kind: "error", message: "Unknown option: --every" });
+    expect(parseScanArgs(["--all"])).toEqual({ kind: "error", message: "Name what to scan: --snyk." });
+    expect(parseScanArgs(["a", "--all", "--snyk"])).toEqual({
+      kind: "error",
+      message: "--all scans every repository codepulse knows. Leave the paths out.",
+    });
   });
 });

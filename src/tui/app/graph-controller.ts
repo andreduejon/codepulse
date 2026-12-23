@@ -50,7 +50,7 @@ export function useGraphController(opts: {
   let isJumpNavigation = false;
 
   // All Git data: the first load, pages, fetch, and the refresh timers.
-  const { loadData, loadMoreData, handleFetch } = useDataLoader({
+  const { loadData, loadMoreData, readAhead, handleFetch } = useDataLoader({
     repoPath: opts.repoPath,
     git: opts.git,
     initialBranch: opts.initialBranch,
@@ -115,6 +115,7 @@ export function useGraphController(opts: {
   return {
     loadData,
     loadMoreData,
+    readAhead,
     handleFetch,
     /** A child or parent in the details: that commit, with the same tab. */
     jumpToCommit: (hash: string, from: "child" | "parent") => {

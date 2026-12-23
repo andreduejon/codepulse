@@ -585,6 +585,34 @@ test("a provider turned off shows none of its cached events", async () => {
   expect(state.rows().some(row => row.kind === "event" && row.event.source === "jenkins")).toBe(false);
 });
 
+test("only the providers turned on are read; one turned on again reads again, one turned off doesn't", async () => {
+  const [sources, setSources] = createSignal<ReadonlySet<"git" | "jenkins">>(new Set(["git"]));
+  const reads: string[][] = [];
+  createRoot(dispose => {
+    cleanup.push(dispose);
+    return useDashboard({
+      app: () => SHOP,
+      active: () => true,
+      now: () => NOW,
+      shownSources: sources,
+      load: async (_path, options) => {
+        reads.push([...(options.sources ?? [])]);
+        return [];
+      },
+    });
+  });
+  await settle();
+  expect(reads).toEqual([["git"]]);
+  setSources(new Set(["git", "jenkins"] as const));
+  await settle();
+  expect(reads).toEqual([["git"], ["git", "jenkins"]]);
+  // The same providers again (another one registered and left), or one fewer: nothing new to read.
+  setSources(new Set(["jenkins", "git"] as const));
+  setSources(new Set(["git"] as const));
+  await settle();
+  expect(reads).toEqual([["git"], ["git", "jenkins"]]);
+});
+
 test("back to an app read before, its events show at once while they are read again, without a reading label", async () => {
   const [app, setApp] = createSignal(SHOP);
   const [active] = createSignal(true);

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { DashboardEvent } from "./dashboard/events";
 import { createProviderSet, type ProviderDefinition, providerEntry } from "./provider-set";
 import type { SettingsSection } from "./settings/provider-section";
 
@@ -40,4 +41,14 @@ test("a set refuses providers that would collide: an id, a settings key, a `:hid
   expect(() => createProviderSet([copying("a", "same"), copying("b", "same")])).toThrow(
     'Copy "same" is registered twice',
   );
+});
+
+test("the Dashboard's sources: every provider's stored events, or only those of the providers turned on", async () => {
+  const stored = (id: string) =>
+    providerEntry({ ...definition(id), storedEvents: async () => [{ id } as unknown as DashboardEvent] }, { name: id });
+  const set = createProviderSet([stored("a"), stored("b"), providerEntry(definition("none"), { name: "none" })]);
+  const read = async (on?: ReadonlySet<string>) =>
+    (await Promise.all(set.storedEvents(undefined, on).map(source => source("/app")))).flat().map(event => event.id);
+  expect(await read()).toEqual(["a", "b"]);
+  expect(await read(new Set(["git", "b"]))).toEqual(["b"]);
 });

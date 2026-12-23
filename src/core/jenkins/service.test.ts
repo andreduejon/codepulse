@@ -213,6 +213,42 @@ test("a commit new in the graph doesn't hide a newer failed build of a commit as
   expect(h.app.badges.get(SHA)?.badge).toBe("fail");
 });
 
+test("a job's kept listing goes back for a commit new in the graph, never on a Reload or after a reset", async () => {
+  const h = harness();
+  const listing = { lastBuild: 3, depth: 20, builds: [] };
+  // What each fetch was given, as it was then: the service keeps adding to its map.
+  const given: { knownLastBuilds?: number; knownListings?: Map<string, unknown> }[] = [];
+  h.api.fetchJenkinsGraphDataForSHAs.mockImplementation(async (_jobs, _user, _token, _shas, opts) => {
+    given.push({
+      ...(opts?.knownLastBuilds ? { knownLastBuilds: opts.knownLastBuilds.size } : {}),
+      ...(opts?.knownListings ? { knownListings: new Map(opts.knownListings) } : {}),
+    });
+    return {
+      data: [],
+      error: null,
+      failure: undefined,
+      jobUrls: [JOB],
+      discoveryComplete: true,
+      discoveryTruncated: false,
+      branchJobs: { shown: 1, total: 1 },
+      lastBuilds: new Map([[JOB, 3]]),
+      listings: new Map([[JOB, listing]]),
+    };
+  });
+  const asked = () => given.at(-1);
+  await h.lifecycle.fetchInitial(undefined, undefined, true);
+  expect(asked()?.knownListings?.size).toBe(0);
+  h.app.rows.unshift({ commit: { hash: "c".repeat(40), refs: [] } } as unknown as GraphRow);
+  await h.lifecycle.fetchRefresh();
+  expect(asked()?.knownLastBuilds).toBeUndefined();
+  expect(asked()?.knownListings?.get(JOB)).toBe(listing);
+  await h.service.refreshWindow();
+  expect(asked()?.knownListings).toBeUndefined();
+  h.lifecycle.resetCaches();
+  await h.lifecycle.fetchInitial();
+  expect(asked()?.knownListings?.size).toBe(0);
+});
+
 test("an authentication failure stops automatic requests until a Reload", async () => {
   const h = harness();
   h.fail(JENKINS_BANNER.authFailed);

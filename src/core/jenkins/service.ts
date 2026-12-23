@@ -41,6 +41,7 @@ import type {
   JenkinsJob,
   JenkinsJobConfig,
   JenkinsJobFetchResult,
+  JenkinsJobListing,
   JenkinsListedBuilds,
   JenkinsProviderConfig,
   JenkinsRun,
@@ -56,7 +57,10 @@ export interface JenkinsApiPort {
     token: string,
     signal?: AbortSignal,
   ) => Promise<ListedJenkinsJob[]>;
-  /** The newest builds of the jobs, for the graph's commits; `knownLastBuilds` skips jobs with no new build. */
+  /**
+   * The newest builds of the jobs, for the graph's commits; `knownLastBuilds` skips jobs with no new build, and
+   * `knownListings` matches a job's kept listing to new commits while its last build is the same.
+   */
   fetchJenkinsGraphDataForSHAs: (
     jobs: JenkinsJobConfig[],
     username: string | undefined,
@@ -66,6 +70,7 @@ export interface JenkinsApiPort {
       signal?: AbortSignal;
       buildLimit?: number;
       knownLastBuilds?: ReadonlyMap<string, number>;
+      knownListings?: ReadonlyMap<string, JenkinsJobListing>;
       preferredBranches?: ReadonlySet<string>;
       /** The graph's commits: a build checking out several shows under its first of this repository. */
       repoCommits?: ReadonlySet<string>;
@@ -166,6 +171,8 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   const resolvedShas = new Set<string>();
   const queriedSHAs = new Set<string>();
   const lastBuildByJob = new Map<string, number>();
+  /** Each job's builds as last listed: a commit new to the graph is matched to them while the job has no new build. */
+  const listingByJob = new Map<string, JenkinsJobListing>();
   const auth = createAuthFreeze(ports.token, ports.config);
   let discoveryTruncated = false;
   let branchJobs = { shown: 0, total: 0 };
@@ -216,8 +223,8 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
   /**
    * Asks Jenkins about `shas`. Every fetch starts from the configured jobs, so a branch pushed since is found (one
    * request per multibranch project lists its branch jobs). Commits already asked about may skip the jobs whose last
-   * build is unchanged and finished; new commits and a `thorough` fetch (Reload) skip none: a build can be for a
-   * commit the graph didn't have when its job was last listed.
+   * build is unchanged and finished. New commits are matched to such a job's kept listing, as listing it again would
+   * give the same; a `thorough` fetch (Reload) lists every job again.
    */
   async function fetchForSHAs(shas: string[], mode: "shallow" | "full", signal?: AbortSignal, thorough = false) {
     const epoch = lifecycle().getEpoch();
@@ -238,6 +245,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
             signal,
             buildLimit: config.fetchDepth,
             ...(shortcuts ? { knownLastBuilds: lastBuildByJob } : {}),
+            ...(thorough ? {} : { knownListings: listingByJob }),
             preferredBranches: graphBranches(app.graphRows()),
             repoCommits,
           })
@@ -255,10 +263,14 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
         if (mode === "full") resolvedShas.add(sha);
       }
     }
-    if (result.discoveryComplete) dropUnlistedRuns(result.jobUrls, config.jobs);
+    if (result.discoveryComplete) {
+      dropUnlistedRuns(result.jobUrls, config.jobs);
+      for (const url of listingByJob.keys()) if (!result.jobUrls.includes(url)) listingByJob.delete(url);
+    }
     discoveryTruncated = result.discoveryTruncated;
     branchJobs = result.branchJobs;
     for (const [url, number] of result.lastBuilds) lastBuildByJob.set(url, number);
+    for (const [url, listing] of result.listings ?? []) listingByJob.set(url, listing);
     for (const run of result.data) runCache.set(`${run.id}:${run.headSha}`, run);
     rebuildCaches();
     // Like GitHub's and OpenShift's: a truncated discovery still caches the finished builds it read. The notice says
@@ -444,6 +456,7 @@ export function createJenkinsService(ports: JenkinsServicePorts) {
     resolvedShas.clear();
     queriedSHAs.clear();
     lastBuildByJob.clear();
+    listingByJob.clear();
     auth.reset();
     discoveryTruncated = false;
     ports.onDataChange();

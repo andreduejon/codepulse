@@ -7,14 +7,16 @@ function Keys(props: {
   name: string;
   seen: string[];
   modal?: boolean;
+  modifiedKeys?: string[];
   onKey?: (name: string, stop: () => void) => void;
 }) {
   useKeys(
     event => {
-      props.seen.push(`${props.name}:${event.name}`);
+      const held = `${event.ctrl ? "ctrl+" : ""}${event.meta || event.option ? "alt+" : ""}`;
+      props.seen.push(`${props.name}:${held}${event.name}`);
       props.onKey?.(event.name, () => event.stopPropagation());
     },
-    { modal: props.modal },
+    { modal: props.modal, modifiedKeys: props.modifiedKeys },
   );
   return null;
 }
@@ -115,6 +117,40 @@ test("a watch sees every key before any handler, also one a modal handler or a s
     setup.mockInput.pressKey("j");
     setup.mockInput.pressKey("x");
     expect(seen).toEqual(["watch:j", "dialog:j", "watch:x", "dialog:x"]);
+  } finally {
+    await setup.dispose();
+  }
+});
+
+test("a letter held with Ctrl or Alt reaches only a handler that names it, and a modal handler still keeps it", async () => {
+  const seen: string[] = [];
+  const [open, setOpen] = createSignal(false);
+  const setup = await testRender(
+    () => (
+      <>
+        <Keys name="app" seen={seen} modifiedKeys={["ctrl+f"]} />
+        <Keys name="panel" seen={seen} />
+        <Show when={open()}>
+          <Keys name="dialog" seen={seen} modal />
+        </Show>
+      </>
+    ),
+    { width: 40, height: 10 },
+  );
+  try {
+    await setup.flush();
+    setup.mockInput.pressKey("f", { ctrl: true });
+    setup.mockInput.pressKey("f", { meta: true });
+    setup.mockInput.pressKey("p", { ctrl: true });
+    // Not a letter: an arrow with Ctrl is still the arrow's, for every handler.
+    setup.mockInput.pressArrow("down", { ctrl: true });
+    setup.mockInput.pressKey("f");
+    expect(seen).toEqual(["app:ctrl+f", "panel:ctrl+down", "app:ctrl+down", "panel:f", "app:f"]);
+    seen.length = 0;
+    setOpen(true);
+    await setup.flush();
+    setup.mockInput.pressKey("f", { ctrl: true });
+    expect(seen).toEqual([]);
   } finally {
     await setup.dispose();
   }

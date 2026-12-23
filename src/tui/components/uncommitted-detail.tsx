@@ -22,8 +22,7 @@ import { TotalLinesChangedRow } from "./total-lines-changed-row";
 
 /** Interactive item types for the uncommitted detail panel (file trees only) */
 type UncommittedItem =
-  | { type: "file-dir"; dirPath: string; index: number }
-  | { type: "file"; filePath: string; index: number };
+  { type: "file-dir"; dirPath: string; index: number } | { type: "file"; filePath: string; index: number };
 
 export default function UncommittedDetailView(props: Readonly<DetailViewProps>) {
   const { state, actions } = useAppState();

@@ -349,6 +349,7 @@ export default function CommitDetailView(props: Readonly<DetailViewProps>) {
                 memory={memory}
                 navRef={props.navRef as DetailNavRef}
                 onOpenDiff={props.onOpenDiff}
+                scrollbox={props.scrollbox}
               />
             </Show>
 

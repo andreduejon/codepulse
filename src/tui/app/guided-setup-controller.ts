@@ -120,7 +120,10 @@ export function useGuidedSetupController(opts: GuidedSetupControllerOptions): Ap
    */
   const [files, setFiles] = createSignal<readonly string[] | null>(null);
   createEffect(() => {
-    if (!open.open()) return setFiles(null);
+    if (!open.open()) {
+      setFiles(null);
+      return;
+    }
     const path = untrack(repoPath);
     void gitPort.trackedFiles(path).then(read => {
       if (open.open() && untrack(repoPath) === path) setFiles(read ?? []);

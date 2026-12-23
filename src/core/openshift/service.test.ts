@@ -641,6 +641,37 @@ test("an answer to the warnings that lands after a reset changes nothing", async
   expect(h.service.warningIsCached(buildWarning())).toBe(true);
 });
 
+test("the warnings are asked for beside the build list, and dropped when the list fails", async () => {
+  const h = harness();
+  const waiting: { listed?: () => void; warnings?: (list: OpenShiftWarningList) => void } = {};
+  const inventory = h.api.fetchOpenShiftInventory.getMockImplementation();
+  h.api.fetchOpenShiftInventory.mockImplementation(async () => {
+    await new Promise<void>(resolve => (waiting.listed = resolve));
+    return inventory?.() as never;
+  });
+  Object.assign(h.api, {
+    fetchOpenShiftWarnings: mock(() => new Promise<OpenShiftWarningList>(resolve => (waiting.warnings = resolve))),
+  });
+  let run = h.lifecycle.fetchInitial(undefined, undefined, true);
+  await waitFor(() => waiting.listed && waiting.warnings);
+  // The warnings answer first: they wait for the build list, and show with it.
+  waiting.warnings?.({ warnings: [buildWarning()], denied: [], failed: [] });
+  waiting.listed?.();
+  await run;
+  expect(h.service.warningsAboutResource(build).map(w => w.id)).toEqual(["event-1"]);
+
+  h.fail(OPENSHIFT_BANNER.tokenExpired);
+  Object.assign(waiting, { listed: undefined, warnings: undefined });
+  run = h.service.refresh();
+  await waitFor(() => waiting.listed && waiting.warnings);
+  waiting.listed?.();
+  await run;
+  expect(h.app.status).toEqual({ kind: "error", message: OPENSHIFT_BANNER.tokenExpired });
+  waiting.warnings?.({ warnings: [], denied: ["ns"], failed: [] });
+  await settle();
+  expect(h.service.warningsDenied()).toEqual([]);
+});
+
 test("an expired token on the warnings freezes automatic requests and says so", async () => {
   const h = harness();
   h.cluster.warnings = { warnings: [], denied: [], failed: [], failure: "auth" };

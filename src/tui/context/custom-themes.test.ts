@@ -69,7 +69,7 @@ test("a standalone theme without the Dashboard colors is skipped, and the error 
   writeThemes({ "older-theme": { name: "Older", colors } });
   expect(loadCustomThemes(path)).toEqual([]);
   expect(getDebugEvents().map(event => event.message)).toEqual([
-    `${path}: theme "older-theme": standalone theme is missing colors: dashboardFg, dashboardBg`,
+    `${path}: theme "older-theme": standalone theme is missing colours: dashboardFg, dashboardBg`,
   ]);
 });
 

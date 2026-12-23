@@ -28,7 +28,7 @@ function fakeGit(
   let failures = options.failLogs ?? 0;
   /** What Git keeps about the repository, as the fingerprint says it: a commit or a fetch changes it. */
   let state = "one";
-  const calls = { logs: 0, fingerprints: 0, watches: 0 };
+  const calls = { logs: 0, fingerprints: 0, watches: 0, statuses: 0 };
   const git = {
     getCommits: async () => {
       calls.logs++;
@@ -44,7 +44,10 @@ function fakeGit(
     getTagDetails: async () => new Map(),
     getStashList: async () => [],
     getRemoteUrl: async () => "",
-    getWorkingTreeStatus: async () => null,
+    getWorkingTreeStatus: async () => {
+      calls.statuses++;
+      return null;
+    },
     getLastFetchTime: async () => null,
     repoFingerprint: () => {
       calls.fingerprints++;
@@ -176,6 +179,46 @@ test("a repository shown before comes back with its graph on screen while it is 
     expect(app.state.loading()).toBe(false);
     expect(app.state.graphRows().length).toBeGreaterThan(0);
     release();
+  } finally {
+    app.dispose();
+  }
+});
+
+test("back in a repository whose Git folders are as its last read left them, only its working tree is read", async () => {
+  const { git, calls, change } = fakeGit();
+  const app = createRoot(dispose => {
+    const [path, setPath] = createSignal("/repo");
+    const { state, actions } = createAppState(100, 0, 0);
+    useDataLoader({ repoPath: path, git, state, actions });
+    return { state, actions, setPath, dispose };
+  });
+  const tip = { name: "main", isCurrent: true, isRemote: false, lastCommitHash: commit.hash };
+  /** As repo-session.ts shows a repository again: its graph, its branches marked; then what is read. */
+  const back = async (path: string) => {
+    app.actions.setBranches([{ ...tip, restored: true }]);
+    const before = { ...calls };
+    app.setPath(path);
+    await waitFor(() => calls.statuses > before.statuses && calls.fingerprints >= before.fingerprints + 2);
+    return calls.logs - before.logs;
+  };
+  try {
+    await waitFor(() => app.state.graphRows().length > 0 && !app.state.loading());
+    // The first time back in each, read in full: what Git kept was not known yet.
+    expect(await back("/other")).toBe(1);
+    expect(await back("/repo")).toBe(1);
+    // Then the working tree alone, and the branches are Git's again (Snyk no longer waits for them).
+    expect(await back("/other")).toBe(0);
+    expect(app.state.branches()).toEqual([tip]);
+    // A commit while away: in full.
+    change();
+    expect(await back("/repo")).toBe(1);
+    // Its graph read last in another view (a branch viewed, that view gone on the switch, as clearTransient does): in
+    // full. One read in the view shown: its working tree alone.
+    app.actions.setViewingBranch("feature");
+    expect(await back("/other")).toBe(1);
+    app.actions.setViewingBranch(null);
+    expect(await back("/repo")).toBe(0);
+    expect(await back("/other")).toBe(1);
   } finally {
     app.dispose();
   }

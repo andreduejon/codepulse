@@ -1103,6 +1103,94 @@ describe("fetchOpenShiftInventory modes", () => {
     }
   });
 
+  test("the build list reads its namespaces side by side, four requests at once, joined in their order", async () => {
+    let running = 0;
+    let most = 0;
+    const namespaces = ["a", "b", "c", "d", "e"];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const ns = url.pathname.split("/")[5] as string;
+      running++;
+      most = Math.max(most, running);
+      await pause(5 * (namespaces.length - namespaces.indexOf(ns)));
+      running--;
+      // One namespace's Builds fail: the others' still show, and the failure names it.
+      if (ns === "c" && url.pathname.endsWith("/builds")) return new Response("boom", { status: 500 });
+      const build = {
+        metadata: { name: `build-${ns}`, labels: { "dev/commit-sha": SHA } },
+        status: { phase: "Complete" },
+      };
+      return Response.json({ items: url.pathname.endsWith("/builds") ? [build] : [] });
+    }) as unknown as typeof fetch;
+    try {
+      const listed = await fetchOpenShiftResources(
+        { serverUrl: "https://side-by-side.example.com", namespaces, commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "seeds",
+        { commitShas: [SHA] },
+      );
+      expect(most).toBe(4);
+      expect(listed.resources.map(r => r.name)).toEqual(["build-a", "build-b", "build-d", "build-e"]);
+      expect(listed.failures.map(f => [f.namespace, f.kind])).toEqual([["c", "Build"]]);
+      expect(listed.error).toBe(OPENSHIFT_BANNER.inventoryPartial);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("an expired token in one namespace of the build list stops the others' requests not sent yet", async () => {
+    const requested: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      requested.push(String(input));
+      return new Response("unauthorized", { status: 401 });
+    }) as unknown as typeof fetch;
+    try {
+      const listed = await fetchOpenShiftResources(
+        {
+          serverUrl: "https://expired.example.com",
+          namespaces: ["a", "b", "c", "d", "e"],
+          commitShaAnnotation: "dev/commit-sha",
+        },
+        "token",
+        undefined,
+        "seeds",
+        { commitShas: [SHA] },
+      );
+      expect(listed.failure).toBe("auth");
+      expect(listed.error).toBe(OPENSHIFT_BANNER.tokenExpired);
+      // The first four asked at once; the rest never.
+      expect(requested).toHaveLength(4);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("a cancel stops the namespaces read side by side", async () => {
+    const stop = new AbortController();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      stop.abort();
+      init?.signal?.throwIfAborted();
+      return Response.json({ items: [] });
+    }) as unknown as typeof fetch;
+    try {
+      await expect(
+        fetchOpenShiftResources(
+          { serverUrl: "https://cancel.example.com", namespaces: ["a", "b"], commitShaAnnotation: "dev/commit-sha" },
+          "token",
+          stop.signal,
+          "seeds",
+          { commitShas: [SHA] },
+        ),
+      ).rejects.toThrow();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("seeds with commit SHAs query Builds by label and fall back when empty", async () => {
     const requested: string[] = [];
     const originalFetch = globalThis.fetch;
@@ -1198,6 +1286,48 @@ describe("fetchOpenShiftInventory modes", () => {
     const labelsOnly = list(false);
     expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 1 });
     expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 0 });
+  });
+
+  test("a namespace's first read asks for the full list beside the label query, and drops it when that fails", async () => {
+    const pending: { url: string; answer: (res: Response) => void }[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) =>
+      new Promise<Response>(answer => pending.push({ url: input.toString(), answer }))) as unknown as typeof fetch;
+    const build = (name: string, labels: boolean) => ({
+      metadata: { name, [labels ? "labels" : "annotations"]: { "dev/commit-sha": SHA } },
+      status: { phase: "Complete" },
+    });
+    const read = (serverUrl: string) =>
+      fetchOpenShiftResources(
+        { serverUrl, namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "seeds",
+        { commitShas: [SHA] },
+      );
+    const answer = (full: boolean, res: Response) =>
+      pending.find(p => p.url.includes("/builds") && p.url.includes("labelSelector=") !== full)?.answer(res);
+    try {
+      const listed = read("https://first.example.com");
+      await waitFor(() => pending.length === 3);
+      // The full list answers first: still the label query's builds come first, then the tags, then the others.
+      answer(true, Response.json({ items: [build("labelled", true), build("annotated", false)] }));
+      pending.find(p => p.url.includes("/imagestreamtags"))?.answer(Response.json({ items: [] }));
+      answer(false, Response.json({ items: [build("labelled", true)] }));
+      expect((await listed).resources.map(resource => resource.name)).toEqual(["labelled", "annotated"]);
+
+      pending.length = 0;
+      const refused = read("https://refused.example.com");
+      await waitFor(() => pending.length === 3);
+      answer(true, Response.json({ items: [build("annotated", false)] }));
+      pending.find(p => p.url.includes("/imagestreamtags"))?.answer(Response.json({ items: [] }));
+      answer(false, new Response("forbidden", { status: 403 }));
+      const { resources, failures } = await refused;
+      expect(resources).toEqual([]);
+      expect(failures.map(failure => failure.kind)).toEqual(["Build"]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test("a namespace read by label alone is read in full again after a while: a build with only the annotation is found", async () => {
@@ -1553,15 +1683,50 @@ describe("fetchOpenShiftWarnings", () => {
     );
   });
 
-  test("an expired token stops at the first namespace", async () => {
+  test("an expired token stops the namespaces not asked yet: four are asked at once, none after", async () => {
     await withFetch(
       () => new Response("unauthorized", { status: 401 }),
       async urls => {
-        const result = await fetchOpenShiftWarnings(config, "token");
+        const namespaces = ["a", "b", "c", "d", "e", "f"];
+        const result = await fetchOpenShiftWarnings({ ...config, namespaces }, "token");
         expect(result.failure).toBe("auth");
-        expect(urls).toHaveLength(1);
+        expect(urls).toHaveLength(4);
       },
     );
+  });
+
+  test("namespaces are asked side by side, four at once, and listed in their order whichever answers first", async () => {
+    let running = 0;
+    let most = 0;
+    const namespaces = ["a", "b", "c", "d", "e", "f"];
+    const event = (ns: string) => ({
+      metadata: { uid: `event-${ns}` },
+      type: "Warning",
+      reason: "BackOff",
+      involvedObject: { kind: "Pod", name: `api-${ns}` },
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const ns = new URL(String(input)).pathname.split("/")[4] as string;
+      running++;
+      most = Math.max(most, running);
+      // The first namespaces answer last.
+      await pause(5 * (namespaces.length - namespaces.indexOf(ns)));
+      running--;
+      if (ns === "c") return new Response("boom", { status: 500 });
+      if (ns === "e") return new Response("forbidden", { status: 403 });
+      return Response.json({ items: [event(ns)] });
+    }) as typeof fetch;
+    try {
+      const result = await fetchOpenShiftWarnings({ ...config, namespaces }, "token");
+      expect(most).toBe(4);
+      expect(result.warnings.map(warning => warning.namespace)).toEqual(["a", "b", "d", "f"]);
+      expect(result.failed).toEqual(["c"]);
+      expect(result.denied).toEqual(["e"]);
+      expect(result.failure).toBeUndefined();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
 

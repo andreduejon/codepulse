@@ -152,7 +152,7 @@ export function DialogLayer(
       {/* The dashboard's details, compact mode only */}
       <Show when={dialog() === "dashboard-event"}>
         <DashboardEventDialog
-          event={dashboard.dashboard.selected}
+          event={dashboard.panelEvent}
           appName={dashboard.dashboardAppName}
           onClose={() => {
             actions.setDetailFocused(false);

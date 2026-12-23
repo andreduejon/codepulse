@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -13,9 +14,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { clearDebugEvents, getDebugEvents } from "../../core/debug-events";
 import { jenkinsProvider } from "../../core/jenkins/definition";
+import { openShiftProvider } from "../../core/openshift/definition";
 import { defaultConfig } from "../../core/settings/config";
 import { settingsChanges } from "../../core/settings/provider-section";
+import { sonarProvider } from "../../core/sonar/definition";
 import { removeFolder } from "../../testing/remove-folder";
+import * as fileLock from "../file-lock";
 import * as config from "./config";
 import { backfillRepoConfig, removeRepoConfig, writeConfig } from "./config-write";
 
@@ -115,6 +119,35 @@ test("a backfill that finds nothing missing once it holds the lock leaves the fi
     load.mockRestore();
   }
   expect(readFileSync(configPath, "utf-8")).toBe(content);
+});
+
+test("a backfilled file is backfilled again without the lock nor a write; a setting removed since is written again", () => {
+  const configPath = join(root, "backfilled-twice.json");
+  const repo = join(root, "backfilled-twice-repo");
+  // OpenShift and Sonar write an empty address, which reads back as unset.
+  const providers = [openShiftProvider, sonarProvider];
+  backfillRepoConfig(repo, configPath, providers);
+  const written = readFileSync(configPath, "utf-8");
+  const { ino } = statSync(configPath);
+  const lock = spyOn(fileLock, "withFileLock");
+  try {
+    backfillRepoConfig(repo, configPath, providers);
+    expect(lock).not.toHaveBeenCalled();
+    expect(statSync(configPath).ino).toBe(ino);
+    expect(readFileSync(configPath, "utf-8")).toBe(written);
+
+    const document = JSON.parse(written);
+    delete document.repos[repo].theme;
+    delete document.repos[repo].providers.sonar.url;
+    writeFileSync(configPath, JSON.stringify(document));
+    backfillRepoConfig(repo, configPath, providers);
+    expect(lock).toHaveBeenCalledTimes(1);
+  } finally {
+    lock.mockRestore();
+  }
+  const entry = JSON.parse(readFileSync(configPath, "utf-8")).repos[repo];
+  expect(entry.theme).toBe(defaultConfig().theme);
+  expect(entry.providers.sonar.url).toBe("");
 });
 
 test("a backfill keeps a value the app refused, for its owner to correct, and adds only what is missing", () => {
