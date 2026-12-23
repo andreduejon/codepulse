@@ -733,6 +733,17 @@ test("a partial scan's ? says what it means under the mouse, as in the graph, af
   }
 });
 
+test("a partial scan's time says what its ? means under the mouse too, as the graph's time does", async () => {
+  const scan = ev({ id: "partial", source: "snyk", status: "pass", partial: true, text: "scan · no vulnerabilities" });
+  await withSetup(await mountDashboard([scan], { width: 120, height: 16, mouse: true, tips: true }), async d => {
+    const y = d.lineIndex("scan · no");
+    const row = d.rows()[y] ?? "";
+    const clock = row.trimEnd().split(" ").at(-1) ?? "";
+    await d.mockMouse.moveTo(row.lastIndexOf(clock) + 1, y);
+    await waitForFrame(d, "Partial scan: some projects failed.");
+  });
+});
+
 test("the line says when the Dashboard was last left: the time today, the weekday within a week, else the date", () => {
   expect(seenLabel(new Date(2026, 2, 2, 8, 35).getTime(), NOW)).toBe("08:35");
   expect(seenLabel(new Date(2026, 2, 1, 16, 40).getTime(), NOW)).toBe("Sun 16:40");

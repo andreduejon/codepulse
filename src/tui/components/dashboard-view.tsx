@@ -3,7 +3,7 @@ import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSelector, createSignal, For, Match, Show, Switch } from "solid-js";
 import { type DashboardEvent, isDashboardProblem } from "../../core/dashboard/events";
 import { HASH_COL_WIDTH } from "../constants";
-import { useProviderModules } from "../context/provider-modules";
+import { moduleOf, useProviderModules } from "../context/provider-modules";
 import {
   BRANCH_MAX,
   branchColumnWidth,
@@ -448,9 +448,17 @@ export function DashboardView(
                                 wrapMode="none"
                                 // A stale scan's time keeps the warning colour on every row, as a problem's mark does.
                                 fg={oldTip() ? t().warning : muted()}
-                                onMouseOver={(event: MouseEvent) =>
-                                  hoverTip(event.target, oldTip() ?? { text: formatDateTime(eventRow().event.time) })
-                                }
+                                onMouseOver={(event: MouseEvent) => {
+                                  const tip = oldTip() ?? { text: formatDateTime(eventRow().event.time) };
+                                  // A partial scan's `?` explained, as the graph's time says it.
+                                  const partial = eventRow().event.partial
+                                    ? moduleOf(modules, eventRow().event.source)?.partialTip
+                                    : undefined;
+                                  hoverTip(
+                                    event.target,
+                                    partial && "text" in tip ? { ...tip, text: `${tip.text}\n\n${partial}` } : tip,
+                                  );
+                                }}
                                 onMouseOut={() => hoverTip(null)}
                               >
                                 {strong(formatClock(eventRow().event.time))}
