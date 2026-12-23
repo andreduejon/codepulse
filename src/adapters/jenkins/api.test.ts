@@ -4,6 +4,7 @@ import { JENKINS_BANNER } from "../../core/jenkins/banner";
 import { buildJenkinsCommitDataMap, buildJenkinsGraphBadges } from "../../core/jenkins/commit-data";
 import type { JenkinsRun } from "../../core/jenkins/types";
 import { isSafeJenkinsRequestUrl, isValidJenkinsJobUrl } from "../../core/jenkins/validation";
+import { waitFor } from "../../testing/wait";
 import {
   deriveJenkinsJobLabel,
   extractCandidateShas,
@@ -1497,6 +1498,36 @@ describe("Jenkins test reports", () => {
       await fetchJenkinsRunJobs({ ...run, status: "running", conclusion: null }, "user", "token");
       expect(calls.some(url => url.includes("/testReport/"))).toBe(false);
     });
+  });
+
+  test("the stages and the test report are asked for side by side, and a failure of either is reported as before", async () => {
+    const originalFetch = globalThis.fetch;
+    const pending: { url: string; signal?: AbortSignal | null; answer: (res: Response) => void }[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>(answer =>
+        pending.push({ url: String(input), signal: init?.signal, answer }),
+      )) as typeof fetch;
+    const answer = (part: string, res: Response) => pending.find(p => p.url.includes(part))?.answer(res);
+    try {
+      // The stages fail with 401: the build says its stages failed, as an auth failure, and its report is dropped.
+      const denied = fetchJenkinsRunJobs(run, "user", "token");
+      await waitFor(() => pending.length === 2);
+      answer("/wfapi/describe", new Response("no", { status: 401 }));
+      expect(await denied).toMatchObject({ jobs: [], failure: "auth" });
+      expect(pending.find(p => p.url.includes("/testReport/"))?.signal?.aborted).toBe(true);
+      // The report fails: the stages still show, the report unknown.
+      pending.length = 0;
+      const unread = fetchJenkinsRunJobs(run, "user", "token");
+      await waitFor(() => pending.length === 2);
+      answer("/testReport/", new Response("no", { status: 403 }));
+      answer("/wfapi/describe", Response.json({ stages: [{ id: "6", name: "Test", status: "SUCCESS" }] }));
+      const { jobs, error } = await unread;
+      expect(error).toBeNull();
+      expect(jobs[0].steps.map(stage => stage.name)).toEqual(["Test"]);
+      expect(jobs[0]).not.toHaveProperty("tests");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
 

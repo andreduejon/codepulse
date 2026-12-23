@@ -665,18 +665,25 @@ export async function fetchJenkinsRunJobs(
 ): Promise<{ jobs: JenkinsJob[]; error: string | null; failure?: ProviderFailure }> {
   try {
     // Stages come from the Pipeline REST API plugin. Without it (or for a freestyle build) the build has none, and
-    // still its console and test report.
-    const wfapi = await fetchJson<JenkinsWfapiDescribe>(
-      jenkinsApiUrl(onOrigin(run.url, run.jobUrl), "wfapi/describe"),
-      username,
-      token,
-      signal,
-      JENKINS_HTTP_POLICY,
-      JENKINS_BANNER.stagesFailed,
-    ).catch((err: unknown): JenkinsWfapiDescribe => {
-      if ((err as { status?: number }).status === 404) return {};
-      throw err;
-    });
+    // still its console and test report. Reports are written when the build ends, so only a finished build is asked
+    // for one, beside its stages. Stages that fail fail the build's view: its report is no longer wanted.
+    const reportAbort = new AbortController();
+    const reportSignal = signal ? AbortSignal.any([signal, reportAbort.signal]) : reportAbort.signal;
+    const [wfapi, tests] = await Promise.all([
+      fetchJson<JenkinsWfapiDescribe>(
+        jenkinsApiUrl(onOrigin(run.url, run.jobUrl), "wfapi/describe"),
+        username,
+        token,
+        signal,
+        JENKINS_HTTP_POLICY,
+        JENKINS_BANNER.stagesFailed,
+      ).catch((err: unknown): JenkinsWfapiDescribe => {
+        if ((err as { status?: number }).status === 404) return {};
+        reportAbort.abort();
+        throw err;
+      }),
+      run.status === "completed" ? fetchJenkinsTestReport(run, username, token, reportSignal) : undefined,
+    ]);
     // Something still running has no end: its duration so far would stay in the titles as if it had ended.
     const stages: JenkinsStage[] = (wfapi.stages ?? []).map(stage => {
       const status = mapWfapiStatus(stage.status);
@@ -699,8 +706,6 @@ export async function fetchJenkinsRunJobs(
       completedAt: ended ? endIsoOrNull(wfapi.startTimeMillis, wfapi.durationMillis) : null,
       steps: stages,
     };
-    // Reports are written when the build ends, so only a finished build is asked for one.
-    const tests = run.status === "completed" ? await fetchJenkinsTestReport(run, username, token, signal) : undefined;
     return { jobs: [tests === undefined ? job : { ...job, tests }], error: null };
   } catch (err) {
     if (isAbortError(err, signal)) throw err;
