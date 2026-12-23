@@ -361,17 +361,27 @@ export async function fetchRemoteRefs(
   refs: readonly string[],
   signal?: AbortSignal,
 ): Promise<boolean> {
-  const remotes = await getRemoteNames(repoPath, signal);
+  // The remote and the refs' names are read side by side. The names come from outside (a host's API): only a valid
+  // ref goes into a refspec.
+  const [remotes, valid] = await Promise.all([
+    getRemoteNames(repoPath, signal),
+    Promise.all(refs.map(async ref => (await runGit(repoPath, ["check-ref-format", ref], signal)).exitCode === 0)),
+  ]);
   const remote = remotes.has("origin") ? "origin" : [...remotes][0];
   if (!remote) return false;
+  const specs = refs
+    .filter((_, i) => valid[i])
+    .map(ref => {
+      const branch = ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null;
+      return branch ? `+${ref}:refs/remotes/${remote}/${branch}` : ref;
+    });
+  // All in one connection; when that fails, one at a time: one that is gone (a deleted branch) doesn't keep the others
+  // out.
+  if (specs.length > 1 && (await runGit(repoPath, ["fetch", "--no-tags", remote, ...specs], signal)).exitCode === 0)
+    return true;
   let fetched = true;
-  // One at a time: one that is gone (a deleted branch) doesn't keep the others out.
-  for (const ref of refs) {
+  for (const spec of specs) {
     if (signal?.aborted) return false;
-    // The names come from outside (a host's API): only a valid ref goes into a refspec.
-    if ((await runGit(repoPath, ["check-ref-format", ref], signal)).exitCode !== 0) continue;
-    const branch = ref.startsWith("refs/heads/") ? ref.slice("refs/heads/".length) : null;
-    const spec = branch ? `+${ref}:refs/remotes/${remote}/${branch}` : ref;
     const { exitCode, stderr } = await runGit(repoPath, ["fetch", "--no-tags", remote, spec], signal);
     if (exitCode === 0) continue;
     fetched = false;

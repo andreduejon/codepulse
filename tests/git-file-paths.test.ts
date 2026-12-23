@@ -258,6 +258,14 @@ test("some refs of the remote are fetched alone: a host's own ref (a pull reques
     // Only one of the two arriving is not fetched: the next read tries again.
     expect(await fetchRemoteRefs(clone, ["refs/pull/8/head", "refs/heads/staging"])).toBe(false);
     expect(await fetchRemoteRefs(clone, ["refs/pull/7/head", "refs/heads/gone"])).toBe(false);
+    // One that is gone fails the fetch of both together: the other is still fetched on its own.
+    await writeFile(join(work, "g.txt"), "g\n");
+    await git(work, "add", ".");
+    await git(work, "commit", "-q", "-m", "more");
+    const next = await git(work, "rev-parse", "HEAD");
+    await git(work, "push", "-q", pathToFileURL(remote).href, "HEAD:refs/pull/9/head");
+    expect(await fetchRemoteRefs(clone, ["refs/heads/gone", "refs/pull/9/head"])).toBe(false);
+    expect(await git(clone, "cat-file", "-t", next)).toBe("commit");
   } finally {
     await removeFolder(root);
   }
