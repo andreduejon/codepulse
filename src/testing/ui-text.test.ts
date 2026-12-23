@@ -1,11 +1,9 @@
 /**
  * The UI text rules, on what a user reads: the strings in `src/tui`, `src/core` and `src/cli` (help, setting
- * explanations, messages, banners). Text with a space between words counts, so keys and names (`"color"`) don't, and a
- * name in quotes or backticks inside a message (`"colors" must be an object`) is left alone. Comments, regular
- * expressions and identifiers are code, not text.
- *
- * shortcut: text written straight into JSX (`<text>No commit selected</text>`, about 20) isn't read, telling it from
- * TypeScript's `<` and `>` needs a JSX parser. Read it too if a mistake there gets past a review.
+ * explanations, messages, banners) and the text written straight into their JSX (`<text>No commit selected</text>`).
+ * Text with a space between words counts, so keys and names (`"color"`) don't, and a name in quotes or backticks inside
+ * a message (`"colors" must be an object`) is left alone. Comments, regular expressions and identifiers are code, not
+ * text.
  *
  * - `…`, not three dots.
  * - No semicolons.
@@ -109,9 +107,33 @@ function textsOf(source: string): { text: string; line: number }[] {
   return texts;
 }
 
-/** What breaks a rule in `source`: one line per text, with the rule. */
-function breaches(source: string): string[] {
-  return textsOf(source).flatMap(({ text, line }) => {
+const transpiler = new Bun.Transpiler({ loader: "tsx" });
+
+/**
+ * The text written straight into JSX: Bun's transpiler makes each run of it (between tags and `{}`) a string, one the
+ * source has no literal of. Its line is where its words first appear in the source after the text before it.
+ */
+function jsxTextsOf(source: string): { text: string; line: number }[] {
+  const literals = new Set(textsOf(source).map(({ text }) => text));
+  let from = 0;
+  return textsOf(transpiler.transformSync(source))
+    .filter(({ text }) => !literals.has(text))
+    .map(({ text }) => {
+      const words = text
+        .trim()
+        .split(/\s+/)
+        .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      const found = new RegExp(words.join("\\s+"), "g");
+      found.lastIndex = from;
+      const match = found.exec(source);
+      if (match) from = match.index + match[0].length;
+      return { text, line: match ? source.slice(0, match.index).split("\n").length : 0 };
+    });
+}
+
+/** What breaks a rule in `source`, its JSX text included for a `.tsx`: one line per text, with the rule. */
+function breaches(source: string, tsx: boolean): string[] {
+  return [...textsOf(source), ...(tsx ? jsxTextsOf(source) : [])].flatMap(({ text, line }) => {
     if (!PROSE.test(text)) return [];
     const prose = text.replace(QUOTED, "");
     return RULES.filter(([, rule]) => rule.test(prose)).map(([name]) => `${line}: ${name}: ${JSON.stringify(text)}`);
@@ -129,7 +151,9 @@ function sourceFiles(dir: string): string[] {
 test("the text a user reads keeps the UI text rules", () => {
   const found = ["src/tui", "src/core", "src/cli"]
     .flatMap(dir => sourceFiles(join(root, dir)))
-    .flatMap(path => breaches(readFileSync(path, "utf8")).map(breach => `${relative(root, path)}:${breach}`));
+    .flatMap(path =>
+      breaches(readFileSync(path, "utf8"), path.endsWith(".tsx")).map(breach => `${relative(root, path)}:${breach}`),
+    );
   expect(found).toEqual([]);
 });
 
@@ -144,13 +168,25 @@ const f = { color: "gray", key: "a;b" };
 const g = /a;b... color/.test(x) ? "Resize the window" : "Spread over more..." + "x";
 throw new Error('"colors" must be an object');
 const h = \`\${a}...\${b}\`;
-const i = "Every 5 min, sorted by name";`;
-  expect(breaches(source)).toEqual([
+const i = "Every 5 min, sorted by name";
+const j = <box>
+  <text>No commit selected; pick one</text>
+  <text fg="gray">Loaded {count} more... of the
+    colors</text>
+  {count < limit && limit > 0 ? <text>Shows the behavior</text> : <text>Nothing left to show</text>}
+  {/* A comment in JSX; e.g. color... */}
+</box>;
+function k<Colors>(list: Array<Colors>): Map<string, Colors> { return list.length < max && max > other; }`;
+  expect(breaches(source, true)).toEqual([
     '1: three dots, not …: "Loading more..."',
     '2: a semicolon: "; nothing new"',
     '3: American spelling: "The color of a branch"',
     '4: an abbreviation: "Opens the repo in the browser"',
     '5: American spelling: "Scan canceled by the user"',
     '8: three dots, not …: "Spread over more..."',
+    '13: a semicolon: "No commit selected; pick one"',
+    '14: three dots, not …: " more... of the colors"',
+    '14: American spelling: " more... of the colors"',
+    '16: American spelling: "Shows the behavior"',
   ]);
 });
