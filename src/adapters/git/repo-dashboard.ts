@@ -14,15 +14,19 @@ const BRANCH_WALK_COMMITS = 20000;
 export async function getMainBranch(repo: string, signal?: AbortSignal): Promise<MainBranch> {
   // Both at once: a repository without origin/HEAD (a local one, a clone that never set it) needs the second.
   const [remote, head] = await Promise.all([
-    runGit(repo, ["rev-parse", "--abbrev-ref", "origin/HEAD"], signal),
+    runGit(repo, ["rev-parse", "--verify", "--quiet", "--abbrev-ref", "origin/HEAD"], signal),
     runGit(repo, ["rev-parse", "--abbrev-ref", "HEAD"], signal),
   ]);
   const remoteName = remote.stdout.trim();
   if (remote.exitCode === 0 && remoteName && remoteName !== "origin/HEAD") {
     return { ref: remoteName, name: remoteName.slice(remoteName.indexOf("/") + 1) };
   }
+  // `--quiet` fails without a word only when origin/HEAD is missing: a time-out or a cancelled read says why.
+  const known = remote.exitCode === 1 && !remote.stderr.trim() && head.exitCode === 0 ? { known: true } : {};
   const headName = head.stdout.trim();
-  return head.exitCode === 0 && headName && headName !== "HEAD" ? { ref: "HEAD", name: headName } : { ref: "HEAD" };
+  return head.exitCode === 0 && headName && headName !== "HEAD"
+    ? { ref: "HEAD", name: headName, ...known }
+    : { ref: "HEAD", ...known };
 }
 
 /** What landed on the main branch since `since`: its first-parent commits, at the time they were committed. */

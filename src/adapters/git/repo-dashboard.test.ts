@@ -24,17 +24,21 @@ test("a tracked file named HEAD doesn't empty the main branch's commits", async 
   expect(commits.map(commit => commit.subject)).toEqual(["adds a file named HEAD"]);
 }, 30_000);
 
-test("the main branch: the remote's default, else the checked-out one, without a name when detached", async () => {
+test("the main branch: the remote's default, else the checked-out one (known), without a name when detached", async () => {
   const repo = await mkdtemp(join(tmpdir(), "codepulse-dashboard-"));
   roots.push(repo);
   const git = (...args: string[]) => runGit(repo, ["-c", "user.name=T", "-c", "user.email=t@example.test", ...args]);
   await git("init", "-q", "-b", "trunk");
   await git("commit", "-q", "--allow-empty", "-m", "first");
-  expect(await getMainBranch(repo)).toEqual({ ref: "HEAD", name: "trunk" });
+  expect(await getMainBranch(repo)).toEqual({ ref: "HEAD", name: "trunk", known: true });
   await git("update-ref", "refs/remotes/origin/main", "HEAD");
   await git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
   expect(await getMainBranch(repo)).toEqual({ ref: "origin/main", name: "main" });
   await git("symbolic-ref", "-d", "refs/remotes/origin/HEAD");
   await git("checkout", "-q", "--detach");
-  expect(await getMainBranch(repo)).toEqual({ ref: "HEAD" });
+  expect(await getMainBranch(repo)).toEqual({ ref: "HEAD", known: true });
+  // A cancelled read answers the same, but not as known: the Dashboard asks again.
+  const cancelled = new AbortController();
+  cancelled.abort();
+  expect(await getMainBranch(repo, cancelled.signal)).toEqual({ ref: "HEAD" });
 }, 30_000);

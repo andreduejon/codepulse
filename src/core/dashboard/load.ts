@@ -23,6 +23,8 @@ export interface MainBranch {
   ref: string;
   /** Its name as the Dashboard shows it (`main`); none for a detached HEAD. */
   name?: string;
+  /** Git said there is no origin/HEAD and read HEAD: the checked-out branch is the answer, not a failed read's fallback. */
+  known?: boolean;
 }
 
 /** What an event's side panel shows about its commit. */

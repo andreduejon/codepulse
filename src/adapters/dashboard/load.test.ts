@@ -368,6 +368,16 @@ test("a failed read is not kept either: the checked-out branch as main branch, a
   expect(calls).toMatchObject({ mainBranch: 2, walk: 2 });
 });
 
+test("a repository without origin/HEAD keeps its checked-out branch as main branch, as Git said so", async () => {
+  const { git, calls, now } = countingGit();
+  now.mainBranch = { ref: "HEAD", name: "trunk", known: true };
+  for (let i = 0; i < 2; i++) {
+    const read = await cachedDashboardGit("/repo", git);
+    expect(await read.getMainBranch("/repo")).toEqual(now.mainBranch);
+  }
+  expect(calls.mainBranch).toBe(1);
+});
+
 test(`only the last ${RECENT_APPS} apps keep their Git reads: an older one's walk goes, and is read again`, async () => {
   const { git, calls } = countingGit();
   const walk = async (app: string) => (await cachedDashboardGit(app, git)).getBranchWalk(app);
