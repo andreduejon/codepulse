@@ -1,7 +1,7 @@
 import type { BoxRenderable, MouseEvent } from "@opentui/core";
 import { createSignal, For, type JSX, Show } from "solid-js";
 import type { DashboardEvent } from "../../core/dashboard/events";
-import { useProviderModules } from "../context/provider-modules";
+import { moduleOf, useProviderModules } from "../context/provider-modules";
 import { eventMark } from "../dashboard/legend";
 import { useT } from "../hooks/use-t";
 import { clockNow } from "../utils/clock";
@@ -156,7 +156,7 @@ export function DashboardEventText(
   /**
    * A Dashboard row's: its mark a text of its own, which says what it means under the mouse, then the text, measured
    * and cut at its end with `…` as the graph's subject is (OpenTUI's own cut takes out the middle), whole under the
-   * mouse.
+   * mouse, with what a partial scan's `?` means.
    */
   function row() {
     const [width, setWidth] = createSignal(0);
@@ -200,7 +200,10 @@ export function DashboardEventText(
             wrapMode="none"
             fg={textColor()}
             onMouseOver={(over: MouseEvent) => {
-              if (width() > 0 && cellWidth(full()) > width()) hoverTip(over.target, { text: full() });
+              const cut = width() > 0 && cellWidth(full()) > width();
+              const partial = event().partial ? moduleOf(modules, event().source)?.partialTip : undefined;
+              const text = [...(cut ? [full()] : []), ...(partial ? [partial] : [])].join("\n\n");
+              if (text) hoverTip(over.target, { text });
             }}
             onMouseOut={() => hoverTip(null)}
           >

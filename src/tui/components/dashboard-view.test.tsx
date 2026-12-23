@@ -648,6 +648,28 @@ test("an event its provider calls too old to trust (an old scan) shows its time 
   );
 });
 
+test("a partial scan's ? says what it means under the mouse, as in the graph, after its whole text when cut", async () => {
+  const text = "scan · 1 vulnerability · 0 critical · 0 high · 1 medium · 0 low";
+  const scan = ev({
+    id: "partial",
+    source: "snyk",
+    status: "fail",
+    severity: "medium",
+    counts: { critical: 0, high: 0, medium: 1, low: 0 },
+    partial: true,
+    text,
+  });
+  for (const width of [120, 80]) {
+    await withSetup(await mountDashboard([scan], { width, height: 16, mouse: true, tips: true }), async d => {
+      const y = d.lineIndex("scan · 1");
+      const row = d.rows()[y] ?? "";
+      await d.mockMouse.moveTo(width === 120 ? row.indexOf(" ?") + 1 : row.indexOf("scan · 1"), y);
+      await waitForFrame(d, "Partial scan: some projects failed.");
+      if (width === 80) expect(d.frame()).toMatch(/│ low \?\s+│/);
+    });
+  }
+});
+
 test("the line says when the Dashboard was last left: the time today, the weekday within a week, else the date", () => {
   expect(seenLabel(new Date(2026, 2, 2, 8, 35).getTime(), NOW)).toBe("08:35");
   expect(seenLabel(new Date(2026, 2, 1, 16, 40).getTime(), NOW)).toBe("Sun 16:40");
