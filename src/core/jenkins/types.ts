@@ -138,8 +138,7 @@ export interface JenkinsJob {
  * its test report.
  */
 export type JenkinsTreeRow =
-  | { kind: "log"; pipeline: JenkinsJob; entry: number }
-  | { kind: "tests"; report: JenkinsTestReport };
+  { kind: "log"; pipeline: JenkinsJob; entry: number } | { kind: "tests"; report: JenkinsTestReport };
 
 export interface JenkinsCommitData {
   sha: string;

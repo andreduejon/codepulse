@@ -42,8 +42,7 @@ export interface FileListViewProps {
 }
 
 type InteractiveItem =
-  | { type: "file-dir"; dirPath: string; index: number }
-  | { type: "file"; filePath: string | undefined; index: number };
+  { type: "file-dir"; dirPath: string; index: number } | { type: "file"; filePath: string | undefined; index: number };
 
 /**
  * Shared file-list component used by the committed detail Files tab.
