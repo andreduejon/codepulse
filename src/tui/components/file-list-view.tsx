@@ -1,17 +1,19 @@
-import type { Renderable } from "@opentui/core";
-import { createEffect, createMemo, For, Show } from "solid-js";
+import type { Renderable, ScrollBoxRenderable } from "@opentui/core";
+import { createEffect, createMemo, For, onCleanup, Show } from "solid-js";
 import type { DiffSource, DiffTarget, FileChange } from "../../core/git/types";
+import { SHIFT_JUMP } from "../constants";
 import { useAppState } from "../context/state";
 import type { DetailMemory } from "../hooks/detail-memory";
 import { useBannerScroll } from "../hooks/use-banner-scroll";
 import { useFileTree } from "../hooks/use-file-tree";
+import { useScrollWindow } from "../hooks/use-scroll-window";
 import { useT } from "../hooks/use-t";
 import { useTerminalDimensions } from "../hooks/use-terminal-dimensions";
 import type { DetailNavRef } from "../types/detail-nav-ref";
 import { BUSY } from "../utils/busy-text";
 import { isCursored as _isCursored, itemHighlightBg as _itemHighlightBg } from "../utils/detail-cursor";
 import { buildDiffTarget } from "../utils/diff-target";
-import { computeFileWidths } from "../utils/file-tree";
+import { computeFileWidths, type FileTreeRow } from "../utils/file-tree";
 import { scrolledCells } from "../utils/terminal-text";
 import { detailUsableWidth, fileRowOverflow } from "./detail-types";
 import { FileTreeEntry } from "./file-tree-entry";
@@ -39,6 +41,8 @@ export interface FileListViewProps {
   /** Usable panel width (compact dialog); the sidebar width otherwise. */
   contentWidth?: number;
   onMouseFocus?: () => void;
+  /** The scrollbox the list is in: only the rows near its screen are mounted. Without it, every row. */
+  scrollbox?: () => ScrollBoxRenderable | undefined;
 }
 
 type InteractiveItem =
@@ -92,6 +96,47 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
     },
     { key: () => cursoredOverflow()?.text },
   );
+
+  // A big commit's thousands of rows would each take a moment to mount and draw. Each row is one line; the total above
+  // them is within the window's overscan, so the scroll position needs no offset for it.
+  const rowWindow = useScrollWindow({
+    count: () => fileTreeRows().length,
+    screenHeight: () => dimensions().height,
+    overscan: props.scrollbox ? undefined : Number.POSITIVE_INFINITY,
+  });
+  createEffect(() => {
+    const box = props.scrollbox?.();
+    if (box) rowWindow.attach(box);
+  });
+  /**
+   * The window, and the rows a key moves the cursor to (one, or a shift's jump) when the wheel took the window away
+   * from it: they are laid out by the time the key comes, so it scrolls to its row as before.
+   */
+  type Span = { start: number; end: number };
+  const spans = createMemo(
+    (): [Span] | [Span, Span] => {
+      const count = fileTreeRows().length;
+      const shown = rowWindow.range();
+      const cursor = state.detailCursorIndex();
+      if (cursor < 0 || cursor >= count) return [shown];
+      const near = { start: Math.max(0, cursor - SHIFT_JUMP), end: Math.min(count, cursor + SHIFT_JUMP + 1) };
+      if (near.end < shown.start) return [near, shown];
+      if (near.start > shown.end) return [shown, near];
+      return [{ start: Math.min(near.start, shown.start), end: Math.max(near.end, shown.end) }];
+    },
+    undefined,
+    {
+      equals: (a, b) =>
+        a.length === b.length && a.every((span, i) => span.start === b[i].start && span.end === b[i].end),
+    },
+  );
+  const first = () => spans()[0];
+  const second = () => spans()[1];
+  const firstRows = createMemo(() => fileTreeRows().slice(first().start, first().end));
+  const secondRows = createMemo(() => {
+    const span = second();
+    return span ? fileTreeRows().slice(span.start, span.end) : [];
+  });
 
   // Cursor helpers
   const isCursored = (itemIndex: number) => _isCursored(state, itemIndex);
@@ -172,6 +217,46 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
     }
   });
 
+  // Each row is one item, in order: its item is its own index.
+  const fileRow = (treeRow: FileTreeRow, itemIdx: () => number) => {
+    const cursored = () => isCursored(itemIdx());
+    const collapsed = () => treeRow.isDir && collapsedDirs().has(treeRow.dirPath);
+    let element: Renderable | undefined;
+    // A row keeps its element as the rows above it come and go: its place in the refs follows its index.
+    createEffect(() => {
+      const idx = itemIdx();
+      if (!element) return;
+      const mounted = element;
+      itemRefs[idx] = mounted;
+      onCleanup(() => {
+        if (itemRefs[idx] === mounted) delete itemRefs[idx];
+      });
+    });
+
+    return (
+      <FileTreeEntry
+        mouseEnabled={props.mouseEnabled}
+        itemIndex={itemIdx()}
+        onActivate={activateMouseItem}
+        row={treeRow}
+        cursored={cursored()}
+        collapsed={collapsed()}
+        highlightBg={itemHighlightBg(itemIdx())}
+        scrolledName={(() => {
+          const info = cursoredOverflow();
+          if (!cursored() || !info || info.text !== treeRow.name) return null;
+          return scrolledCells(treeRow.name, bannerOffset(), info.visibleWidth);
+        })()}
+        addColWidth={fileWidths().addColWidth}
+        delColWidth={fileWidths().delColWidth}
+        ref={(el: Renderable) => {
+          element = el;
+          itemRefs[itemIdx()] = el;
+        }}
+      />
+    );
+  };
+
   return (
     <Show
       when={props.files().length > 0}
@@ -182,37 +267,25 @@ export default function FileListView(props: Readonly<FileListViewProps>) {
       }
     >
       <TotalLinesChangedRow totalAdd={fileWidths().totalAdd} totalDel={fileWidths().totalDel} />
-      <For each={fileTreeRows()}>
-        {(treeRow, i) => {
-          // Each row is one item, in order: its item is its own index.
-          const itemIdx = i;
-          const cursored = () => isCursored(itemIdx());
-          const collapsed = () => treeRow.isDir && collapsedDirs().has(treeRow.dirPath);
-
-          return (
-            <FileTreeEntry
-              mouseEnabled={props.mouseEnabled}
-              itemIndex={itemIdx()}
-              onActivate={activateMouseItem}
-              row={treeRow}
-              cursored={cursored()}
-              collapsed={collapsed()}
-              highlightBg={itemHighlightBg(itemIdx())}
-              scrolledName={(() => {
-                const info = cursoredOverflow();
-                if (!cursored() || !info || info.text !== treeRow.name) return null;
-                return scrolledCells(treeRow.name, bannerOffset(), info.visibleWidth);
-              })()}
-              addColWidth={fileWidths().addColWidth}
-              delColWidth={fileWidths().delColWidth}
-              ref={(el: Renderable) => {
-                const idx = itemIdx();
-                if (idx >= 0) itemRefs[idx] = el;
-              }}
-            />
-          );
-        }}
+      <box height={first().start} flexShrink={0} />
+      <For each={firstRows()}>
+        {(treeRow, i) =>
+          fileRow(
+            treeRow,
+            createMemo(() => first().start + i()),
+          )
+        }
       </For>
+      <box height={(second()?.start ?? first().end) - first().end} flexShrink={0} />
+      <For each={secondRows()}>
+        {(treeRow, i) =>
+          fileRow(
+            treeRow,
+            createMemo(() => (second()?.start ?? 0) + i()),
+          )
+        }
+      </For>
+      <box height={fileTreeRows().length - (second() ?? first()).end} flexShrink={0} />
     </Show>
   );
 }
