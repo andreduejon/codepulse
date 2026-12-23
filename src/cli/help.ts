@@ -3,13 +3,14 @@ import type { AnyProviderModule } from "../tui/providers/module";
 
 /** `codepulse scan`'s usage: the app's help shows it, and `codepulse scan --help` alone, without the app's modules. */
 const SCAN_HELP = [
-  "  codepulse scan [path] [--branch <name>]… [--fetch]",
+  "  codepulse scan --snyk [path] [--branch <name>]… [--fetch]",
   "",
   "  Scans each branch tip that has no Snyk scan yet into the cache codepulse reads, so it shows when codepulse opens.",
   "  For cron, launchd or Task Scheduler. One line per branch. Exits 0 when clean, 1 with findings, 2 when a scan",
   "  failed. The token comes from Snyk's settings: a command must not ask for anything, and a variable must be set",
   "  where the scan runs. A branch whose upstream is at another commit has that tip scanned too, on a line of its own.",
   "",
+  "  --snyk                 Scans with Snyk (required)",
   "  --branch <name>        A branch to scan instead of those under Branches in Menu → Providers → Snyk (repeatable)",
   "  --fetch                Fetches every remote first",
 ];

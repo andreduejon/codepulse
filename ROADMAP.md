@@ -14,10 +14,10 @@ No visible change but the new command: `demo:golden` stays the same.
 - **The app's state in core:** the state and actions that live in a Solid context today become plain state in core
   that a front end subscribes to. The terminal reads it through a hook, as `use-data-loader.ts` adapts the data
   service. Its size is measured first: it decides how 0.29.0 is split.
-- **Every provider's state from the command line, read only:** `codepulse status [repo] [--branch …] [--fetch]`, for
-  cron as `codepulse scan` is: a line per branch tip with what each provider turned on says of it (the CI runs, the
-  Sonar quality gate, the OpenShift rollout, the Snyk scan in the cache), and an exit code to alert on. It reads what
-  the servers already have, as the app does: it runs no scanner and uploads nothing.
+- **`codepulse scan` for every provider, read only:** `--github`, `--jenkins`, `--openshift` and `--sonar` beside
+  `--snyk` (a scan always names its providers, so a cron line keeps its meaning): a line per branch tip with what each
+  says of it (the CI runs, the OpenShift rollout, the Sonar quality gate), and an exit code to alert on. They read what
+  the servers already have, as the app does: unlike `--snyk`, they run no scanner and upload nothing.
 
 ## 0.30.0 — the Dashboard in a browser, read-only
 

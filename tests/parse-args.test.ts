@@ -84,17 +84,19 @@ describe("parseArgs", () => {
 
 describe("parseScanArgs", () => {
   test("a repository, branches named (repeatable, with or without =) and --fetch", () => {
-    expect(parseScanArgs(["repo", "--branch", "main", "--branch=feature/x", "--fetch"])).toEqual({
+    expect(parseScanArgs(["--snyk", "repo", "--branch", "main", "--branch=feature/x", "--fetch"])).toEqual({
       kind: "scan",
       repoPath: resolve("repo"),
       branches: ["main", "feature/x"],
       fetch: true,
     });
-    expect(parseScanArgs([])).toEqual({ kind: "scan", repoPath: process.cwd(), branches: [], fetch: false });
+    expect(parseScanArgs(["--snyk"])).toEqual({ kind: "scan", repoPath: process.cwd(), branches: [], fetch: false });
   });
 
   test("help, and what it can't read says why", () => {
     expect(parseScanArgs(["--fetch", "-h"])).toEqual({ kind: "help" });
+    expect(parseScanArgs([])).toEqual({ kind: "error", message: "Name what to scan: --snyk." });
+    expect(parseScanArgs(["repo", "--fetch"])).toEqual({ kind: "error", message: "Name what to scan: --snyk." });
     expect(parseScanArgs(["--branch"])).toEqual({ kind: "error", message: "--branch needs a branch name." });
     expect(parseScanArgs(["--branch", "--fetch"])).toEqual({ kind: "error", message: "--branch needs a branch name." });
     expect(parseScanArgs(["--all"])).toEqual({ kind: "error", message: "Unknown option: --all" });

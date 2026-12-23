@@ -11,10 +11,11 @@ the full shortcut and provider setup reference.
 ### Scans without opening codepulse
 
 ```sh
-codepulse scan [path] [--branch <name>]… [--fetch]
+codepulse scan --snyk [path] [--branch <name>]… [--fetch]
 ```
 
-Scans the Snyk branch tips that have no scan yet into the cache codepulse reads, so they show at once when it opens:
+`--snyk` is required: a scan names its provider, so a scheduled line keeps its meaning when other providers can be
+scanned. Scans the Snyk branch tips that have no scan yet into the cache codepulse reads, so they show at once when it opens:
 for cron, `launchd` or Task Scheduler. It scans the branches under **Branches** in **Menu → Providers → Snyk**, or
 those named with `--branch` (a local branch, else a remote one such as `origin/main`). A local branch whose upstream
 is at another commit has that tip scanned too, on a line of its own, so with `--fetch` (which fetches every remote
@@ -39,7 +40,7 @@ find `snyk`, `git` and the build tools a scan runs (Maven, npm, Bun):
 
 ```sh
 # Every night at 2: the branches set for Snyk, fetched first.
-0 2 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /usr/local/bin/codepulse scan ~/work/shop --fetch >> ~/shop-scan.log 2>&1
+0 2 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /usr/local/bin/codepulse scan --snyk ~/work/shop --fetch >> ~/shop-scan.log 2>&1
 ```
 
 ### Keys at a glance

@@ -62,7 +62,7 @@ If local policy blocks scripts, use the release ZIP rather than weakening policy
 codepulse [path]
 ```
 
-If no path is given, the current directory is used. `codepulse scan [path]` scans the Snyk branch tips without a
+If no path is given, the current directory is used. `codepulse scan --snyk [path]` scans the Snyk branch tips without a
 scan into the cache, without opening codepulse: for cron, `launchd` or Task Scheduler (see the
 [usage guide](docs/usage.md#scans-without-opening-codepulse)).
 

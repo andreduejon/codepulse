@@ -92,7 +92,7 @@ console.log(JSON.stringify({ vulnerabilities: [] }));
   );
   const runEnv = { ...fake, ...env, FAKE_SNYK_LOG: log, GITHUB_TOKEN: "github-token-value" };
   const run = async (...args: string[]) => {
-    const child = Bun.spawn([process.execPath, join(SRC, "index.tsx"), "scan", repo, ...args], {
+    const child = Bun.spawn([process.execPath, join(SRC, "index.tsx"), "scan", "--snyk", repo, ...args], {
       cwd: join(SRC, ".."),
       env: runEnv,
       stdin: "ignore",

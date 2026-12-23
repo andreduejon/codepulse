@@ -57,15 +57,17 @@ export type ScanArgs =
   | { kind: "help" }
   | { kind: "error"; message: string };
 
-/** The arguments after `codepulse scan`: `[path] [--branch <name>]… [--fetch]`. */
+/** The arguments after `codepulse scan`: `--snyk [path] [--branch <name>]… [--fetch]`. */
 export function parseScanArgs(args: readonly string[]): ScanArgs {
   let repoPath: string | null = null;
   const branches: string[] = [];
   let fetch = false;
+  let snyk = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] as string;
     if (arg === "--help" || arg === "-h") return { kind: "help" };
     if (arg === "--fetch") fetch = true;
+    else if (arg === "--snyk") snyk = true;
     else if (arg === "--branch" || arg.startsWith("--branch=")) {
       const name = arg === "--branch" ? args[++i] : arg.slice("--branch=".length);
       if (!name || name.startsWith("-")) return { kind: "error", message: "--branch needs a branch name." };
@@ -74,5 +76,7 @@ export function parseScanArgs(args: readonly string[]): ScanArgs {
     else if (repoPath !== null) return { kind: "error", message: `One repository at a time: ${arg} is a second.` };
     else repoPath = resolve(arg);
   }
+  // A provider is always named, so a scheduled line keeps its meaning when `scan` learns other providers.
+  if (!snyk) return { kind: "error", message: "Name what to scan: --snyk." };
   return { kind: "scan", repoPath: repoPath ?? process.cwd(), branches, fetch };
 }
