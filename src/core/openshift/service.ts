@@ -325,12 +325,14 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       await hydrateCachedCandidates(repoPath, args.epoch);
       if (args.signal?.aborted || !lifecycle().isCurrent(args.epoch, repoPath)) return;
       const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
-      // The warnings need nothing of the build list: they are asked for beside it, and dropped when it fails.
-      const warnings = fetchWarnings(requestConfig, token, args.signal);
-      warnings.catch(() => {});
-      const result = await ports.api.fetchOpenShiftInventory(requestConfig, token, args.signal, "seeds", {
+      // The warnings need nothing of the build list: they are asked for beside it, and dropped when it fails. The build
+      // list asks first: its namespaces' label queries lead to their full lists, and the server takes a few at once.
+      const listing = ports.api.fetchOpenShiftInventory(requestConfig, token, args.signal, "seeds", {
         commitShas: window,
       });
+      const warnings = fetchWarnings(requestConfig, token, args.signal);
+      warnings.catch(() => {});
+      const result = await listing;
       if (args.signal?.aborted || !lifecycle().isCurrent(args.epoch, repoPath)) return;
       if (result.failure === "auth") {
         lifecycle().noteFetchResult(false);

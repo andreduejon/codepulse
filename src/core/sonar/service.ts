@@ -10,6 +10,7 @@
 
 import { bannerOrFallback } from "../banner";
 import type { ProviderFetchArgs } from "../fetch-lifecycle";
+import { type Limit, limiter } from "../limited";
 import {
   createAuthFreeze,
   graphBranches,
@@ -176,23 +177,6 @@ async function inBatches<T, R>(items: readonly T[], limit: number, work: (item: 
     results.push(...(await Promise.all(items.slice(start, start + limit).map(work))));
   return results;
 }
-
-/** At most `size` of what it is given run at once, the rest waiting their turn: one limit shared by many callers. */
-function limiter(size: number) {
-  let active = 0;
-  const waiting: (() => void)[] = [];
-  return async <T>(work: () => Promise<T>): Promise<T> => {
-    if (active >= size) await new Promise<void>(resolve => waiting.push(resolve));
-    active++;
-    try {
-      return await work();
-    } finally {
-      active--;
-      waiting.shift()?.();
-    }
-  };
-}
-type Limit = ReturnType<typeof limiter>;
 
 const EMPTY_MEASURES: SonarMeasures = { ratings: {}, coverage: null, duplication: null, issues: {} };
 

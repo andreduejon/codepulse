@@ -1,5 +1,6 @@
 import { isAbortError } from "../../core/abort";
 import { debugError } from "../../core/banner";
+import { type Limit, limiter } from "../../core/limited";
 import { OPENSHIFT_BANNER } from "../../core/openshift/banner";
 import {
   arr,
@@ -66,6 +67,32 @@ class OpenShiftListError extends Error {
 
 export const isOpenShiftAuthStatus = (status: number) => status === 401;
 
+/**
+ * The build list and the warnings read their namespaces side by side, the pages they ask of one server at most this
+ * many at once, both lists together.
+ */
+const LIST_SLOTS = 4;
+const listLimits = new Map<string, Limit>();
+function listLimit(serverUrl: string): Limit {
+  const limit = listLimits.get(serverUrl) ?? limiter(LIST_SLOTS);
+  listLimits.set(serverUrl, limit);
+  return limit;
+}
+const unlimited: Limit = work => work();
+/** The server's list limit, where a refused token stops the rest: it stops them before its slot frees for the next. */
+function stoppingLimit(serverUrl: string, stop: AbortController): Limit {
+  const limit = listLimit(serverUrl);
+  return work =>
+    limit(async () => {
+      try {
+        return await work();
+      } catch (err) {
+        if (failureOf(err) === "auth") stop.abort();
+        throw err;
+      }
+    });
+}
+
 function openshiftInventoryBanner(failures: OpenShiftInventoryFailure[], successfulRequests: number): string | null {
   if (failures.length === 0) return null;
   if (failures.every(f => f.error.startsWith("Invalid OpenShift namespace"))) return OPENSHIFT_BANNER.invalidNamespace;
@@ -95,6 +122,7 @@ async function fetchList(
   path: string,
   signal?: AbortSignal,
   query?: string | null,
+  limit: Limit = unlimited,
 ): Promise<{ items: unknown[]; resourceVersion: string }> {
   const items: unknown[] = [];
   const seenTokens = new Set<string>();
@@ -103,15 +131,17 @@ async function fetchList(
 
   for (let page = 1; page <= MAX_LIST_PAGES; page++) {
     try {
-      signal?.throwIfAborted();
       const params = new URLSearchParams(query ?? "");
       if (continueToken) params.set("continue", continueToken);
       const pageQuery = params.toString();
       const suffix = pageQuery ? (path.includes("?") ? `&${pageQuery}` : `?${pageQuery}`) : "";
-      const res = await openShiftRequest(serverUrl, token, `${path}${suffix}`, "application/json", signal);
-      if (!res.ok)
-        throw new OpenShiftListError(`OpenShift ${path} failed: ${res.status}`, items, undefined, res.status);
-      const body = obj(await res.json());
+      const body = await limit(async () => {
+        signal?.throwIfAborted();
+        const res = await openShiftRequest(serverUrl, token, `${path}${suffix}`, "application/json", signal);
+        if (!res.ok)
+          throw new OpenShiftListError(`OpenShift ${path} failed: ${res.status}`, items, undefined, res.status);
+        return obj(await res.json());
+      });
       const pageItems = arr(body?.items);
       const remaining = MAX_LIST_ITEMS - items.length;
       items.push(...pageItems.slice(0, Math.max(0, remaining)));
@@ -314,6 +344,8 @@ type NsCtx = {
   ns: string;
   encoded: string;
   key: string;
+  /** The server's list limit, when its namespaces are read side by side. */
+  limit?: Limit;
 };
 
 const kindRequest = (ctx: NsCtx, kind: OpenShiftInventoryKind, query?: string | null): InventoryRequest => ({
@@ -358,7 +390,7 @@ function absorb(
 
 async function runRequests(ctx: NsCtx, requests: InventoryRequest[], acc: ListAcc): Promise<void> {
   const results = await Promise.allSettled(
-    requests.map(r => fetchList(ctx.config.serverUrl, ctx.token, r.path, ctx.signal, r.query)),
+    requests.map(r => fetchList(ctx.config.serverUrl, ctx.token, r.path, ctx.signal, r.query, ctx.limit)),
   );
   ctx.signal?.throwIfAborted();
   results.forEach((result, i) => {
@@ -403,7 +435,7 @@ async function fetchWithPartial(
   path: string,
   query: string | null | undefined,
   onItems: (items: unknown[], complete: boolean) => OpenShiftResource[],
-  listed = fetchList(ctx.config.serverUrl, ctx.token, path, ctx.signal, query),
+  listed = fetchList(ctx.config.serverUrl, ctx.token, path, ctx.signal, query, ctx.limit),
 ): Promise<void> {
   try {
     const { items, resourceVersion } = await listed;
@@ -424,7 +456,7 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
   // it brings: it is asked for beside it. Left unread when the label query fails, as it wasn't asked for then.
   const full =
     commitQuery && (last === undefined || !isRecent(last, Date.now()))
-      ? fetchList(ctx.config.serverUrl, ctx.token, fullPath, ctx.signal, null)
+      ? fetchList(ctx.config.serverUrl, ctx.token, fullPath, ctx.signal, null, ctx.limit)
       : undefined;
   full?.catch(() => {});
   await runRequests(
@@ -556,29 +588,35 @@ export async function fetchOpenShiftWarnings(
   signal?: AbortSignal,
 ): Promise<OpenShiftWarningList> {
   const result: OpenShiftWarningList = { warnings: [], normal: [], denied: [], failed: [] };
-  for (const ns of config.namespaces) {
-    signal?.throwIfAborted();
-    if (!isValidOpenShiftNamespace(ns)) continue;
-    try {
-      const { items } = await fetchList(
-        config.serverUrl,
-        token,
-        `/api/v1/namespaces/${encodeURIComponent(ns)}/events`,
-        signal,
-      );
-      for (const item of items) {
+  // Side by side; a refused token stops the others.
+  const stop = new AbortController();
+  const nsSignal = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+  const limit = stoppingLimit(config.serverUrl, stop);
+  const read = await Promise.all(
+    config.namespaces.filter(isValidOpenShiftNamespace).map(async ns => {
+      try {
+        const path = `/api/v1/namespaces/${encodeURIComponent(ns)}/events`;
+        return { ns, items: (await fetchList(config.serverUrl, token, path, nsSignal, null, limit)).items };
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        return { ns, err };
+      }
+    }),
+  );
+  for (const { ns, items, err } of read) {
+    if (err === undefined) {
+      for (const item of items ?? []) {
         const event = parseOpenShiftWarning(item, ns);
         if (!event) continue;
         if (str(obj(item)?.type) === "Warning") result.warnings.push(event);
         else result.normal?.push(event);
       }
-    } catch (err) {
-      if (isAbortError(err, signal)) throw err;
-      if (failureOf(err) === "auth") return { ...result, failure: "auth" };
-      debugError("OpenShift", err);
-      if (err instanceof OpenShiftListError && err.status === 403) result.denied.push(ns);
-      else result.failed.push(ns);
+      continue;
     }
+    if (failureOf(err) === "auth" || stop.signal.aborted) return { ...result, failure: "auth" };
+    debugError("OpenShift", err);
+    if (err instanceof OpenShiftListError && err.status === 403) result.denied.push(ns);
+    else result.failed.push(ns);
   }
   return result;
 }
@@ -607,18 +645,18 @@ export async function fetchOpenShiftResources(
   mode: OpenShiftInventoryMode = "full",
   options: OpenShiftFetchOptions = {},
 ): Promise<OpenShiftListedInventory> {
-  const acc: ListAcc = {
+  const newAcc = (): ListAcc => ({
     resources: [],
     controllers: [],
     failures: [],
     successfulRequests: 0,
     authFailed: false,
     resourceVersions: new Map(),
-  };
+  });
+  const acc = newAcc();
   const commitQuery = commitLabelSelector(config.commitShaAnnotation, options.commitShas ?? []);
-  for (const ns of config.namespaces) {
-    signal?.throwIfAborted();
-    const ctx: NsCtx = { config, token, signal, ns, encoded: encodeURIComponent(ns), key: config.commitShaAnnotation };
+  const buildList = mode === "builds" || mode === "seeds";
+  const readNamespace = async (ns: string, acc: ListAcc, ctx: NsCtx) => {
     if (!isValidOpenShiftNamespace(ns)) {
       const planned =
         mode === "builds"
@@ -632,9 +670,9 @@ export async function fetchOpenShiftResources(
               : ALL_KINDS;
       for (const kind of planned)
         recordFailure(acc, ns, kind, buildPath(ctx.encoded, kind), `Invalid OpenShift namespace: ${ns}`);
-      continue;
+      return;
     }
-    if (mode === "builds" || mode === "seeds") await fetchSeeds(ctx, acc, commitQuery, mode === "builds");
+    if (buildList) await fetchSeeds(ctx, acc, commitQuery, mode === "builds");
     else if (mode === "live") {
       if (!commitQuery || (!(await fetchLabeledLive(ctx, acc, commitQuery)) && !acc.authFailed))
         await runRequests(
@@ -648,8 +686,49 @@ export async function fetchOpenShiftResources(
         ALL_KINDS.map(k => kindRequest(ctx, k)),
         acc,
       );
-    if (acc.authFailed) break;
-  }
+  };
+  const nsCtx = (ns: string, nsSignal: AbortSignal | undefined, limit?: Limit): NsCtx => ({
+    config,
+    token,
+    signal: nsSignal,
+    ns,
+    encoded: encodeURIComponent(ns),
+    key: config.commitShaAnnotation,
+    ...(limit ? { limit } : {}),
+  });
+  if (buildList) {
+    // The build list reads its namespaces side by side, each into its own list, joined in their order; a refused token
+    // stops the others. The live list's five kinds a namespace already fill the server's few requests at once.
+    const stop = new AbortController();
+    const nsSignal = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal;
+    const limit = stoppingLimit(config.serverUrl, stop);
+    const read = await Promise.all(
+      config.namespaces.map(async ns => {
+        const own = newAcc();
+        try {
+          await readNamespace(ns, own, nsCtx(ns, nsSignal, limit));
+        } catch (err) {
+          if (signal?.aborted || !stop.signal.aborted) throw err;
+        }
+        return own;
+      }),
+    );
+    for (const own of read) {
+      acc.resources.push(...own.resources);
+      acc.controllers.push(...own.controllers);
+      acc.failures.push(...own.failures);
+      acc.successfulRequests += own.successfulRequests;
+      acc.authFailed ||= own.authFailed;
+      for (const [key, version] of own.resourceVersions) acc.resourceVersions.set(key, version);
+    }
+    // Stopped by a refused token, also where it stopped the namespace it refused before that one noted it.
+    acc.authFailed ||= stop.signal.aborted;
+  } else
+    for (const ns of config.namespaces) {
+      signal?.throwIfAborted();
+      await readNamespace(ns, acc, nsCtx(ns, signal));
+      if (acc.authFailed) break;
+    }
   for (const f of acc.failures) debugError("OpenShift", `${f.namespace}/${f.kind} ${f.path} ${f.error}`);
   return {
     resources: acc.resources,
