@@ -362,47 +362,50 @@ export default function MenuDialog(props: Readonly<MenuDialogProps>) {
     }
   };
 
-  useModalKeys(e => {
-    if (e.eventType === "release") return;
-    const idx = selectedItemIndex();
-    const selected = idx == null ? undefined : activeItems()[idx];
-    if (editingIdx() != null && selected?.kind === "editable" && selected.fullWidth) {
-      if (e.name === "escape" || e.name === "up" || e.name === "down") {
+  useModalKeys(
+    e => {
+      if (e.eventType === "release") return;
+      const idx = selectedItemIndex();
+      const selected = idx == null ? undefined : activeItems()[idx];
+      if (editingIdx() != null && selected?.kind === "editable" && selected.fullWidth) {
+        if (e.name === "escape" || e.name === "up" || e.name === "down") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.name === "escape") cancelEdit();
+          else {
+            saveEdit();
+            moveCursor(e.name === "up" ? -1 : 1);
+          }
+          return;
+        }
+      }
+      // Quit, unless a field is being edited: there `q` is typed like any other letter.
+      if (e.name === "q" && editingIdx() == null) {
         e.preventDefault();
         e.stopPropagation();
-        if (e.name === "escape") cancelEdit();
-        else {
-          saveEdit();
-          moveCursor(e.name === "up" ? -1 : 1);
-        }
+        quit();
         return;
       }
-    }
-    // Quit, unless a field is being edited: there `q` is typed like any other letter.
-    if (e.name === "q" && editingIdx() == null) {
-      e.preventDefault();
-      e.stopPropagation();
-      quit();
-      return;
-    }
-    // Nothing selected (a tab without rows to select) still has Esc, the tabs and the arrows.
-    const decision = routeMenuKey({
-      mode: editingIdx() == null ? "normal" : "token-edit",
-      keyName: e.name,
-      shift: e.shift,
-      ctrl: e.ctrl,
-      meta: e.meta,
-      option: e.option,
-      selectedKind:
-        selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
-      multiline: selected?.kind === "editable" && !!selected.multiline,
-    });
-    if (decision.consume) {
-      e.preventDefault();
-      e.stopPropagation();
-      runMenuAction(decision.action, e.shift);
-    }
-  });
+      // Nothing selected (a tab without rows to select) still has Esc, the tabs and the arrows.
+      const decision = routeMenuKey({
+        mode: editingIdx() == null ? "normal" : "token-edit",
+        keyName: e.name,
+        shift: e.shift,
+        ctrl: e.ctrl,
+        meta: e.meta,
+        option: e.option,
+        selectedKind:
+          selected?.kind === "editable" || selected?.kind === "select" ? "editable" : selected ? "other" : null,
+        multiline: selected?.kind === "editable" && !!selected.multiline,
+      });
+      if (decision.consume) {
+        e.preventDefault();
+        e.stopPropagation();
+        runMenuAction(decision.action, e.shift);
+      }
+    },
+    { modifiedKeys: ["ctrl+f"] },
+  );
 
   // ── Scrollbox ref and auto-scroll into view ──────────────────────
   let scrollboxRef: ScrollBoxRenderable | undefined;

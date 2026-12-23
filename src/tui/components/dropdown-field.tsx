@@ -238,7 +238,7 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
     } else if (
       event.name === "down" ||
       event.name === "up" ||
-      (props.readOnly && (event.name === "j" || event.name === "k") && !event.ctrl && !event.meta)
+      (props.readOnly && (event.name === "j" || event.name === "k"))
     ) {
       own();
       const down = event.name === "down" || event.name === "j";
