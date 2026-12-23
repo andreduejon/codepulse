@@ -175,6 +175,7 @@ function computeBranchOwnership(
     walkFirstParentChain(c.hash, commitMap, h => {
       if (nonRemoteOnlyHashes.has(h)) return false;
       nonRemoteOnlyHashes.add(h);
+      return undefined;
     });
   }
 

@@ -250,7 +250,10 @@ export function DropdownField(props: Readonly<DropdownFieldProps>) {
       const at = index();
       const next = down ? stepFrom(items(), at, 1) : stepFrom(items(), Math.max(0, at), -1);
       // Every value added already: ↑/↓ scroll the list to show them.
-      if (next < 0) return setView(within(lines().length, rows(), top() + (down ? 1 : -1)));
+      if (next < 0) {
+        setView(within(lines().length, rows(), top() + (down ? 1 : -1)));
+        return;
+      }
       chooseAt(next);
     } else if (event.name === "return" || event.name === "tab") {
       // Enter on a value in the open list puts it in the field. Tab leaves the field: what is typed, or the value

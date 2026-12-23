@@ -2,6 +2,7 @@ import type { CliRenderer, MouseEvent, Renderable, ScrollBoxRenderable } from "@
 import { useRenderer } from "@opentui/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import packageJson from "../../../package.json";
+import { debugError } from "../../core/banner";
 import type { KnownRepoInfo } from "../../core/settings/config";
 import { SHIFT_JUMP } from "../constants";
 import { useGit, useSettings, useSystem } from "../context/ports";
@@ -119,9 +120,7 @@ export default function ProjectSelector(props: Readonly<ProjectSelectorProps>) {
       props.onSelectRepo(canonical);
       return;
     }
-    void reExecWith(canonical, renderer, system.relaunch).catch(err =>
-      console.error("Unable to switch repository:", err),
-    );
+    void reExecWith(canonical, renderer, system.relaunch).catch(err => debugError("error", err));
   };
 
   /** Handle Esc — go back (in-app) or quit (startup). */

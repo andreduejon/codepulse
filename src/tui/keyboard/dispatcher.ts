@@ -8,6 +8,7 @@
 import type { KeyEvent } from "@opentui/core";
 import { useRenderer } from "@opentui/solid";
 import { onCleanup, onMount } from "solid-js";
+import { debugError } from "../../core/banner";
 
 export type KeyHandler = (event: KeyEvent) => void;
 
@@ -35,7 +36,7 @@ function dispatcherFor(renderer: ReturnType<typeof useRenderer>): KeyDispatcher 
       try {
         watch(event);
       } catch (error) {
-        console.error("[keys] Error in a key watch:", error);
+        debugError("error", error);
       }
     }
     for (const registration of [...dispatcher.registrations].reverse()) {
@@ -43,7 +44,7 @@ function dispatcherFor(renderer: ReturnType<typeof useRenderer>): KeyDispatcher 
       try {
         registration.handler(event);
       } catch (error) {
-        console.error("[keys] Error in a key handler:", error);
+        debugError("error", error);
       }
       if (registration.modal || event.propagationStopped) return;
     }
