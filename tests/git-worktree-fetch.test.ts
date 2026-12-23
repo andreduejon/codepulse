@@ -40,7 +40,8 @@ test("the root read from a subfolder brings its Git folders, as Git gives them: 
     const sub = join(worktree, "a folder");
     await mkdir(sub);
     const top = await getRepoRoot(sub);
-    expect(top).toBe(await realpath(worktree));
+    // Windows' Git gives `C:/…`.
+    expect(resolve(top as string)).toBe(await realpath(worktree));
     const asked = await runGit(top as string, ["rev-parse", "--git-dir", "--git-common-dir"]);
     expect(await gitFolders(top as string)).toEqual(gitFoldersOf(top as string, asked.stdout.trim().split(/\r?\n/)));
 

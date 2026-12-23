@@ -25,8 +25,10 @@ export async function fakeSnyk(
     await writeFile(executable, '#!/bin/sh\nexec "$FAKE_SNYK_BUN" "$FAKE_SNYK_ENTRY" "$@"\n');
     await chmod(executable, 0o755);
   }
+  // Windows' own `Path` goes: beside `PATH`, a child process may keep it instead and miss the fake.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.toUpperCase() !== "PATH"));
   return {
-    ...process.env,
+    ...env,
     PATH: `${binPath}${delimiter}${process.env.PATH ?? ""}`,
     FAKE_SNYK_BUN: process.execPath,
     FAKE_SNYK_ENTRY: entryPath,
