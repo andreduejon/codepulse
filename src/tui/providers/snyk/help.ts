@@ -18,7 +18,7 @@ export const SNYK_HELP = providerHelpSection("Snyk", [
   ],
   [
     "Latest tag",
-    "The newest tag on each branch below is scanned as the branch's newest commit is, stale scans included. Often it is what runs in production. It is looked for on the remote branch where the local one is behind. A tag on a commit that has a scan costs no test. Default off.",
+    "The newest tag on each branch below is scanned as the branch's newest commit is, stale scans included. It is looked for on the remote branch where the local one is behind. A tag on a commit that has a scan costs no test. Default off.",
   ],
   [
     "New branch",

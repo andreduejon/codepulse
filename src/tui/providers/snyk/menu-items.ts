@@ -97,7 +97,7 @@ export const SNYK_SETUP: ProviderSetup<SnykSettings> = {
     "Stale after": "Scans older than this get a warning. They miss vulnerabilities found since then.",
     "Rescan stale":
       "Stale branch scans rerun on open or reload. Each snyk test run can count towards your Snyk allowance.",
-    "Latest tag": "Also scans the newest tag on each branch set to scan. Often it is what runs in production.",
+    "Latest tag": "Also scans the newest tag on each branch set to scan.",
   },
   suggest: TOKEN_SETUP.suggest,
 };
