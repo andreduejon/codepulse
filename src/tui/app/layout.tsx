@@ -303,7 +303,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                   paddingBottom={1}
                 >
                   <DashboardDetail
-                    event={dashboard().selected}
+                    event={props.dashboard.panelEvent}
                     appName={props.dashboard.dashboardAppName}
                     onShowInGraph={props.dashboard.showSelectedInGraph}
                     mouseEnabled={mouseEnabled}

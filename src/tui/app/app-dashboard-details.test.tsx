@@ -7,7 +7,7 @@ import { mountApp } from "../../testing/app-harness";
 import { testClipboard } from "../../testing/clipboard";
 import { makeCommit } from "../../testing/fixtures";
 import { withSetup } from "../../testing/ui-harness";
-import { waitForFrame } from "../../testing/wait";
+import { eventually, waitForFrame } from "../../testing/wait";
 import * as snykHook from "../providers/snyk/use-snyk";
 
 const NO_TOKEN = "CODEPULSE_TEST_NO_TOKEN";
@@ -408,4 +408,44 @@ test("a click on an event's branch badge selects the event and opens its Info: b
       },
     );
   }
+});
+
+test("a held j/k builds the side panel where the cursor stops: a key after a rest shows its event at once, → the cursor's", async () => {
+  const run = (id: string, source: "github-actions" | "jenkins", minutes: number, text: string): DashboardEvent => ({
+    id,
+    app: "",
+    source,
+    time: Date.now() - minutes * 60_000,
+    status: "pass",
+    text,
+    sha: "a".repeat(40),
+  });
+  await withSetup(
+    await launchDashboard({
+      width: 200,
+      shas: ["a".repeat(40)],
+      events: [
+        run("ci-1", "github-actions", 1, "CI #1 passed"),
+        run("build-1", "jenkins", 2, "main #1 passed"),
+        run("ci-2", "github-actions", 3, "CI #2 passed"),
+      ],
+    }),
+    async d => {
+      const press = (name: string) => d.setup.mockInput.pressKey(name);
+      expect(d.state.detailActiveTab()).toBe("github-actions");
+      // Two keys in one go, as a held key brings them: the first, after a rest, shows its event at once; the second
+      // once the cursor rests.
+      press("j");
+      expect(d.state.detailActiveTab()).toBe("jenkins");
+      press("j");
+      expect(d.state.detailActiveTab()).toBe("jenkins");
+      await eventually(() => expect(d.state.detailActiveTab()).toBe("github-actions"));
+      // → while the panel still waits: the tab of the event the cursor is on takes the keyboard.
+      press("k");
+      press("k");
+      expect(d.state.detailActiveTab()).toBe("jenkins");
+      press("ARROW_RIGHT");
+      expect([d.state.detailActiveTab(), d.state.detailFocused()]).toEqual(["github-actions", true]);
+    },
+  );
 });
