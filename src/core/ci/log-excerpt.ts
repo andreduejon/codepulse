@@ -22,7 +22,9 @@ const BRACKETED_TIMESTAMP = /^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+Z\]\s?/;
 
 /** A log line as the Logs dialog shows it: without terminal control codes and GitHub's or Jenkins's timestamp. */
 export function stripTimestamp(line: string): string {
-  return stripTerminalControls(line).replace(TIMESTAMP, "").replace(BRACKETED_TIMESTAMP, "");
+  const text = stripTerminalControls(line);
+  // A timestamp starts with a digit or `[`: most lines past the first column have neither.
+  return /^[\d[]/.test(text) ? text.replace(TIMESTAMP, "").replace(BRACKETED_TIMESTAMP, "") : text;
 }
 
 /**
@@ -39,8 +41,20 @@ const TEST_FAILURE = /^\s*(?:\(fail\)\s|[✕×]\s|FAIL\s)/;
 /** A test runner's passing test (Bun's `(pass)`, Jest's `✓`, Gradle's `PASSED`): fine, whatever its name says. */
 const TEST_PASS = /^\s*(?:\(pass\)\s|✓\s)|\sPASSED$/;
 
+/**
+ * Every word or sign a rule below looks for: a line without one is normal, found with one search instead of a dozen.
+ * A new rule adds its word here.
+ */
+const MAY_MARK = /^(?:##\[|\[pipeline\])|error|exception|fail|warning|[✕×]|^\s+at\s/i;
+
 /** A log line as the Logs dialog marks it, or null for one it leaves out (blank, a group's end). */
 export function classifyLogLine(line: string): { kind: LogLineKind; text: string } | null {
+  if (!MAY_MARK.test(line)) return line.trim() === "" ? null : { kind: "normal", text: line };
+  return classifyMarkedLine(line);
+}
+
+/** `classifyLogLine` without its shortcut: what it gives for every line (its test compares them). */
+export function classifyMarkedLine(line: string): { kind: LogLineKind; text: string } | null {
   if (line.startsWith("##[endgroup]") || line.trim() === "") return null;
   if (line.startsWith("##[group]")) return { kind: "group", text: line.slice("##[group]".length) };
   const block = PIPELINE_BLOCK.exec(line);

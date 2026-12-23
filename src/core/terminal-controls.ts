@@ -8,5 +8,7 @@ const TERMINAL_CONTROLS =
 
 /** Remove terminal escape/control sequences from remote text (CI and pod logs) before display. */
 export function stripTerminalControls(text: string): string {
-  return text.replace(TERMINAL_CONTROLS, "");
+  // Each sequence starts with one of these: most lines have none, and a search is cheaper than a replace.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: matching control characters is the purpose.
+  return /[\x00-\x08\x0b-\x1f\x7f-\x9f]/.test(text) ? text.replace(TERMINAL_CONTROLS, "") : text;
 }
