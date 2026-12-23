@@ -2,6 +2,78 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.28.0] - 2026-12-23
+
+### Added
+
+- `codepulse scan [repo] [--branch …] [--fetch]` scans the branch tips that
+  have no Snyk scan yet into the cache codepulse reads, without opening it:
+  for cron, launchd or Task Scheduler. It takes the branches set for
+  automatic scans (`--branch` names others instead), and a local branch's
+  upstream too when it points at another commit, so `--fetch` scans what the
+  server has. A tip already scanned costs no Snyk test, and a stale one is
+  scanned again when Rescan stale is on. It prints a line per branch
+  (`develop  a796f2f  1 high, 1 medium`) and exits 0 when every tip is clean,
+  1 with findings and 2 when a scan failed, a branch is missing or there is
+  nothing to scan. It loads nothing of the terminal front end, writes nothing
+  to the settings file, and can run while codepulse is open on the same
+  repository. A token command gets no input and ends after 10 seconds, so one
+  that would ask for a password fails instead of waiting. The usage guide has
+  a crontab example.
+- Between 80 and about 110 columns, where an event would have under 50
+  columns, the Dashboard shows its branch and commit on a second row under
+  it. Before, the event's text was cut to about 27 characters at 80 columns.
+
+### Changed
+
+- codepulse is faster:
+  - It starts in about 92 ms instead of 123 (20,000 commits): the graph's
+    first Git reads start before the screen is set up.
+  - The Dashboard opens in about 42 ms instead of 67, with 3 MB less memory:
+    its Git reads run side by side, it mounts fewer rows beyond the screen,
+    reads nothing for a provider turned off, and remembers a repository
+    without `origin/HEAD`. A held j/k builds the side panel where the cursor
+    stops.
+  - The next page of history is read while you look at this one: reaching
+    the end waits about 36 ms instead of 86, and holding j no longer waits
+    on Git.
+  - Switching back to an app runs 3 Git commands instead of 7 when nothing
+    changed, and reads the settings file once instead of nine times.
+  - A commit with 5,000 files shows its Files list in 12 ms instead of 584,
+    and a key there takes 0.3 ms instead of 51.
+  - A 20,000-line CI log opens in about 14 ms instead of 18.
+  - GitHub, Jenkins, OpenShift and Sonar ask for what doesn't depend on each
+    other side by side: a Jenkins build's stages and test report, an unfetched
+    pull request's head and base (one connection), OpenShift's namespaces
+    (at most 4 requests at once), Sonar's projects. A Jenkins refresh after a
+    new commit asks 3 requests instead of 27.
+  - A long history and the CI logs take less memory: the Logs dialog keeps
+    the last three logs shown, not every one.
+- Going back four or more jobs in the Logs dialog reads that log again, with
+  a short `fetching log…`.
+- At 80 columns, where hiding providers would push the Dashboard's filter off
+  its row, the count drops its total (`53 events` instead of `53 / 58
+  events`). The repository's name stays whole and the filter where it was.
+- The custom theme messages use British spelling (`unknown colour field`).
+- The release builds and CI run on the macOS 26 runners.
+- Dependencies: OpenTUI 0.9.19, Solid 1.9.21, TypeScript 7.1.2, Biome
+  2.6.12. Seroval is no longer pinned: Solid's own range now takes 1.6.12.
+  OpenTUI 0.9.19 draws a wide character such as 🚀 in a cut text, where
+  0.9.12 left blank cells.
+
+### Fixed
+
+- A letter held with Ctrl, Alt or Option no longer acts as the letter alone
+  anywhere: Alt+M no longer opens the Menu. Ctrl+F still pulls.
+- A partial Snyk scan's `?` on the Dashboard says what it means under the
+  mouse, on the event's text and on its time, as in the graph. Before,
+  nothing on the Dashboard explained it.
+- At 80 columns, hiding a provider on the Dashboard keeps the filter beside
+  the modes and the repository's name whole. Before, the filter moved down
+  and the name was cut to `…`.
+- An error in a key handler, or in opening another repository, shows in
+  Debug.
+
 ## [0.27.3] - 2026-12-22
 
 ### Fixed
@@ -56,10 +128,6 @@ All notable changes to this project will be documented in this file.
 - The guided setup's Copy from shows the whole name while its list is open.
   Before, the start of a name that fitted was cut, as in
   `er-notification-service`.
-
-At 80 columns, hiding a provider on the Dashboard still moves the filter badge
-and can cut the repository's name to `…`: what gives way there is a design
-choice, moved to 0.28.0.
 
 ## [0.27.2] - 2026-12-22
 
