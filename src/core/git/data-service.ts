@@ -91,6 +91,15 @@ export function createGitDataService(ports: GitDataPorts) {
   /** Whether the running load shows its loading (not a quiet one). */
   let loadVisible = false;
   let loadMoreAbortCtrl: AbortController | null = null;
+  /**
+   * The next page, read before the graph asks for it (`readAhead`): the page it reads (`key`), its Git read, and what
+   * stops it. Only its commits are kept; the graph takes them as it asks, so nothing moves on screen as it lands.
+   */
+  let ahead: { key: string; page: Promise<Commit[]>; ctrl: AbortController } | null = null;
+  const dropAhead = () => {
+    ahead?.ctrl.abort();
+    ahead = null;
+  };
   /** The fetch under way: another repository or `dispose` stops it. A fast-forward isn't stopped halfway; it is short. */
   let fetchAbortCtrl: AbortController | null = null;
   /** The owner is gone: nothing starts any more. */
@@ -123,6 +132,7 @@ export function createGitDataService(ports: GitDataPorts) {
       loadMoreAbortCtrl = null;
       actions.setFetching(false);
     }
+    dropAhead();
 
     if (!silent) actions.setLoading(true);
     const view = viewNow();
@@ -334,6 +344,41 @@ export function createGitDataService(ports: GitDataPorts) {
 
   // ── loadMoreData ──────────────────────────────────────────────────
 
+  /** The next page's read as it stands now, and its key: the repository, the view and where the page starts. */
+  function nextPage() {
+    // Skip past already-loaded real commits (exclude synthetic uncommitted node), less one: the page starts with the
+    // last commit shown, or the history changed outside codepulse and the page would repeat or leave out commits.
+    const existingCommits = state.commits().filter(c => !isUncommittedHash(c.hash));
+    const last = existingCommits.at(-1)?.hash;
+    const pageSize = state.maxCount();
+    const viewBranch = state.viewingBranch();
+    const options = {
+      maxCount: last ? pageSize + 1 : pageSize,
+      skip: Math.max(existingCommits.length - 1, 0),
+      branch: viewBranch ?? undefined,
+      all: viewBranch ? false : state.showAllBranches(),
+    };
+    return { last, options, key: JSON.stringify([repoPath(), last, options]) };
+  }
+
+  /**
+   * Reads the next page without showing it, for `loadMoreData` to take: one page, while nothing else reads the history.
+   * The graph asks when the cursor nears the end, and a page that lands asks for the one after it.
+   */
+  function readAhead() {
+    if (disposed || !state.hasMore() || state.fetching() || loadAbortCtrl !== null || loadMoreAbortCtrl) return;
+    const { options, key } = nextPage();
+    if (ahead?.key === key) return;
+    dropAhead();
+    const ctrl = new AbortController();
+    const read = { key, ctrl, page: git.getCommits(repoPath(), options, ctrl.signal) };
+    ahead = read;
+    // A read that fails is read again when the page is asked for, which says so if it fails again.
+    read.page.catch(() => {
+      if (ahead === read) ahead = null;
+    });
+  }
+
   async function loadMoreData() {
     const path = repoPath();
     // Guards: don't load if there's nothing more, or if any fetch/load is already running
@@ -342,33 +387,20 @@ export function createGitDataService(ports: GitDataPorts) {
     if (loadAbortCtrl !== null) return; // loadData in-flight
     if (loadMoreAbortCtrl) return;
 
-    const ctrl = new AbortController();
+    const { last, options, key } = nextPage();
+    // The page read ahead, landed or still reading; one read for another page (or view) stops.
+    const read = ahead?.key === key ? ahead : null;
+    if (read) ahead = null;
+    else dropAhead();
+    const ctrl = read?.ctrl ?? new AbortController();
     loadMoreAbortCtrl = ctrl;
     actions.setFetching(true, true);
     actions.setHistoryError(false);
+    let landed = false;
 
     try {
       const pageSize = state.maxCount();
-
-      // Skip past already-loaded real commits (exclude synthetic uncommitted node), less one: the page starts with the
-      // last commit shown, or the history changed outside codepulse and the page would repeat or leave out commits.
-      const existingCommits = state.commits().filter(c => !isUncommittedHash(c.hash));
-      const last = existingCommits.at(-1)?.hash;
-      const skip = Math.max(existingCommits.length - 1, 0);
-
-      const viewBranch = state.viewingBranch();
-      const effectiveAll = viewBranch ? false : state.showAllBranches();
-
-      const page = await git.getCommits(
-        path,
-        {
-          maxCount: last ? pageSize + 1 : pageSize,
-          skip,
-          branch: viewBranch ?? undefined,
-          all: effectiveAll,
-        },
-        ctrl.signal,
-      );
+      const page = await (read?.page ?? git.getCommits(path, options, ctrl.signal));
 
       if (ctrl.signal.aborted || repoPath() !== path) return;
 
@@ -408,6 +440,7 @@ export function createGitDataService(ports: GitDataPorts) {
         if (stashByParent) actions.setStashByParent(stashByParent);
         actions.setCursorIndex(targetIndex);
       });
+      landed = true;
     } catch (err) {
       if (ctrl.signal.aborted) return;
       // Non-fatal: the loaded graph stays valid; the graph's last row says so and scrolling to the end retries.
@@ -417,6 +450,8 @@ export function createGitDataService(ports: GitDataPorts) {
       if (loadMoreAbortCtrl === ctrl) {
         loadMoreAbortCtrl = null;
         actions.setFetching(false);
+        // Paging on: the page after it is read while this one is looked at.
+        if (landed) readAhead();
       }
     }
   }
@@ -477,21 +512,26 @@ export function createGitDataService(ports: GitDataPorts) {
     loadData,
     refreshWorkTree,
     loadMoreData,
+    readAhead,
     handleFetch,
     /** Whether the open repository's graph was last read in the view shown now (branch, all branches, page size). */
     showsLoadedView: () => loadedViews.get(repoPath()) === viewNow(),
-    /** Another repository: a fetch under way stops and no longer writes. */
+    /** Another repository: a fetch or a page under way stops and no longer writes. */
     newRepository: () => {
       fetchAbortCtrl?.abort();
       fetchAbortCtrl = null;
       fetchOperation++;
+      loadMoreAbortCtrl?.abort();
+      loadMoreAbortCtrl = null;
       actions.setFetching(false);
+      dropAhead();
     },
     /** The owner is gone: running work stops and writes nothing, and nothing starts. */
     dispose: () => {
       disposed = true;
       loadAbortCtrl?.abort();
       loadMoreAbortCtrl?.abort();
+      dropAhead();
       fetchAbortCtrl?.abort();
       fetchOperation++;
     },

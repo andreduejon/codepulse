@@ -87,7 +87,12 @@ test(":cache groups apps, resets and evicts only selected repository, then resto
       options.actions.setCursorIndex(1);
       options.actions.setScrollTargetIndex(1);
       options.actions.setLoading(false);
-      return { loadData: async () => {}, loadMoreData: async () => {}, handleFetch: async () => {} };
+      return {
+        loadData: async () => {},
+        loadMoreData: async () => {},
+        readAhead: () => {},
+        handleFetch: async () => {},
+      };
     }),
   ];
 

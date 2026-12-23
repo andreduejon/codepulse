@@ -33,6 +33,8 @@ interface UseDataLoaderResult {
   loadData: (branch?: string, stickyHash?: string, silent?: boolean, preserveLoaded?: boolean) => Promise<void>;
   /** Load the next page of commits and append to the existing list. */
   loadMoreData: () => Promise<void>;
+  /** Read the next page without showing it, for `loadMoreData` to take at once. */
+  readAhead: () => void;
   /** Fetch from the configured remote and reload data; `pull` (ctrl+f, `:pull`) also fast-forwards. */
   handleFetch: (mode?: "fetch" | "pull") => Promise<void>;
 }
@@ -41,7 +43,7 @@ interface UseDataLoaderResult {
  * Manages all git data loading for the app:
  * - Initial load on mount
  * - `loadData`: full reload (branches, commits, stashes, working tree)
- * - `loadMoreData`: pagination (next page of commits)
+ * - `loadMoreData`: pagination (next page of commits), `readAhead`: that page read before it is asked for
  * - `handleFetch`: fetch from remote then reload
  * - Local auto-refresh timer (driven by `state.autoRefreshInterval()`)
  * - Remote auto-fetch timer (driven by `state.autoFetchInterval()`)
@@ -207,6 +209,7 @@ export function useDataLoader({
       await loadData(...args);
     },
     loadMoreData: service.loadMoreData,
+    readAhead: service.readAhead,
     handleFetch,
   };
 }

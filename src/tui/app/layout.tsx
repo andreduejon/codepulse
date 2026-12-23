@@ -226,6 +226,7 @@ export function AppLayout(props: Readonly<AppLayoutProps>) {
                     onClickNode={props.graph.clickNode}
                     onOpenRow={openRow}
                     onLoadMore={props.graph.loadMoreData}
+                    onReadAhead={props.graph.readAhead}
                     scrollboxRef={props.graph.setGraphScrollbox}
                     suppressAutoScroll={() => props.session.pendingGraphScrollTop() != null}
                   />

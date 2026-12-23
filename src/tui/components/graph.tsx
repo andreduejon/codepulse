@@ -19,6 +19,8 @@ import { useHoverTip } from "./hover-tip";
 export default function GraphView(
   props: Readonly<{
     onLoadMore?: () => void;
+    /** Read the next page without showing it: the cursor nears the end, and `onLoadMore` will want it. */
+    onReadAhead?: () => void;
     scrollboxRef?: (el: ScrollBoxRenderable) => void;
     suppressAutoScroll?: () => boolean;
     mouseEnabled?: () => boolean;
@@ -101,6 +103,8 @@ export default function GraphView(
   // Trigger pagination when cursor approaches the end of loaded rows.
   // Only fires when there are more commits to load and no load is in progress.
   const LOAD_MORE_THRESHOLD = 5;
+  /** Within half a page of the end, the next page is read ahead: Git has read it by the time the cursor gets there. */
+  const readAheadRows = () => Math.max(LOAD_MORE_THRESHOLD, state.maxCount() / 2);
   /** Cursor position when a history page failed: no automatic retry until the cursor moves (or the wheel scrolls). */
   let failedAtCursor: number | null = null;
   createEffect(() => {
@@ -112,6 +116,7 @@ export default function GraphView(
     if (total === 0 || !state.hasMore() || state.fetching()) return;
     if (state.historyError() && idx === failedAtCursor) return;
     if (idx >= total - LOAD_MORE_THRESHOLD) props.onLoadMore?.();
+    else if (idx >= total - readAheadRows()) props.onReadAhead?.();
   });
 
   // createSelector reduces cursor move re-evaluations from O(N) rows to 2.
@@ -157,7 +162,9 @@ export default function GraphView(
           const sb = scrollboxRef;
           if (!sb || sb.isDestroyed || props.mouseEnabled?.() === false) return;
           if (state.loading() || state.fetching() || !state.hasMore() || state.graphRows().length === 0) return;
-          if (sb.scrollHeight - sb.scrollTop - sb.viewport.height <= LOAD_MORE_THRESHOLD) props.onLoadMore?.();
+          const below = sb.scrollHeight - sb.scrollTop - sb.viewport.height;
+          if (below <= LOAD_MORE_THRESHOLD) props.onLoadMore?.();
+          else if (below <= readAheadRows()) props.onReadAhead?.();
         });
       }}
     >
