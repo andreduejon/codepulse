@@ -138,7 +138,7 @@ export async function runGit(
   /**
    * The SIGKILL for helpers that outlast SIGTERM. Off once the group is gone (its id may be another process's by then),
    * checked for that until the grace ends (a helper may have no output of Git's to hold), and then sent only to a
-   * group still running.
+   * group still running. Sent again while it runs: a helper being started just then can miss one (macOS).
    */
   let lateKill: ReturnType<typeof setTimeout> | undefined;
   const stop = () => {
@@ -159,12 +159,16 @@ export async function runGit(
     // One that ignores SIGTERM (an ssh waiting on a prompt) would hold Git's output open: it goes for good. The checks
     // keep the app alive until the group is gone or killed: an app ending right after (quitting) would leave it running.
     const killAt = monotonicNow() + (limits.killGraceMs ?? HELPER_KILL_GRACE_MS);
+    let kills = 0;
     const check = () => {
-      if (groupRunning(group) && monotonicNow() < killAt) {
+      if (groupRunning(group) && kills < MAX_KILLS) {
+        if (monotonicNow() >= killAt) {
+          signalGroup(group, "SIGKILL");
+          kills++;
+        }
         lateKill = setTimeout(check, GROUP_CHECK_MS);
         return;
       }
-      if (groupRunning(group)) signalGroup(group, "SIGKILL");
       runningGroups.delete(group);
     };
     lateKill = setTimeout(check, GROUP_CHECK_MS);
@@ -239,6 +243,8 @@ export async function runGit(
 const HELPER_KILL_GRACE_MS = 2_000;
 /** How often a stopped Git's group is checked for being gone meanwhile. */
 const GROUP_CHECK_MS = 50;
+/** SIGKILLs a group gets at most: one that stays has a process even that can't end (a dead disk). */
+const MAX_KILLS = 10;
 
 /**
  * The process groups of the Git commands running, and of those stopped whose helpers may still be there. Detached,

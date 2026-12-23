@@ -137,6 +137,32 @@ test("a helper that ignores SIGTERM (an ssh waiting on a prompt) gets SIGKILL, a
   }
 }, 90_000);
 
+test("a helper that misses the SIGKILL (being started just then, on macOS) gets another", async () => {
+  if (process.platform === "win32") return;
+  const marker = uniqueMarker();
+  const kill = process.kill.bind(process);
+  let missed = 0;
+  const kills = spyOn(process, "kill").mockImplementation((pid, signal) => {
+    if (signal !== "SIGKILL" || missed > 0) return kill(pid, signal);
+    missed++;
+    return true;
+  });
+  try {
+    await runGit(
+      process.cwd(),
+      ["-c", `alias.stubborn=!trap "" TERM; sleep ${marker}; true`, "stubborn"],
+      undefined,
+      undefined,
+      { slowMs: 10_000, timeoutMs: 300, killGraceMs: 100 },
+    );
+    await waitFor(() => helperRunning(marker) === "", { what: "the helper to be killed", timeoutMs: 10_000 });
+    expect(missed).toBe(1);
+  } finally {
+    kills.mockRestore();
+    Bun.spawnSync(["pkill", "-9", "-f", `sleep ${marker}`]);
+  }
+}, 30_000);
+
 test("helpers that went on SIGTERM get no SIGKILL later: their process ids may be another's by then", async () => {
   if (process.platform === "win32") return;
   const marker = uniqueMarker();

@@ -147,6 +147,33 @@ export async function getTagDetails(repoPath: string, signal?: AbortSignal): Pro
   return result;
 }
 
+/**
+ * The newest tag on a commit's history, itself included, and the commit it is on, or null without one. The newest by
+ * date (an annotated tag's own, else its commit's), then by version. It throws when Git can't say.
+ */
+export async function getLatestTag(repoPath: string, sha: string): Promise<{ name: string; sha: string } | null> {
+  const { stdout, stderr, exitCode } = await runGit(repoPath, [
+    "for-each-ref",
+    `--merged=${sha}`,
+    // The last sort counts first.
+    "--sort=-version:refname",
+    "--sort=-creatordate",
+    "--count=1",
+    `--format=%(refname:strip=2)${RS}%(objectname)${RS}%(*objectname)`,
+    "refs/tags/",
+  ]);
+  if (exitCode !== 0)
+    throw new Error(
+      stderr
+        .trim()
+        .split("\n")[0]
+        .replace(/^(error|fatal): /, "") || `git for-each-ref ended with ${exitCode}`,
+    );
+  const [name, object, tagged] = stdout.trim().split(RS);
+  // An annotated tag is an object of its own: `*` is the commit it points to.
+  return name && object ? { name, sha: tagged || object } : null;
+}
+
 // ── Stash support ─────────────────────────────────────────────────────
 
 /**

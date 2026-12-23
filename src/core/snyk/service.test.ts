@@ -2,12 +2,13 @@
 
 import { describe, expect, mock, test } from "bun:test";
 import { fixedTokens } from "../../testing/tokens";
-import { eventually } from "../../testing/wait";
+import { eventually, settle } from "../../testing/wait";
 import { type GraphRow, UNCOMMITTED_HASH } from "../git/types";
 import { ProviderAuthError, ProviderError } from "../provider-failure";
 import type { GraphBadge } from "../provider-model";
 import type { ProviderStatus } from "../provider-status";
 import { SNYK_BANNER } from "./banner";
+import type { TagCommit } from "./scan-targets";
 import { createSnykService, type SnykServicePorts, type SnykSettings } from "./service";
 import { type SnykScanOptions, type SnykScanResult, type SnykScanSummary, summarizeSnykScan } from "./types";
 
@@ -50,6 +51,7 @@ function harness(
   );
   const readCache = mock(async () => null);
   const readSummaries = mock(async (): Promise<SnykScanSummary[]> => []);
+  const latestTag = mock(async (_repoPath: string, _sha: string): Promise<TagCommit | null> => null);
   /** The working tree's dependencies as the fake fingerprint reads them now. */
   const tree: { dependencies: string; reading?: Promise<string> } = { dependencies: "a" };
   const backgroundErrors: ({ sha: string; message: string } | null)[] = [];
@@ -74,6 +76,7 @@ function harness(
       enabled: true,
       tokenEnvVar: "SNYK_TOKEN",
       autoScanBranches: [],
+      scanLatestTag: false,
       maxCachedScans: 50,
       staleAfterDays: 7,
       rescanStale: true,
@@ -86,6 +89,7 @@ function harness(
     workingTreeFingerprint: async () => (tree.reading ? await tree.reading : tree.dependencies),
     readSummaries,
     readCache: readCache as unknown as SnykServicePorts["readCache"],
+    latestTag,
     onResultsChange: () => {},
     onScanningChange: () => {},
     onWorkChange: () => {},
@@ -98,6 +102,7 @@ function harness(
     scanWorkingTree,
     readCache,
     readSummaries,
+    latestTag,
     tree,
     service,
     backgroundErrors,
@@ -432,6 +437,130 @@ test("of the scans read from the cache to show, only the last few are held whole
   await h.service.readCachedScan(shas[0] as string);
   expect(h.readCache.mock.calls.length).toBe(reads + 1);
   expect(h.service.getCommitData(shas[0] as string)?.sha).toBe(shas[0]);
+});
+
+describe("Latest tag", () => {
+  const TAGGED = "d".repeat(40);
+  const NEWER = "e".repeat(40);
+  const branches = [{ name: "main", isRemote: false, lastCommitHash: SHA }];
+  const scanOf = (sha: string, scannedAt = "2026-12-20T10:00:00.000Z"): SnykScanResult => ({
+    sha,
+    scannedAt,
+    includesDev: true,
+    dependencyProjects: [],
+    counts: { critical: 0, high: 0, medium: 0, low: 0 },
+    findings: [],
+  });
+  const now = () => Date.parse("2026-12-21T10:00:00.000Z");
+  const opened = (config: Partial<SnykSettings> = {}) =>
+    harness("snyk", fixedTokens(), { config: { autoScanBranches: ["main"], scanLatestTag: true, ...config }, now });
+  const scanned = (h: ReturnType<typeof opened>) => h.scan.mock.calls.map(([call]) => call.sha);
+
+  test("the newest tag on a branch scans after its tip, once, and a new tag when it comes", async () => {
+    const h = opened();
+    h.latestTag.mockResolvedValue({ name: "v1.0.0", sha: TAGGED });
+    h.service.autoScanTips("/repo", branches);
+    await settle();
+    h.finish(scanOf(SHA));
+    await eventually(() => expect(scanned(h)).toEqual([SHA, TAGGED]));
+    expect(h.latestTag.mock.calls).toEqual([["/repo", SHA]]);
+    h.finish(scanOf(TAGGED));
+    await eventually(() => expect(h.service.getCommitData(TAGGED)).not.toBeNull());
+    // The branches read again: the same tag, nothing scanned.
+    h.service.autoScanTips("/repo", [...branches]);
+    await settle();
+    expect(h.scan).toHaveBeenCalledTimes(2);
+    h.latestTag.mockResolvedValue({ name: "v1.1.0", sha: NEWER });
+    h.service.autoScanTips("/repo", [...branches]);
+    await eventually(() => expect(scanned(h)).toEqual([SHA, TAGGED, NEWER]));
+  });
+
+  test("off, or without a tag, only the tips scan, and off Git isn't asked", async () => {
+    const off = opened({ scanLatestTag: false });
+    off.service.autoScanTips("/repo", branches);
+    await settle();
+    expect(off.latestTag).not.toHaveBeenCalled();
+    const none = opened();
+    none.service.autoScanTips("/repo", branches);
+    await settle();
+    none.finish(scanOf(SHA));
+    await settle();
+    expect(scanned(none)).toEqual([SHA]);
+  });
+
+  test("a tag's stale scan is scanned again as codepulse opens, and on reload", async () => {
+    const time = { now: Date.parse("2026-12-21T10:00:00.000Z") };
+    const h = harness("snyk", fixedTokens(), {
+      config: { autoScanBranches: ["main"], scanLatestTag: true },
+      now: () => time.now,
+    });
+    h.latestTag.mockResolvedValue({ name: "v1.0.0", sha: TAGGED });
+    h.readCache.mockImplementation((async (_repo: string, sha: string) =>
+      sha === SHA
+        ? scanOf(SHA, new Date(time.now).toISOString())
+        : scanOf(TAGGED, "2026-12-01T10:00:00.000Z")) as never);
+    h.service.autoScanTips("/repo", branches);
+    await eventually(() => expect(h.scan.mock.calls.map(([call]) => [call.sha, call.force])).toEqual([[TAGGED, true]]));
+    h.finish(scanOf(TAGGED, new Date(time.now).toISOString()));
+    await settle();
+    time.now += 8 * 24 * 60 * 60 * 1000;
+    h.readCache.mockImplementation((async (_repo: string, sha: string) => scanOf(sha)) as never);
+    h.service.rescanStaleTips("/repo", branches);
+    await eventually(() => expect(scanned(h).slice(1)).toEqual([SHA]));
+    h.finish(scanOf(SHA, new Date(time.now).toISOString()));
+    await eventually(() => expect(scanned(h).slice(1)).toEqual([SHA, TAGGED]));
+  });
+
+  test("turned off or read again while Git looks for it, the earlier answer scans nothing", async () => {
+    const config = { autoScanBranches: ["main"], scanLatestTag: true };
+    const h = harness("snyk", fixedTokens(), { config, now });
+    const answers: ((tag: TagCommit | null) => void)[] = [];
+    h.latestTag.mockImplementation(() => new Promise(resolve => answers.push(resolve)));
+    h.readCache.mockImplementation((async (_repo: string, sha: string) => (sha === SHA ? scanOf(SHA) : null)) as never);
+    h.service.autoScanTips("/repo", branches);
+    h.service.autoScanTips("/repo", [...branches]);
+    answers[1]?.({ name: "v1.1.0", sha: NEWER });
+    answers[0]?.({ name: "v1.0.0", sha: TAGGED });
+    await eventually(() => expect(scanned(h)).toEqual([NEWER]));
+    h.service.autoScanTips("/repo", [...branches]);
+    config.scanLatestTag = false;
+    answers[2]?.({ name: "v1.0.0", sha: TAGGED });
+    await settle();
+    expect(scanned(h)).toEqual([NEWER]);
+  });
+
+  test("a tag found after the branches show unread again (a repository shown again, a reload) scans nothing", async () => {
+    const restored = branches.map(branch => ({ ...branch, restored: true as const }));
+    for (const method of ["autoScanTips", "rescanStaleTips"] as const) {
+      const h = opened();
+      let answer!: (tag: TagCommit) => void;
+      h.latestTag.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)));
+      h.readCache.mockImplementation((async (_repo: string, sha: string) =>
+        sha === SHA ? scanOf(SHA) : null) as never);
+      h.service.autoScanTips("/repo", branches);
+      h.service[method]("/repo", restored);
+      answer({ name: "v1.0.0", sha: TAGGED });
+      await settle();
+      expect(scanned(h)).toEqual([]);
+      // Git read them: its tag scans.
+      h.latestTag.mockResolvedValue({ name: "v1.0.0", sha: TAGGED });
+      h.service.autoScanTips("/repo", [...branches]);
+      await eventually(() => expect(scanned(h)).toEqual([TAGGED]));
+    }
+  });
+
+  test("a tag Git can't read scans no tag and keeps the tips, and the next look asks again", async () => {
+    const h = opened();
+    h.latestTag.mockRejectedValueOnce(new Error("bad object"));
+    h.latestTag.mockResolvedValue({ name: "v1.0.0", sha: TAGGED });
+    h.service.autoScanTips("/repo", branches);
+    await settle();
+    h.finish(scanOf(SHA));
+    await settle();
+    expect(scanned(h)).toEqual([SHA]);
+    h.service.autoScanTips("/repo", [...branches]);
+    await eventually(() => expect(scanned(h)).toEqual([SHA, TAGGED]));
+  });
 });
 
 describe("Rescan stale", () => {

@@ -4,10 +4,9 @@
  * exit code); src/cli/scan.ts builds its ports.
  */
 
-import type { Branch } from "../git/types";
 import { failureOf } from "../provider-failure";
-import { EXACT_SHA } from "../sha-selection";
 import { missingTokenText, type TokenPort } from "../token";
+import { latestTags, type ReadLatestTag, type ScanBranch, scanTargets, withTags } from "./scan-targets";
 import type { SnykSettings } from "./service";
 import { isStaleSnykScan } from "./stale-scans";
 import type { SnykScanOptions, SnykScanResult } from "./types";
@@ -18,39 +17,6 @@ export const SCAN_CLEAN = 0;
 export const SCAN_FINDINGS = 1;
 /** A scan failed, a branch wasn't found, or nothing could be scanned. */
 export const SCAN_FAILED = 2;
-
-export type ScanBranch = Pick<Branch, "name" | "isRemote" | "lastCommitHash" | "upstream">;
-
-/** A branch to scan: its name and its tip, or no tip when no branch has the name. */
-export interface ScanTarget {
-  name: string;
-  sha: string | null;
-}
-
-/**
- * The branches named, each at its tip: a local branch, else a remote one (`origin/main`). A local branch whose upstream
- * is at another commit brings that tip too, under the upstream's name: after a fetch it is what the server has.
- */
-export function scanTargets(branches: readonly ScanBranch[], names: readonly string[]): ScanTarget[] {
-  const targets: ScanTarget[] = [];
-  const seen = new Set<string>();
-  const add = (name: string, sha: string | null) => {
-    if (seen.has(name)) return;
-    seen.add(name);
-    targets.push({ name, sha });
-  };
-  for (const name of names) {
-    const branch =
-      branches.find(candidate => !candidate.isRemote && candidate.name === name) ??
-      branches.find(candidate => candidate.isRemote && candidate.name === name);
-    const sha = branch?.lastCommitHash.toLowerCase() ?? "";
-    add(name, EXACT_SHA.test(sha) ? sha : null);
-    const upstream = branch?.upstream && branches.find(other => other.isRemote && other.name === branch.upstream);
-    const upstreamSha = upstream ? upstream.lastCommitHash.toLowerCase() : "";
-    if (upstream && upstreamSha !== sha && EXACT_SHA.test(upstreamSha)) add(upstream.name, upstreamSha);
-  }
-  return targets;
-}
 
 /** What a scan found, as its line says it: `clean`, `3 high, 1 medium`, and the projects a partial scan left out. */
 export function scanFindingsText(scan: Pick<SnykScanResult, "counts" | "partial" | "failedProjects">): string {
@@ -100,6 +66,7 @@ export interface ScanCommandPorts {
   /** Every provider's token variable: a scan's tools run without them. */
   withheld: readonly string[];
   branches: () => Promise<ScanBranch[]>;
+  latestTag: ReadLatestTag;
   fetch: () => Promise<{ ok: boolean; error?: string }>;
   /** A commit's cached scan, or null; it throws when the cache can't be read. */
   readCache: (sha: string) => Promise<SnykScanResult | null>;
@@ -110,9 +77,9 @@ export interface ScanCommandPorts {
 }
 
 /**
- * Scans the tip of each branch set for automatic scans that has no cached scan, or a stale one with Rescan stale on, as
- * the app does when it opens. One line per branch, and the exit code: 0 clean, 1 with findings, 2 when a scan failed or
- * there was nothing to scan.
+ * Scans the tip of each branch set for automatic scans (and its newest tag, with Latest tag on) that has no cached scan,
+ * or a stale one with Rescan stale on, as the app does when it opens. One line per commit, and the exit code: 0 clean,
+ * 1 with findings, 2 when a scan failed or there was nothing to scan.
  */
 export async function runScanCommand(ports: ScanCommandPorts, request: { fetch: boolean }): Promise<number> {
   const { settings } = ports;
@@ -132,7 +99,16 @@ export async function runScanCommand(ports: ScanCommandPorts, request: { fetch: 
       exit = SCAN_FAILED;
     }
   }
-  const targets = scanTargets(await ports.branches(), settings.autoScanBranches);
+  const branches = await ports.branches();
+  let targets = scanTargets(branches, settings.autoScanBranches);
+  if (settings.scanLatestTag) {
+    try {
+      targets = withTags(targets, await latestTags(branches, settings.autoScanBranches, ports.latestTag));
+    } catch (error) {
+      ports.print(`The latest tag can't be read: ${error instanceof Error ? error.message : String(error)}`);
+      exit = SCAN_FAILED;
+    }
+  }
   const width = Math.max(...targets.map(target => target.name.length));
   const token = async () => {
     const value = await ports.token.get(settings);

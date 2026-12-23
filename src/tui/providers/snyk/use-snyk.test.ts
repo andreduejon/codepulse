@@ -105,6 +105,7 @@ function mountSnyk(options: {
   workingTreeFingerprint?: SnykAdapters["workingTreeFingerprint"];
   readCache?: ReadCache;
   storedScans?: SnykAdapters["storedScans"];
+  latestTag?: SnykAdapters["latestTag"];
   repoPath?: string;
   config?: Partial<SnykProviderConfig>;
   suspended?: boolean;
@@ -134,6 +135,7 @@ function mountSnyk(options: {
         ...(options.workingTreeFingerprint ? { workingTreeFingerprint: options.workingTreeFingerprint } : {}),
         readCache: options.readCache ?? (async () => null),
         storedScans: options.storedScans ?? (async () => []),
+        latestTag: options.latestTag ?? (async () => null),
       },
     });
     mounted = { state, actions, snyk, dispose, setSuspended, setConfig };
@@ -717,6 +719,29 @@ describe("useSnyk", () => {
     actions.setBranches([main, { name: "feature", isCurrent: false, isRemote: false, lastCommitHash: SHA_B }]);
     await settle();
     expect(calls.map(call => call.sha)).toEqual([SHA_A]);
+  });
+
+  test("with Latest tag on, a tag that comes without a branch moving is scanned", async () => {
+    const calls: string[] = [];
+    let tag = { name: "v1.0.0", sha: SHA_B };
+    const { actions, setConfig } = mountSnyk({
+      scan: async options => {
+        calls.push(options.sha);
+        return result(options.sha);
+      },
+      latestTag: async () => tag,
+      config: { autoScanBranches: ["main"] },
+      setup: next => next.setBranches([{ name: "main", isCurrent: true, isRemote: false, lastCommitHash: SHA_A }]),
+    });
+    await waitFor(() => calls.length === 1);
+    await settle();
+    expect(calls).toEqual([SHA_A]);
+    setConfig({ enabled: true, tokenEnvVar: TOKEN_ENV_VAR, autoScanBranches: ["main"], scanLatestTag: true });
+    await waitFor(() => calls.length === 2);
+    tag = { name: "v1.1.0", sha: SHA_C };
+    actions.setTagDetails(new Map([["v1.1.0", { name: "v1.1.0", type: "lightweight" as const }]]));
+    await waitFor(() => calls.length === 3);
+    expect(calls).toEqual([SHA_A, SHA_B, SHA_C]);
   });
 
   test("selects unique configured local branch tips", () => {
