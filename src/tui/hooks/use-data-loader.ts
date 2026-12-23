@@ -2,8 +2,9 @@ import { type Accessor, batch, createEffect, onCleanup, untrack } from "solid-js
 import { createGitDataService } from "../../core/git/data-service";
 import type { FastForwardResult } from "../../core/git/log";
 import type { GitPort } from "../../core/git/port";
-import { createRefreshGate } from "../../core/git/refresh-gate";
+import { createRefreshGate, type RefreshGate } from "../../core/git/refresh-gate";
 import { monotonicNow } from "../../core/monotonic";
+import { RECENT_APPS, rememberRecent } from "../../core/recent";
 
 /** How long after mounting (or a switch) the working tree's watch is set up: off the first frame. */
 const WATCH_DELAY_MS = 1_000;
@@ -86,9 +87,10 @@ export function useDataLoader({
         actions.setViewingBranch(initialBranch);
       }
       // A repository shown before comes back with its graph (repo-session.ts): it stays on screen while it is read
-      // again, as a refresh is, instead of blanking until the read ends.
+      // again, as a refresh is, instead of blanking until the read ends. Only its working tree when its Git folders
+      // are as its last read left them.
       const restored = state.graphRows().length > 0 && !state.loading();
-      void (restored ? loadData(undefined, stickyHash, true, true) : loadData(undefined, stickyHash));
+      void (restored ? readDue(path, false, true) : loadData(undefined, stickyHash));
     });
     // Load initial fetch time
     git.getLastFetchTime(path).then(time => {
@@ -100,8 +102,16 @@ export function useDataLoader({
   // It reads only when something changed: the repository's fingerprint (refs, HEAD, the index…, no Git process) or a
   // file of the working tree (a watch), with a full read every few minutes as a net. Idle, it starts no Git process.
   let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
+  /** The last few repositories' gates: back in one, what its last read saw is still known. */
+  let gates = new Map<string, RefreshGate>();
   // The monotonic clock: the wall clock jumping back (a sleep, a time sync) would put off the full read.
-  const gate = createRefreshGate(monotonicNow);
+  const gateOf = (path: string) => {
+    const gate = gates.get(path) ?? createRefreshGate(monotonicNow);
+    gates = rememberRecent(gates, path, gate, RECENT_APPS);
+    return gate;
+  };
+  /** The repository the timer's effect last ran for: run again for it, the settings changed. */
+  let gatePath: string | null = null;
   let watch: ReturnType<NonNullable<GitPort["watchWorkTree"]>> = null;
   let watchTimer: ReturnType<typeof setTimeout> | null = null;
   const stopWatch = () => {
@@ -121,7 +131,9 @@ export function useDataLoader({
       autoRefreshTimer = null;
     }
     stopWatch();
-    gate.reset();
+    const gate = gateOf(path);
+    if (path === gatePath) gate.reset();
+    gatePath = path;
     if (interval > 0) {
       // Set up off the first frame. What changed before it watched is read: its start counts as a change.
       watchTimer = setTimeout(() => {
@@ -133,30 +145,39 @@ export function useDataLoader({
         // Not over a load that runs (the first, an `r`): it would cancel it.
         if (state.fetching() || state.loading() || reading) return;
         reading = true;
-        void (async () => {
-          try {
-            const fingerprint = () => git.repoFingerprint?.(path).catch(() => null) ?? Promise.resolve(null);
-            const before = await fingerprint();
-            if (disposed || repoPath() !== path) return;
-            const kind = gate.due(before, watch?.watching() ?? false);
-            if (kind === "none") return;
-            gate.begin();
-            const stickyHash = state.selectedCommit()?.hash;
-            const read =
-              kind === "worktree" ? await service.refreshWorkTree() : await loadData(undefined, stickyHash, true, true);
-            if (disposed || repoPath() !== path) return;
-            // A failed read (Git busy, the working tree unreadable) is read again next time. A working-tree read that
-            // fell back to a full one (nothing shown yet, a load running) still counts as a working-tree read: the
-            // safety net isn't put off, so one extra full read may follow. Harmless, and simpler than telling them apart.
-            if (read) gate.read(before, await fingerprint(), kind);
-            else gate.reset();
-          } finally {
-            reading = false;
-          }
-        })();
+        void readDue(path, watch?.watching() ?? false).finally(() => {
+          reading = false;
+        });
       }, interval);
     }
   });
+
+  /**
+   * What the repository's gate says is due, read: nothing, its working tree, or everything. `restored`: shown again
+   * from before, its graph is read again in full when it was read in another view (a branch viewed then).
+   */
+  async function readDue(path: string, watching: boolean, restored = false): Promise<void> {
+    const gate = gateOf(path);
+    const fingerprint = () => git.repoFingerprint?.(path).catch(() => null) ?? Promise.resolve(null);
+    const before = await fingerprint();
+    if (disposed || repoPath() !== path) return;
+    const due = gate.due(before, watching);
+    const kind = restored && due === "worktree" && !service.showsLoadedView() ? "full" : due;
+    if (kind === "none") return;
+    gate.begin();
+    // Shown again from before (repo-session.ts), its refs as they were: Snyk need not wait for Git to read them.
+    if (kind === "worktree" && state.branches().some(branch => branch.restored))
+      actions.setBranches(state.branches().map(({ restored: _, ...branch }) => branch));
+    const stickyHash = state.selectedCommit()?.hash;
+    const read =
+      kind === "worktree" ? await service.refreshWorkTree() : await loadData(undefined, stickyHash, true, true);
+    if (disposed || repoPath() !== path) return;
+    // A failed read (Git busy, the working tree unreadable) is read again next time. A working-tree read that
+    // fell back to a full one (nothing shown yet, a load running) still counts as a working-tree read: the
+    // safety net isn't put off, so one extra full read may follow. Harmless, and simpler than telling them apart.
+    if (read) gate.read(before, await fingerprint(), kind);
+    else gate.reset();
+  }
 
   // ── Remote auto-fetch timer ───────────────────────────────────────
   let autoFetchTimer: ReturnType<typeof setInterval> | null = null;

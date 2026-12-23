@@ -7,6 +7,7 @@
  * The Solid hook (hooks/use-data-loader.ts) gives it the app's state as ports and runs its timers.
  */
 import { BANNER, bannerOrFallback, debugError } from "../banner";
+import { RECENT_APPS, rememberRecent } from "../recent";
 import { buildGraph, getMaxGraphColumns } from "./graph";
 import {
   buildStashByParent,
@@ -94,6 +95,9 @@ export function createGitDataService(ports: GitDataPorts) {
   let fetchAbortCtrl: AbortController | null = null;
   /** The owner is gone: nothing starts any more. */
   let disposed = false;
+  /** The view each recent repository's graph was last read in: one shown again in another must be read again. */
+  let loadedViews: ReadonlyMap<string, string> = new Map();
+  const viewNow = () => JSON.stringify([state.viewingBranch(), state.showAllBranches(), state.maxCount()]);
 
   async function loadData(
     branch?: string,
@@ -121,6 +125,7 @@ export function createGitDataService(ports: GitDataPorts) {
     }
 
     if (!silent) actions.setLoading(true);
+    const view = viewNow();
     // The end of history as loaded: a read that ends on the same commit has no more either.
     const loadedEnd = state.hasMore() ? undefined : state.commits().at(-1)?.hash;
     // Reset pagination on every fresh load, including a failed older page from before (or another repository)
@@ -213,6 +218,7 @@ export function createGitDataService(ports: GitDataPorts) {
           if (statusError) actions.setError(bannerOrFallback(statusError, BANNER.git.statusFailed, "Git"));
           else if (state.error() === BANNER.git.statusFailed) actions.setError(null);
         });
+        loadedViews = rememberRecent(loadedViews, path, view, RECENT_APPS);
         return !statusError;
       }
 
@@ -245,6 +251,7 @@ export function createGitDataService(ports: GitDataPorts) {
         actions.setScrollTargetIndex(targetIndex);
         if (rereadWorkingTree) actions.noteWorkingTreeRead();
       });
+      loadedViews = rememberRecent(loadedViews, path, view, RECENT_APPS);
       return !statusError;
     } catch (err) {
       if (ctrl.signal.aborted) return false; // superseded — ignore
@@ -471,6 +478,8 @@ export function createGitDataService(ports: GitDataPorts) {
     refreshWorkTree,
     loadMoreData,
     handleFetch,
+    /** Whether the open repository's graph was last read in the view shown now (branch, all branches, page size). */
+    showsLoadedView: () => loadedViews.get(repoPath()) === viewNow(),
     /** Another repository: a fetch under way stops and no longer writes. */
     newRepository: () => {
       fetchAbortCtrl?.abort();
