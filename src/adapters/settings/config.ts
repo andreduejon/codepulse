@@ -35,7 +35,7 @@ let lastRead: { globalPath: string; stamp: string; parsed: Record<string, unknow
  * Returns the parsed object and the resolved path, or null if the file
  * doesn't exist or can't be parsed. Warnings are pushed to the provided array.
  */
-function readRawConfig(
+export function readRawConfig(
   configPath: string | undefined,
   warnings: string[],
 ): { parsed: Record<string, unknown>; globalPath: string } | null {
