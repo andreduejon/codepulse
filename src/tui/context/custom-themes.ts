@@ -32,9 +32,9 @@ function parseTheme(id: string, value: unknown): CustomTheme {
     }
     base = named;
   }
-  if (!isObject(value.colors)) throw new Error("colors must be an object");
+  if (!isObject(value.colors)) throw new Error('"colors" must be an object');
   const suppliedKeys = Object.keys(value.colors);
-  if (suppliedKeys.some(key => !colorKeys.includes(key as ColorKey))) throw new Error("unknown color field");
+  if (suppliedKeys.some(key => !colorKeys.includes(key as ColorKey))) throw new Error("unknown colour field");
 
   const theme = { name: value.name } as Theme;
   const baseTheme = base ? themes[base] : undefined;
@@ -43,7 +43,7 @@ function parseTheme(id: string, value: unknown): CustomTheme {
   const colors = value.colors;
   const fallbacks: Partial<Record<ColorKey, ColorKey>> = PROVIDER_THEME_COLORS;
   const missing = base ? [] : colorKeys.filter(key => !Object.hasOwn(colors, key) && !fallbacks[key]);
-  if (missing.length > 0) throw new Error(`standalone theme is missing colors: ${missing.join(", ")}`);
+  if (missing.length > 0) throw new Error(`standalone theme is missing colours: ${missing.join(", ")}`);
   for (const key of colorKeys) {
     const supplied = Object.hasOwn(value.colors, key);
     const fallback = fallbacks[key];
@@ -56,11 +56,11 @@ function parseTheme(id: string, value: unknown): CustomTheme {
         color.length === 0 ||
         !color.every(entry => typeof entry === "string" && validHex.test(entry))
       ) {
-        throw new Error("graphColors must be a nonempty array of #RRGGBB colors");
+        throw new Error('"graphColors" must be a nonempty array of #RRGGBB colours');
       }
       theme.graphColors = color.map(entry => entry.toLowerCase());
     } else {
-      if (typeof color !== "string" || !validHex.test(color)) throw new Error("colors must use #RRGGBB");
+      if (typeof color !== "string" || !validHex.test(color)) throw new Error("colours must use #RRGGBB");
       theme[key] = color.toLowerCase();
     }
   }
