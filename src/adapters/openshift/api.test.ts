@@ -1200,6 +1200,48 @@ describe("fetchOpenShiftInventory modes", () => {
     expect(await labelsOnly()).toEqual({ names: ["ok"], fullLists: 0 });
   });
 
+  test("a namespace's first read asks for the full list beside the label query, and drops it when that fails", async () => {
+    const pending: { url: string; answer: (res: Response) => void }[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL) =>
+      new Promise<Response>(answer => pending.push({ url: input.toString(), answer }))) as unknown as typeof fetch;
+    const build = (name: string, labels: boolean) => ({
+      metadata: { name, [labels ? "labels" : "annotations"]: { "dev/commit-sha": SHA } },
+      status: { phase: "Complete" },
+    });
+    const read = (serverUrl: string) =>
+      fetchOpenShiftResources(
+        { serverUrl, namespaces: ["ns"], commitShaAnnotation: "dev/commit-sha" },
+        "token",
+        undefined,
+        "seeds",
+        { commitShas: [SHA] },
+      );
+    const answer = (full: boolean, res: Response) =>
+      pending.find(p => p.url.includes("/builds") && p.url.includes("labelSelector=") !== full)?.answer(res);
+    try {
+      const listed = read("https://first.example.com");
+      await waitFor(() => pending.length === 3);
+      // The full list answers first: still the label query's builds come first, then the tags, then the others.
+      answer(true, Response.json({ items: [build("labelled", true), build("annotated", false)] }));
+      pending.find(p => p.url.includes("/imagestreamtags"))?.answer(Response.json({ items: [] }));
+      answer(false, Response.json({ items: [build("labelled", true)] }));
+      expect((await listed).resources.map(resource => resource.name)).toEqual(["labelled", "annotated"]);
+
+      pending.length = 0;
+      const refused = read("https://refused.example.com");
+      await waitFor(() => pending.length === 3);
+      answer(true, Response.json({ items: [build("annotated", false)] }));
+      pending.find(p => p.url.includes("/imagestreamtags"))?.answer(Response.json({ items: [] }));
+      answer(false, new Response("forbidden", { status: 403 }));
+      const { resources, failures } = await refused;
+      expect(resources).toEqual([]);
+      expect(failures.map(failure => failure.kind)).toEqual(["Build"]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("a namespace read by label alone is read in full again after a while: a build with only the annotation is found", async () => {
     const OTHER = "b".repeat(40);
     let withAnnotated = false;

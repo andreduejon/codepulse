@@ -403,9 +403,10 @@ async function fetchWithPartial(
   path: string,
   query: string | null | undefined,
   onItems: (items: unknown[], complete: boolean) => OpenShiftResource[],
+  listed = fetchList(ctx.config.serverUrl, ctx.token, path, ctx.signal, query),
 ): Promise<void> {
   try {
-    const { items, resourceVersion } = await fetchList(ctx.config.serverUrl, ctx.token, path, ctx.signal, query);
+    const { items, resourceVersion } = await listed;
     if (resourceVersion) acc.resourceVersions.set(`${ctx.ns}:${kind}`, resourceVersion);
     absorb(acc, kind, onItems(items, true));
   } catch (reason) {
@@ -417,6 +418,15 @@ async function fetchWithPartial(
 }
 
 async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, buildsOnly: boolean): Promise<void> {
+  const fullPath = buildPath(ctx.encoded, "Build");
+  const last = labelledBuildNamespaces.get(buildNamespaceKey(ctx));
+  // On a namespace's first read and every `FULL_BUILD_LIST_EVERY_MS` the full list follows the label query whatever
+  // it brings: it is asked for beside it. Left unread when the label query fails, as it wasn't asked for then.
+  const full =
+    commitQuery && (last === undefined || !isRecent(last, Date.now()))
+      ? fetchList(ctx.config.serverUrl, ctx.token, fullPath, ctx.signal, null)
+      : undefined;
+  full?.catch(() => {});
   await runRequests(
     ctx,
     [kindRequest(ctx, "Build", commitQuery), ...(buildsOnly ? [] : [kindRequest(ctx, "ImageStreamTag")])],
@@ -426,23 +436,30 @@ async function fetchSeeds(ctx: NsCtx, acc: ListAcc, commitQuery: string | null, 
   const known = new Set(acc.resources.filter(r => r.kind === "Build" && r.namespace === ctx.ns).map(r => r.id));
   // A namespace may hold labelled builds beside builds with only the annotation (a failed one among them): it is
   // listed in full while none came back by label, on its first read, and each time its full list held such a build.
-  const last = labelledBuildNamespaces.get(buildNamespaceKey(ctx));
-  const listInFull = known.size === 0 || last === undefined || !isRecent(last, Date.now());
+  const listInFull = known.size === 0 || full !== undefined;
   // Every Build in the namespace, keeping those the label query didn't bring.
   if (!listInFull || acc.failures.some(f => f.namespace === ctx.ns && f.kind === "Build")) return;
-  await fetchWithPartial(ctx, acc, "Build", buildPath(ctx.encoded, "Build"), null, (items, complete) => {
-    const annotatedOnly = items.some(
-      item => commitShaFromItem(item, ctx.key) !== undefined && labelValue(item, ctx.key) === undefined,
-    );
-    // A list cut short can't tell that no such build exists.
-    if (annotatedOnly) labelledBuildNamespaces.delete(buildNamespaceKey(ctx));
-    else if (complete) {
-      const now = Date.now();
-      for (const [key, at] of labelledBuildNamespaces) if (!isRecent(at, now)) labelledBuildNamespaces.delete(key);
-      labelledBuildNamespaces.set(buildNamespaceKey(ctx), now);
-    }
-    return items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []).filter(b => !known.has(b.id));
-  });
+  await fetchWithPartial(
+    ctx,
+    acc,
+    "Build",
+    fullPath,
+    null,
+    (items, complete) => {
+      const annotatedOnly = items.some(
+        item => commitShaFromItem(item, ctx.key) !== undefined && labelValue(item, ctx.key) === undefined,
+      );
+      // A list cut short can't tell that no such build exists.
+      if (annotatedOnly) labelledBuildNamespaces.delete(buildNamespaceKey(ctx));
+      else if (complete) {
+        const now = Date.now();
+        for (const [key, at] of labelledBuildNamespaces) if (!isRecent(at, now)) labelledBuildNamespaces.delete(key);
+        labelledBuildNamespaces.set(buildNamespaceKey(ctx), now);
+      }
+      return items.flatMap(item => extractBuild(ctx.ns, item, ctx.key) ?? []).filter(b => !known.has(b.id));
+    },
+    full,
+  );
 }
 
 async function fetchLabeledLive(ctx: NsCtx, acc: ListAcc, commitQuery: string): Promise<boolean> {

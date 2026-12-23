@@ -325,6 +325,9 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
       await hydrateCachedCandidates(repoPath, args.epoch);
       if (args.signal?.aborted || !lifecycle().isCurrent(args.epoch, repoPath)) return;
       const window = collectTopSHAs(app.graphRows(), ports.config().fetchDepth);
+      // The warnings need nothing of the build list: they are asked for beside it, and dropped when it fails.
+      const warnings = fetchWarnings(requestConfig, token, args.signal);
+      warnings.catch(() => {});
       const result = await ports.api.fetchOpenShiftInventory(requestConfig, token, args.signal, "seeds", {
         commitShas: window,
       });
@@ -343,7 +346,7 @@ export function createOpenShiftService(ports: OpenShiftServicePorts) {
         app.setStatus(providerError(result.error));
         return;
       }
-      const warningList = await fetchWarnings(requestConfig, token, args.signal);
+      const warningList = await warnings;
       if (args.signal?.aborted || !lifecycle().isCurrent(args.epoch, repoPath)) return;
       // An expired token on the warnings: the builds still show, then requests stop as after any 401.
       const warningsAuth = warningList?.failure === "auth";
