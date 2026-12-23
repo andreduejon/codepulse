@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { BRANCH_MAX, BRANCH_MIN, branchColumnWidth, branchMax, cutBranch } from "./layout";
+import { BRANCH_MAX, BRANCH_MIN, branchColumnWidth, branchMax, cutBranch, eventsOnTwoRows } from "./layout";
 
 const eventRow = (branch?: string) => (branch ? { branch } : {});
 
@@ -23,4 +23,13 @@ test("a narrow terminal shows less of a long branch, so the Event column keeps i
   expect(branchMax(100)).toBe(BRANCH_MAX);
   expect(branchColumnWidth([eventRow("feature/payments-retry-with-a-long-name")], branchMax(80))).toBe(14);
   expect(cutBranch("feature/payments-retry-with-a-long-name", 13)).toBe("feature/paym…");
+});
+
+test("an event takes two rows where on one its text would have under 50 columns", () => {
+  // 80 columns (76 for the list), the demo's Provider and Branch columns: 27 for the event on one row.
+  expect(eventsOnTwoRows(76, 13, 14)).toBe(true);
+  expect(eventsOnTwoRows(116, 13, 21)).toBe(false);
+  // 50 exactly stays on one row.
+  expect(eventsOnTwoRows(50 + 13 + 17 + 9 + 7 + 3, 13, 14)).toBe(false);
+  expect(eventsOnTwoRows(49 + 13 + 17 + 9 + 7 + 3, 13, 14)).toBe(true);
 });

@@ -120,6 +120,8 @@ test("a row reads Provider, Branch, Event, Commit and Time; a day starts with it
   let dashRef!: ReturnType<typeof useDashboard>;
   await withSetup(
     await mountDashboard(events, {
+      // Wide enough for an event on one row beside a long branch.
+      width: 110,
       mouse: true,
       props: { onRowOpen: () => opened.push(dashRef.cursor()), branchLane: name => (name === "main" ? 2 : null) },
     }),
@@ -163,6 +165,62 @@ test("a row reads Provider, Branch, Event, Commit and Time; a day starts with it
       expect(d.renderer.getSelection()).toBeNull();
     },
   );
+});
+
+test("with under 50 columns for an event on one row, its branch and commit go on a second row under it", async () => {
+  const opened: string[] = [];
+  let dashRef!: ReturnType<typeof useDashboard>;
+  const long = "Deploy to shop-prod with a long workflow name #77 passed";
+  await withSetup(
+    await mountDashboard(
+      [
+        ev({ id: "a", source: "github-actions", status: "pass", text: long, branch: "feature/pay-retry" }),
+        ev({ id: "b", source: "git", time: NOW - 120_000, text: "fix(cart): round totals" }),
+      ],
+      {
+        width: 80,
+        mouse: true,
+        props: { onBranchClick: () => opened.push(dashRef.selected()?.id ?? "") },
+      },
+    ),
+    async d => {
+      dashRef = d.dashboard;
+      expect(d.rows().some(line => /^\s*Provider\s+Event\s+Time\s*$/.test(line))).toBe(true);
+      const event = d.line("Deploy to");
+      expect(event).toMatch(/^\s*GitHub\s+✓ Deploy to shop-prod with a long workflow name #77 passed\s+10:59\s*$/);
+      const under = d.rows()[d.lineIndex("Deploy to") + 1] ?? "";
+      expect(under).toMatch(/^\s+feature\/pay-retry {2}e6209dd\s*$/);
+      expect(under.indexOf("feature/")).toBe(event.indexOf("✓"));
+      expect(d.line("Today").indexOf("Today")).toBe(event.indexOf("✓"));
+      // Without a branch, the commit starts where the event's text does.
+      const commit = d.rows()[d.lineIndex("round totals") + 1] ?? "";
+      expect(commit.indexOf("e6209dd")).toBe(d.line("round totals").indexOf("fix(cart)"));
+      // A click on either row selects its event; the branch badge on the second opens its Info.
+      await d.mockMouse.click(40, d.lineIndex("round totals") + 1);
+      expect(d.dashboard.selected()?.id).toBe("b");
+      await d.mockMouse.click(under.indexOf("feature/") + 1, d.lineIndex("Deploy to") + 1);
+      expect(d.dashboard.selected()?.id).toBe("a");
+      expect(opened).toEqual(["a"]);
+    },
+  );
+});
+
+test("on two rows a long list still scrolls the cursor in, a page or the whole way", async () => {
+  await withSetup(await mountDashboard(commitEvents(300), { width: 80, height: 20 }), async d => {
+    const under = (text: string) => d.rows()[d.lineIndex(text) + 1] ?? "";
+    expect(under("commit 0 ")).toMatch(/^\s+main {2}e6209dd\s*$/);
+    d.dashboard.move(10);
+    await eventually(async () => {
+      await settle(d);
+      expect(d.frame()).toContain("commit 10 ");
+    });
+    d.dashboard.moveToEnd("last");
+    await eventually(async () => {
+      await settle(d);
+      expect(under("commit 299")).toMatch(/main {2}e6209dd/);
+    });
+    expect(d.frame()).not.toContain("commit 10 ");
+  });
 });
 
 test("with every provider that has events hidden, it says how to show them again", async () => {
@@ -540,7 +598,12 @@ test("an event's branch badge opens its Info: lighter under the mouse, saying so
           branch: "feature/payments-retry-with-a-really-long-branch-name",
         }),
       ],
-      { mouse: true, tips: true, props: { onBranchClick: () => opened.push(dashRef.selected()?.id ?? "") } },
+      {
+        width: 110,
+        mouse: true,
+        tips: true,
+        props: { onBranchClick: () => opened.push(dashRef.selected()?.id ?? "") },
+      },
     ),
     async d => {
       dashRef = d.dashboard;
