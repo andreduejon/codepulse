@@ -17,6 +17,7 @@ import {
 import { parseDiffTreeOutput } from "../../core/git/status";
 import type { Branch, Commit, CommitDetail, TagInfo } from "../../core/git/types";
 import { runGit } from "./repo-git";
+import { gitFolders, gitFoldersOf, knowGitFolders } from "./repo-watch";
 
 export { parseBlameOutput, parseUnifiedDiff } from "../../core/git/diff";
 export type { WorkingTreeStatus } from "../../core/git/status";
@@ -247,11 +248,19 @@ export async function getCurrentBranch(repoPath: string, signal?: AbortSignal): 
 
 /** Resolve any path inside a repo to its git top-level directory. */
 export async function getRepoRoot(repoPath: string, signal?: AbortSignal): Promise<string | null> {
-  const { stdout, exitCode } = await runGit(repoPath, ["rev-parse", "--show-toplevel"], signal);
+  // Its Git folders in the same process: the last fetch and the fingerprint then start none of their own.
+  const { stdout, exitCode } = await runGit(
+    repoPath,
+    ["rev-parse", "--show-toplevel", "--git-dir", "--git-common-dir"],
+    signal,
+  );
   if (exitCode !== 0) return null;
-  // Only Git's line end goes: a folder's name may end in a space.
-  const root = stdout.replace(/\r?\n$/, "");
-  return root || null;
+  // Only Git's line ends go: a folder's name may end in a space.
+  const [root, ...dirs] = stdout.split(/\r?\n/);
+  if (!root) return null;
+  const known = gitFoldersOf(repoPath, dirs);
+  if (known) knowGitFolders(root, known);
+  return root;
 }
 
 /**
@@ -595,14 +604,10 @@ export async function fastForwardBranches(repoPath: string): Promise<FastForward
  */
 export async function getLastFetchTime(repoPath: string): Promise<Date | null> {
   try {
-    const { stdout, exitCode } = await runGit(repoPath, ["rev-parse", "--git-dir"]);
-    if (exitCode !== 0) return null;
-
-    const gitDir = stdout.trim();
-    // git rev-parse --git-dir returns a relative path for normal repos
-    // but an absolute path for linked worktrees — handle both
-    const fetchHeadPath = resolve(repoPath, gitDir, "FETCH_HEAD");
-    const file = Bun.file(fetchHeadPath);
+    // The worktree's own Git folder (a linked worktree's is not `.git`), read once for the last few repositories.
+    const dirs = await gitFolders(repoPath);
+    if (!dirs) return null;
+    const file = Bun.file(join(dirs.gitDir, "FETCH_HEAD"));
     const exists = await file.exists();
     if (!exists) return null;
 
