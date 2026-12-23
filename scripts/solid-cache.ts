@@ -36,11 +36,11 @@ const DAY_MS = 24 * 60 * 60_000;
 const MONTH_MS = 30 * DAY_MS;
 
 /** OpenTUI's filters (scripts/solid-plugin.js): solid-js's server builds read as the client ones, and every JSX file. */
-const SERVER_FILTER = /[/\\]node_modules[/\\]solid-js[/\\]dist[/\\]server\.js(?:[?#].*)?$/;
-const STORE_SERVER_FILTER = /[/\\]node_modules[/\\]solid-js[/\\]store[/\\]dist[/\\]server\.js(?:[?#].*)?$/;
-const SOURCE_FILTER = /\.[cm]?[jt]sx(?:[?#].*)?$/;
+const SERVER_FILTER = /[/\\]node_modules[/\\]solid-js[/\\]dist[/\\]server\.js(?:\?.*)?$/;
+const STORE_SERVER_FILTER = /[/\\]node_modules[/\\]solid-js[/\\]store[/\\]dist[/\\]server\.js(?:\?.*)?$/;
+const SOURCE_FILTER = /\.[cm]?[jt]sx(?:\?.*)?$/;
 
-const stripQuery = (path: string) => path.replace(/[?#].*$/, "");
+const stripQuery = (path: string) => path.split("?", 1)[0] as string;
 
 /** The installed versions of what makes the code, and the lockfile's hash (every package's version). */
 function computeSalt(): string {
