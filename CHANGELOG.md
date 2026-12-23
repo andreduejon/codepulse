@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- `codepulse scan --snyk [repo] [--branch …] [--fetch]` scans the branch
+- `codepulse scan [repo] --snyk [--branch …] [--fetch]` scans the branch
   tips that have no Snyk scan yet into the cache codepulse reads, without
   opening it: for cron, launchd or Task Scheduler. `--snyk` is required, so a
   scheduled line keeps its meaning when other providers can be scanned. It

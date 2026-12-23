@@ -57,7 +57,7 @@ export type ScanArgs =
   | { kind: "help" }
   | { kind: "error"; message: string };
 
-/** The arguments after `codepulse scan`: `--snyk [path] [--branch <name>]… [--fetch]`. */
+/** The arguments after `codepulse scan`: `[path] --snyk [--branch <name>]… [--fetch]`. */
 export function parseScanArgs(args: readonly string[]): ScanArgs {
   let repoPath: string | null = null;
   const branches: string[] = [];

@@ -3,7 +3,7 @@ import type { AnyProviderModule } from "../tui/providers/module";
 
 /** `codepulse scan`'s usage: the app's help shows it, and `codepulse scan --help` alone, without the app's modules. */
 const SCAN_HELP = [
-  "  codepulse scan --snyk [path] [--branch <name>]… [--fetch]",
+  "  codepulse scan [path] --snyk [--branch <name>]… [--fetch]",
   "",
   "  Scans each branch tip that has no Snyk scan yet into the cache codepulse reads, so it shows when codepulse opens.",
   "  For cron, launchd or Task Scheduler. One line per branch. Exits 0 when clean, 1 with findings, 2 when a scan",

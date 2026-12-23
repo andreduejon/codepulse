@@ -11,7 +11,7 @@ the full shortcut and provider setup reference.
 ### Scans without opening codepulse
 
 ```sh
-codepulse scan --snyk [path] [--branch <name>]… [--fetch]
+codepulse scan [path] --snyk [--branch <name>]… [--fetch]
 ```
 
 `--snyk` is required: a scan names its provider, so a scheduled line keeps its meaning when other providers can be
@@ -40,7 +40,7 @@ find `snyk`, `git` and the build tools a scan runs (Maven, npm, Bun):
 
 ```sh
 # Every night at 2: the branches set for Snyk, fetched first.
-0 2 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /usr/local/bin/codepulse scan --snyk ~/work/shop --fetch >> ~/shop-scan.log 2>&1
+0 2 * * * PATH=/opt/homebrew/bin:/usr/bin:/bin /usr/local/bin/codepulse scan ~/work/shop --snyk --fetch >> ~/shop-scan.log 2>&1
 ```
 
 ### Keys at a glance
