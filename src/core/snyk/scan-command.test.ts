@@ -2,15 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { fixedTokens } from "../../testing/tokens";
 import { ProviderError } from "../provider-failure";
 import { SNYK_BANNER } from "./banner";
-import {
-  hasScans,
-  runScanCommand,
-  type ScanBranch,
-  type ScanCommandPorts,
-  scanFindingsText,
-  scanRepositories,
-  scanTargets,
-} from "./scan-command";
+import { hasScans, runScanCommand, type ScanCommandPorts, scanFindingsText, scanRepositories } from "./scan-command";
+import type { ScanBranch } from "./scan-targets";
 import type { SnykSettings } from "./service";
 import type { SnykScanResult } from "./types";
 
@@ -24,6 +17,7 @@ const SETTINGS: SnykSettings = {
   enabled: true,
   tokenEnvVar: "SNYK_TOKEN",
   autoScanBranches: ["main", "develop"],
+  scanLatestTag: false,
   maxCachedScans: 200,
   staleAfterDays: 7,
   rescanStale: true,
@@ -60,6 +54,7 @@ function harness(overrides: Partial<ScanCommandPorts> = {}, found: Record<string
     token: fixedTokens(),
     withheld: ["GITHUB_TOKEN"],
     branches: async () => BRANCHES,
+    latestTag: async () => null,
     fetch: async () => ({ ok: true }),
     readCache: async sha => cache.get(sha) ?? null,
     scan: async options => {
@@ -74,25 +69,6 @@ function harness(overrides: Partial<ScanCommandPorts> = {}, found: Record<string
   };
   return { ports, lines, scanned, cache };
 }
-
-describe("scanTargets", () => {
-  test("a local branch first, else a remote one, and a missing one without a tip", () => {
-    expect(scanTargets(BRANCHES, ["develop", "origin/release", "gone"])).toEqual([
-      { name: "develop", sha: B },
-      { name: "origin/release", sha: C },
-      { name: "gone", sha: null },
-    ]);
-  });
-
-  test("an upstream at another commit (fetched since) is its own line, once", () => {
-    const moved = BRANCHES.map(branch => (branch.name === "origin/main" ? { ...branch, lastCommitHash: C } : branch));
-    expect(scanTargets(moved, ["main", "main", "origin/main"])).toEqual([
-      { name: "main", sha: A },
-      { name: "origin/main", sha: C },
-    ]);
-    expect(scanTargets(BRANCHES, ["main"])).toEqual([{ name: "main", sha: A }]);
-  });
-});
 
 test("a scan's text: clean, its counts from the most severe, and the projects a partial scan left out", () => {
   expect(scanFindingsText(scanOf(A))).toBe("clean");
@@ -217,6 +193,40 @@ describe("runScanCommand", () => {
     const quiet = harness(on("main"));
     await runScanCommand(quiet.ports, { fetch: false });
     expect(quiet.lines).toEqual(["main  aaaaaaa  clean"]);
+  });
+
+  test("Latest tag scans the newest tag on each branch too: on its branch's line, or one of its own", async () => {
+    const settings = { ...on("main", "develop").settings, scanLatestTag: true };
+    const tags: Record<string, string> = { [A]: A, [B]: C };
+    const asked: string[] = [];
+    const latestTag = async (sha: string) => {
+      asked.push(sha);
+      return { name: sha === A ? "v2.0.0" : "v1.9.0", sha: tags[sha] as string };
+    };
+    const h = harness({ settings, latestTag }, { [C]: scanOf(C, { high: 1 }) });
+    expect(await runScanCommand(h.ports, { fetch: false })).toBe(1);
+    expect(h.lines).toEqual([
+      "main, v2.0.0  aaaaaaa  clean",
+      "develop       bbbbbbb  clean",
+      "v1.9.0        ccccccc  1 high",
+    ]);
+    expect(asked).toEqual([A, B]);
+    // Off, Git isn't asked for one.
+    const off = harness({ ...on("main"), latestTag });
+    await runScanCommand(off.ports, { fetch: false });
+    expect(asked).toHaveLength(2);
+    expect(off.lines).toEqual(["main  aaaaaaa  clean"]);
+  });
+
+  test("a latest tag Git can't read says why and exits 2, and the branches are scanned", async () => {
+    const h = harness({
+      settings: { ...on("main").settings, scanLatestTag: true },
+      latestTag: async () => {
+        throw new Error("bad object");
+      },
+    });
+    expect(await runScanCommand(h.ports, { fetch: false })).toBe(2);
+    expect(h.lines).toEqual(["The latest tag can't be read: bad object", "main  aaaaaaa  clean"]);
   });
 
   test("Snyk turned off, or no branch set: says why and exits 2", async () => {

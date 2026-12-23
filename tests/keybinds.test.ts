@@ -98,6 +98,7 @@ describe("help reference", () => {
           enabled: true,
           tokenEnvVar: "SNYK_TOKEN",
           autoScanBranches: [],
+          scanLatestTag: false,
           maxCachedScans: 200,
           staleAfterDays: 7,
           rescanStale: true,

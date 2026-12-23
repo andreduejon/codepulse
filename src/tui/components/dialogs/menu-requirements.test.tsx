@@ -24,6 +24,9 @@ const FOUND: Partial<Record<SnykTool, ToolCheck>> = {
   maven: { found: true, version: "mvnw" },
 };
 
+/** A screen every row of Providers fits on, the requirements at its end included. */
+const TALL = 70;
+
 async function renderMenu(
   height: number,
   snykEnabled = true,
@@ -76,6 +79,7 @@ async function renderMenu(
     enabled: snykEnabled,
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
+    scanLatestTag: false,
     maxCachedScans: 200,
     staleAfterDays: 7,
     rescanStale: true,
@@ -123,12 +127,12 @@ async function toRequirements(setup: Awaited<ReturnType<typeof renderMenu>>["set
   setup.mockInput.pressKey("ARROW_RIGHT");
   setup.mockInput.pressKey("ARROW_RIGHT");
   await waitForFrame(setup, text);
-  for (let i = 0; i < 40; i++) setup.mockInput.pressKey("ARROW_DOWN");
+  for (let i = 0; i < 45; i++) setup.mockInput.pressKey("ARROW_DOWN");
   return settle(setup).then(() => setup.captureCharFrame());
 }
 
 test("Providers ends with the requirements: what this repository needs for Snyk; who needs it in a tooltip", async () => {
-  const { setup, checked, listed, restore } = await renderMenu(62);
+  const { setup, checked, listed, restore } = await renderMenu(TALL);
   try {
     // Nothing is listed or checked before the Providers tab is shown.
     await settle(setup);
@@ -162,7 +166,7 @@ test("Providers ends with the requirements: what this repository needs for Snyk;
     await waitForFrame(setup, "Install a Java Development");
     // The keyboard reaches them (the last rows); Enter checks a tool again (just installed).
     await setup.mockMouse.moveTo(0, 0);
-    for (let i = 0; i < 40; i++) setup.mockInput.pressKey("ARROW_DOWN");
+    for (let i = 0; i < 45; i++) setup.mockInput.pressKey("ARROW_DOWN");
     setup.mockInput.pressKey("ARROW_UP");
     await settle(setup);
     expect(setup.captureCharFrame()).toContain("enter check again");
@@ -178,7 +182,7 @@ test("Providers ends with the requirements: what this repository needs for Snyk;
 });
 
 test("with Snyk off, nothing needs a tool: no requirements section, nothing checked", async () => {
-  const { setup, checked, restore } = await renderMenu(60, false);
+  const { setup, checked, restore } = await renderMenu(TALL, false);
   try {
     setup.mockInput.pressKey("ARROW_RIGHT");
     setup.mockInput.pressKey("ARROW_RIGHT");
@@ -209,12 +213,12 @@ test("pnpm and npm each have a row: one found is enough, so the other missing is
     { found: cli, rows: [/pnpm\s+not on PATH\s+✗/, /npm\s+not on PATH\s+✗/], absent: [] },
   ];
   for (const { found, rows, absent } of cases) {
-    const { setup, restore } = await renderMenu(60, true, node, found);
+    const { setup, restore } = await renderMenu(TALL, true, node, found);
     try {
       setup.mockInput.pressKey("ARROW_RIGHT");
       setup.mockInput.pressKey("ARROW_RIGHT");
       await waitForFrame(setup, "snyk 1.1303.2");
-      for (let i = 0; i < 40; i++) setup.mockInput.pressKey("ARROW_DOWN");
+      for (let i = 0; i < 45; i++) setup.mockInput.pressKey("ARROW_DOWN");
       const frame = await settle(setup).then(() => setup.captureCharFrame());
       const requirements = frame.slice(frame.indexOf("Requirements"));
       for (const row of rows) expect(requirements).toMatch(row);
@@ -236,7 +240,7 @@ test("pnpm and npm each have a row: one found is enough, so the other missing is
 
 test("a tool whose version command fails is on PATH but doesn't run", async () => {
   const found = { ...FOUND, java: { found: false, version: null, broken: true } };
-  const { setup, restore } = await renderMenu(60, true, undefined, found);
+  const { setup, restore } = await renderMenu(TALL, true, undefined, found);
   try {
     const frame = await toRequirements(setup, "doesn't run");
     expect(frame).toMatch(/Java\s+doesn't run\s+✗/);
@@ -258,7 +262,7 @@ test("the cursor on a row that goes away (npm, once pnpm is found) stays on a ro
   });
   const closed: string[] = [];
   const found = { snyk: { found: true, version: "snyk 1.1303.2" }, pnpm: { found: true, version: "pnpm 10.12.1" } };
-  const { setup, restore } = await renderMenu(60, true, ["package.json", "package-lock.json"], found, {
+  const { setup, restore } = await renderMenu(TALL, true, ["package.json", "package-lock.json"], found, {
     onClose: () => closed.push("closed"),
     later: { npm },
   });
@@ -283,7 +287,7 @@ test("the cursor on a row that goes away (npm, once pnpm is found) stays on a ro
 
 test("a row that moved up (pnpm's went away) is still the one a click checks again", async () => {
   const found = { snyk: { found: true, version: "snyk 1.1303.2" }, npm: { found: true, version: "npm 11.4.2" } };
-  const { setup, checked, restore } = await renderMenu(60, true, ["package.json", "package-lock.json"], found);
+  const { setup, checked, restore } = await renderMenu(TALL, true, ["package.json", "package-lock.json"], found);
   try {
     const frame = await toRequirements(setup, "npm 11.4.2");
     expect(frame.slice(frame.indexOf("Requirements"))).not.toContain("pnpm");
@@ -299,7 +303,7 @@ test("a row that moved up (pnpm's went away) is still the one a click checks aga
 });
 
 test("a check that fails says doesn't run, not checking… forever", async () => {
-  const { setup, restore } = await renderMenu(60, true, undefined, FOUND, { failing: ["java"] });
+  const { setup, restore } = await renderMenu(TALL, true, undefined, FOUND, { failing: ["java"] });
   try {
     const frame = await toRequirements(setup, "doesn't run");
     expect(frame).toMatch(/Java\s+doesn't run\s+✗/);
@@ -317,7 +321,7 @@ test("the cursor whose row went away while another tab showed is on a row when t
   });
   const closed: string[] = [];
   const found = { snyk: { found: true, version: "snyk 1.1303.2" }, pnpm: { found: true, version: "pnpm 10.12.1" } };
-  const { setup, restore } = await renderMenu(60, true, ["package.json", "package-lock.json"], found, {
+  const { setup, restore } = await renderMenu(TALL, true, ["package.json", "package-lock.json"], found, {
     onClose: () => closed.push("closed"),
     later: { npm },
   });
@@ -389,7 +393,7 @@ function tooltipText(frame: string): string | null {
 test("a value the Menu shows cut says all of itself under the mouse: a long token command, a long branch", async () => {
   const command = "codepulse-test-vault read -field=token secret/teams/platform/ci/snyk-api";
   const branch = "feature/PLATFORM-1234-move-the-payment-service-to-the-new-cluster";
-  const { setup, restore } = await renderMenu(60, true, ["pom.xml", "mvnw"], FOUND, {
+  const { setup, restore } = await renderMenu(TALL, true, ["pom.xml", "mvnw"], FOUND, {
     snyk: { tokenFrom: "command", tokenCommand: command, autoScanBranches: [branch] },
   });
   try {

@@ -87,6 +87,7 @@ async function scan(args: readonly string[]): Promise<number> {
         token: snyk.token,
         withheld: SCAN_PROVIDERS.flatMap(definition => tokenVariableOf(resolved(definition, config)) ?? []),
         branches: () => git.getBranches(repoPath),
+        latestTag: sha => snyk.latestTag(repoPath, sha),
         fetch: () => git.fetchRemote(repoPath),
         // Strict, as the app's reads of the tips: a cache that can't be read is no reason to scan.
         readCache: sha => snyk.readCache(repoPath, sha, { maxCachedScans: settings.maxCachedScans, strict: true }),

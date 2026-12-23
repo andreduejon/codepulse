@@ -51,6 +51,7 @@ async function renderMenu(height = 60, configInfo?: ConfigInfo) {
     enabled: false,
     tokenEnvVar: "SNYK_TOKEN",
     autoScanBranches: [],
+    scanLatestTag: false,
     maxCachedScans: 200,
     staleAfterDays: 7,
     rescanStale: true,

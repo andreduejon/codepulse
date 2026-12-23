@@ -41,8 +41,18 @@ Enable Snyk in **Menu → Providers**. Configure concrete local branch names for
   Git has read them again: a tip may have moved meanwhile, and an automatic scan still queued is asked again only if Git's read still wants it. A cache that can't be read (said
   in Debug) starts no automatic scan: it isn't taken for a missing one.
   Manual **Scan commit** / **Rescan commit** still run from details.
-- `codepulse scan` scans the same tips without opening codepulse, from cron,
+- **Latest tag** (Menu → Providers → Snyk, off by default, `scanLatestTag` in
+  the settings file) scans the newest tag on each configured branch as the
+  branch's tip is scanned, stale scans included: often it is what runs in
+  production. The newest is the last by date (an annotated tag's own, else its
+  commit's) of the tags the branch contains, then by version. It is looked for
+  on the remote branch where the local one is behind. A tag two branches share,
+  or one on a commit that has a scan, costs no further test. A branch the
+  releases aren't merged back into gives its own newest tag, which can be an old
+  release.
+- `codepulse scan` scans the branches' tips and latest tags without opening codepulse, from cron,
   `launchd` or Task Scheduler, into the same cache, for one repository or with `--all` for every one ([usage guide](../usage.md#scans-without-opening-codepulse)).
+  A branch that is only behind its remote branch is scanned there as the remote has it.
 - Scans include development dependencies (`--dev`) and run sequentially in
   detached temporary Git worktrees. Current checkout remains unchanged.
 

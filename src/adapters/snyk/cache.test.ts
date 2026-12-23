@@ -223,6 +223,7 @@ describe("SnykCache", () => {
         enabled: true,
         tokenEnvVar: "SNYK_TOKEN",
         autoScanBranches: ["main"],
+        scanLatestTag: false,
         maxCachedScans: 50,
         staleAfterDays: 7,
         rescanStale: false,
@@ -230,6 +231,7 @@ describe("SnykCache", () => {
       token: fixedTokens(),
       scan: scan as unknown as SnykServicePorts["scan"],
       scanWorkingTree: adapters.scanWorkingTree,
+      latestTag: adapters.latestTag,
       workingTreeFingerprint: adapters.workingTreeFingerprint,
       readSummaries: async () => [],
       readCache: (...args) => {

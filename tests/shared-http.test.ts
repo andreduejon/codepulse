@@ -114,7 +114,7 @@ describe("the response body", () => {
         return new Response(
           new ReadableStream({
             async pull(controller) {
-              await pause(80);
+              await pause(200);
               controller.enqueue(new TextEncoder().encode(`chunk ${sent} `));
               if (++sent === 6) controller.close();
             },
@@ -175,7 +175,8 @@ describe("the response body", () => {
   });
 
   test("a body that keeps coming slowly is read whole: the timeout is for silence, not for the whole download", async () => {
-    const res = await fetchWithRetry(url("/slow"), {}, options);
+    // Longer than the timeout in all, and each silence far shorter: a loaded runner stretches a pause.
+    const res = await fetchWithRetry(url("/slow"), {}, { ...options, timeoutMs: 1_000 });
     expect(await res.text()).toBe("chunk 0 chunk 1 chunk 2 chunk 3 chunk 4 chunk 5 ");
   });
 
